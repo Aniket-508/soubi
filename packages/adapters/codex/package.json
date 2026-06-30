@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi adapter for Codex CLI (command-only hooks; skills/agents flattened to instructions).",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",

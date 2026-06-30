@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi compiler: runs a PortablePlugin through harness adapters, collecting warnings and unsupported-hard exclusions.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",

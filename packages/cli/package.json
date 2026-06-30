@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi CLI: build, check, install, dev.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "soubi": "./src/index.ts"
   },

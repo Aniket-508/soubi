@@ -57,5 +57,6 @@ two steps: declare capabilities in core, then implement `emit()` in a new
 - `pnpm exec tsc --build packages/cli/tsconfig.json` must pass.
 - `pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode`
   should report `3 built` with no failures.
-- Add a changeset (`pnpm changeset`) for any change to a publishable
-  `@soubi/*` package.
+- Add a release entry for any change to a publishable `@soubi/*` package by
+  running `pnpm tegami` (writes a markdown file under `.tegami/`). See
+  `.tegami/README.md` for the format.

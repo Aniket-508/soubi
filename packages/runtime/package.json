@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi authoring helpers: define* functions and file()/tool glue.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",

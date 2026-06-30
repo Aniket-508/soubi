@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi adapter for Pi (stub; codegen-only, no subagents).",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": { ".": { "types": "./src/index.ts", "default": "./src/index.ts" } },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi core: portable types, capability map, and the file-system router.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",

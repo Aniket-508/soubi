@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Soubi adapter for OpenCode (codegens a functional TypeScript plugin module).",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",

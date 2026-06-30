@@ -1,0 +1,36 @@
+name: Release preview
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Compute the release preview, then comment it on the PR with a link to
+      # create a .tegami changelog entry and contributor guidance.
+      - run: pnpm tegami pr preview
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - run: pnpm tegami pr comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
