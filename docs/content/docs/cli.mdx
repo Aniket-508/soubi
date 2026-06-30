@@ -1,0 +1,67 @@
+---
+title: CLI reference
+description: build, check, install, and dev — every command and flag.
+---
+
+Run the CLI from the monorepo with `pnpm soubi <command>`, or invoke
+`packages/cli/src/index.ts` with `tsx` directly.
+
+## Common flags
+
+| Flag | Applies to | Description |
+| --- | --- | --- |
+| `--cwd <dir>` | all | The plugin root. Defaults to `.`. |
+| `--harness <a,b>` | all | Restrict to specific harnesses (comma-separated). |
+| `--out <dir>` | build, dev | Output root, relative to the plugin dir. Defaults to `.soubi-out`. |
+
+## `build`
+
+Compiles the plugin and writes `.soubi-out/<harness>/` for every non-excluded
+target.
+
+```bash
+pnpm soubi build --cwd ./my-plugin --harness claude,opencode
+```
+
+Add `--strict` to exit non-zero when any target is excluded.
+
+## `check`
+
+Validates and reports **every** problem across **every** target at once
+(ap-sdk-style) — without writing files. Exits non-zero only when there are real
+failures (`unsupported-hard` exclusions).
+
+```bash
+pnpm soubi check --cwd ./my-plugin
+```
+
+## `install`
+
+Drops artifacts into local harness directories (e.g. `.claude`, `.opencode`).
+
+```bash
+pnpm soubi install --cwd ./my-plugin            # into ./
+pnpm soubi install --cwd ./my-plugin --global   # into ~/
+pnpm soubi install --cwd ./my-plugin --dry-run  # preview only
+```
+
+| Flag | Description |
+| --- | --- |
+| `--dest <dir>` | Install base dir (default `.`). |
+| `--global` | Install into the home directory. |
+| `--dry-run` | Print what would be written without writing. |
+
+Excluded targets are skipped with a note.
+
+## `dev`
+
+Watches the plugin folder and rebuilds on save — the "feels like a framework"
+loop ap-sdk lacks.
+
+```bash
+pnpm soubi dev --cwd ./my-plugin --install
+```
+
+| Flag | Description |
+| --- | --- |
+| `--install` | Also live-install into local harness dirs on each rebuild. |

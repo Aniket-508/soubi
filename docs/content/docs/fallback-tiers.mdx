@@ -1,0 +1,70 @@
+---
+title: Fallback tiers
+description: The four-tier model that replaces ap-sdk's single ambiguous "warn and keep going" with explicit, per-feature, author-overridable semantics.
+---
+
+This is the core differentiator from ap-sdk, whose only behavior was a single
+ambiguous *"emit a warning and keep going."* Soubi declares, **per portable
+feature × per harness**, one of four dispositions.
+
+## The four tiers
+
+| Tier | Meaning | What the compiler does |
+| --- | --- | --- |
+| `support` | lossless native representation | emit the native artifact |
+| `degrade` | lossy-but-functional fallback exists | apply it automatically, emit a **warning** |
+| `drop` | no representation exists | omit the artifact, emit a **warning**, keep building the rest |
+| `unsupported-hard` | feature is load-bearing and can't be faked | **exclude the whole target** with a named **failure** |
+
+The crucial rule, enforced in the compiler:
+
+<Callout type="info">
+  A `drop` or `degrade` never blocks a build. A single `unsupported-hard`
+  failure excludes **only that one target** (with its reason preserved); every
+  other harness still builds. One harness opting out never blocks the rest.
+</Callout>
+
+## Degrade in practice
+
+`degrade` is where most of the interesting work happens. Examples from the
+shipped adapters:
+
+- An unsupported hook event's intent is **folded into the instructions** as
+  manual guidance.
+- An unsupported subagent is **flattened into an instructions section** (Codex
+  has no subagent primitive).
+- A file-pattern-gated reviewer's gate is **folded into the agent's
+  instructions** (no native subagent file-gating on Claude).
+- An observability-only hook is **still emitted**, with a warning that it can
+  observe but not block.
+
+## Author override: `onUnsupported`
+
+Only the author knows whether a feature is cosmetic or load-bearing for *their*
+plugin. Every skill, hook, and agent accepts an override:
+
+```ts
+defineHook({
+  event: 'TaskCompleted',
+  handler: { type: 'command', command: './notify.sh' },
+  // If no harness can represent this natively, exclude that target rather
+  // than ship a plugin that silently misbehaves:
+  onUnsupported: 'fail',
+});
+```
+
+| Override | Resulting tier |
+| --- | --- |
+| `'drop'` | `drop` |
+| `'degrade'` | `degrade` |
+| `'fail'` | `unsupported-hard` |
+
+Use `'fail'` for load-bearing behavior; use `'degrade'` / `'drop'` to soften an
+otherwise-hard default.
+
+## Why this matters
+
+ap-sdk's single policy meant a feature that couldn't be represented either
+vanished silently or produced a plugin that *looked* installed but didn't work
+as intended. Soubi's tiers make the outcome explicit and, critically,
+**author-controllable** per feature.

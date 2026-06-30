@@ -1,0 +1,64 @@
+---
+title: Harnesses
+description: The seven supported targets, their support status, and the notable constraints each one imposes.
+---
+
+Soubi targets seven harnesses. Three are fully implemented; four ship as
+capability-mapped stubs (their capabilities are declared, only `emit()` is
+pending).
+
+## Feature support at a glance
+
+| Feature | Claude | Codex | OpenCode | Gemini | Cursor | Copilot | Pi |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| instructions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| skill | ✅ | ↓ | ✅ | ↓ | ↓ | ↓ | ↓ |
+| command | ✅ | ✅ | ✅ | ✅ | ↓ | ↓ | ↓ |
+| agent | ✅ | ↓ | ✅ | ↓ | ↓ | ↓ | ⛔ |
+| hook | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| tool | ⚠️ | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ✅ |
+| asset | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+✅ `support` · ↓ `degrade` · ⚠️ `drop` · ⛔ `unsupported-hard`
+
+## Claude Code
+
+The richest target and the reference implementation. Emits a full plugin:
+`.claude-plugin/plugin.json`, `AGENTS.md`, `skills/*/SKILL.md` (+ assets),
+`agents/*.md`, `commands/*.md`, and `hooks/hooks.json`.
+
+- Hooks run **command** handlers; prompt/agent handlers degrade into
+  instructions.
+- A `Stop` hook declared inside a subagent auto-converts to a scoped
+  `SubagentStop`.
+- File-pattern gating degrades into the agent's instructions.
+- Custom tools `drop` (they require a bundled MCP server).
+
+## Codex CLI
+
+Deliberately narrower. Demonstrates `degrade` heavily:
+
+- No skill or subagent primitive — both flatten into `AGENTS.md` sections.
+- Command-type hooks emit to a `hooks.toml`; **prompt/agent handlers are parsed
+  then skipped** by Codex, so Soubi folds their intent into guidance and warns.
+
+## OpenCode
+
+Hooks are TypeScript functions, not declarative JSON. The adapter **codegens a
+plugin module** (`plugin/<id>.ts`) turning portable hooks into
+`tool.execute.before` / `tool.execute.after` / `event` handlers, plus codegen'd
+`tool/*.ts` for custom tools.
+
+## Gemini · Cursor · Copilot · Pi (stubs)
+
+These ship as `makeStubAdapter(...)` placeholders — real adapters that compile
+but exclude the target with a named reason. Their capability maps are already
+defined (e.g. Gemini's `BeforeTool`/`AfterTool` vocabulary and observability-only
+events; Pi's lack of a subagent primitive), so promoting them to full adapters is
+purely additive.
+
+<Callout type="info">
+  Pi has no subagent primitive at all, so for any multi-agent plugin its `agent`
+  capability is `unsupported-hard` — such plugins are excluded from Pi rather
+  than shipped as a broken shell.
+</Callout>

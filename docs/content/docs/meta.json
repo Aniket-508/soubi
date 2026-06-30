@@ -1,0 +1,19 @@
+{
+  "title": "Documentation",
+  "root": true,
+  "pages": [
+    "index",
+    "getting-started",
+    "---Concepts---",
+    "folder-conventions",
+    "capability-map",
+    "fallback-tiers",
+    "architecture",
+    "---Authoring---",
+    "authoring",
+    "harnesses",
+    "cli",
+    "---Extending---",
+    "extending"
+  ]
+}

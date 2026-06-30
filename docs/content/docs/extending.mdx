@@ -1,0 +1,75 @@
+---
+title: Extending Soubi
+description: Add a new harness adapter in two steps — declare its capabilities, then implement emit().
+---
+
+Adding a target is **additive** and touches two places. This extensibility is
+the long-term differentiator from ap-sdk.
+
+## 1. Declare its capabilities (data, in core)
+
+Add a `HarnessCapabilities` entry to `packages/core/src/capabilities.ts`:
+
+```ts
+const MY_HARNESS: HarnessCapabilities = {
+  harness: 'myharness',
+  displayName: 'My Harness',
+  features: {
+    instructions: { tier: 'support' },
+    skill:        { tier: 'degrade', note: 'folded into rules' },
+    command:      { tier: 'support' },
+    agent:        { tier: 'unsupported-hard', note: 'no subagents' },
+    hook:         { tier: 'support' },
+    asset:        { tier: 'support' },
+    tool:         { tier: 'drop' },
+  },
+  hooks: {
+    PreToolUse:  { nativeName: 'before_tool', tier: 'support', flow: 'blocking', handlerTypes: ['command'] },
+    PostToolUse: { nativeName: 'after_tool',  tier: 'support', flow: 'blocking', handlerTypes: ['command'] },
+  },
+};
+```
+
+Register it in `CAPABILITIES`, then add `'myharness'` to the `HarnessId` union
+and `ALL_HARNESSES` in `types.ts`.
+
+## 2. Implement `emit()` (logic, in a new package)
+
+Create `packages/adapters/myharness/` mirroring an existing adapter:
+
+```ts
+import {
+  featureCapability, resolveHookTier,
+  warnDrop, warnDegrade, failHard, withFrontmatter,
+  type HarnessAdapter,
+} from '@soubi/core';
+
+export const myHarnessAdapter: HarnessAdapter = {
+  id: 'myharness',
+  displayName: 'My Harness',
+  emit(plugin) {
+    // For each feature, consult the capability, then:
+    //   support  → emit the native artifact
+    //   degrade  → apply a fallback + warnDegrade(...)
+    //   drop     → warnDrop(...)
+    //   unsupported-hard → failHard(...)  (excludes the target)
+    return { files, warnings, failures };
+  },
+};
+```
+
+Core ships the helpers that keep adapters uniform: `featureCapability`,
+`hookCapability`, `resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`,
+`failHard`, and `withFrontmatter`.
+
+<Callout type="info">
+  Not ready to implement `emit()`? Ship a `makeStubAdapter(id, name, reason)` —
+  a real adapter that compiles but cleanly excludes the target with a named
+  reason. That's how the four stub harnesses currently ship.
+</Callout>
+
+## 3. Wire it into the CLI
+
+Add the import to `packages/cli/src/adapters.ts` (the `ADAPTERS` array and
+`INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up
+automatically.

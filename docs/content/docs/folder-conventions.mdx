@@ -1,0 +1,81 @@
+---
+title: Folder conventions
+description: The file-system layout Soubi's router understands — drop a file on disk and it's registered, no manual wiring.
+---
+
+Soubi's router is the "app-router" of the framework. It walks your plugin folder
+and turns the tree into a single `PortablePlugin` object purely by convention.
+Dropping `skills/diff-review/SKILL.md` on disk registers a skill, exactly like
+`app/about/page.tsx` registers a route in Next.js.
+
+## The full layout
+
+Everything is optional; add files as the plugin grows.
+
+```text
+my-plugin/
+  plugin.config.ts          # id, description, marketplace metadata, harness defaults
+  AGENTS.md                 # top-level instructions (read by convention)
+  skills/
+    diff-review/
+      SKILL.md              # picked up automatically; frontmatter passes through
+      reference.json        # asset — copied to harnesses that support it
+  commands/
+    commit.ts               # default export = defineCommand(...)
+  agents/
+    pr-reviewer.ts          # defineAgent(...)
+    security-auditor.md     # ...or harness-style markdown with frontmatter
+  hooks/
+    pre-tool-use.ts         # default export = defineHook(...)
+  tools.ts                  # defineTools([...]) — shared, harness-agnostic glue
+  assets/                   # plugin-wide pass-through files
+```
+
+## What each convention means
+
+| Path | Becomes | Notes |
+| --- | --- | --- |
+| `plugin.config.ts` | `PluginConfig` | Default export (or `config`). Falls back to the folder name as `id`. |
+| `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` | top-level instructions | First match wins; YAML frontmatter is parsed and passed through. |
+| `skills/<name>/SKILL.md` | a skill | Sibling files become assets automatically. |
+| `skills/<name>.ts` | a skill | Via `defineSkill()`. |
+| `commands/<name>.{ts,js,md}` | a command | TS modules default-export `defineCommand()`. |
+| `agents/<name>.{ts,js,md}` | a subagent | Markdown agents use frontmatter (`name`, `model`, `file-patterns`, …). |
+| `hooks/<name>.{ts,js}` | a hook | Default-export `defineHook()`. |
+| `tools.ts` | tools | An array (or single) of `defineTool()` specs. |
+| `assets/**` | pass-through files | Shipped to every target. |
+
+## How TypeScript files are loaded
+
+`commands/`, `agents/`, `hooks/`, and `tools.ts` are loaded with dynamic
+`import()`, which is why the CLI runs under `tsx`. Each `define*` helper returns
+a tagged spec object; the router normalizes it — resolving `file()` references,
+reading asset bytes, and defaulting names from filenames.
+
+<Callout type="info">
+  The router lives in the zero-dependency `@soubi/core` package. It uses a
+  hand-rolled frontmatter parser so core can stay dependency-free.
+</Callout>
+
+## Component-level hooks
+
+A subagent can declare its own hooks (e.g. a `Stop` hook that logs when the
+reviewer finishes). The router lifts these into the flat hook list tagged with
+their `scopeAgent`, so adapters can emit them either inline (Claude subagent
+frontmatter) or as scoped top-level hooks.
+
+```ts title="agents/pr-reviewer.ts"
+import { defineAgent, defineHook } from '@soubi/runtime';
+
+export default defineAgent({
+  name: 'pr-reviewer',
+  filePatterns: ['src/**/*.ts'],
+  hooks: [
+    defineHook({
+      event: 'Stop',
+      handler: { type: 'command', command: "echo done >> .review.log" },
+    }),
+  ],
+  instructions: 'Review application source for correctness and style.',
+});
+```
