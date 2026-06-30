@@ -1,0 +1,10 @@
+{
+  "name": "diff-river",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Example Soubi plugin: a multi-subagent diff-review pipeline (alp-river-like).",
+  "dependencies": {
+    "@soubi/runtime": "workspace:*"
+  }
+}

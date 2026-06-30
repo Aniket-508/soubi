@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@soubi/core": ["packages/core/src/index.ts"],
+      "@soubi/runtime": ["packages/runtime/src/index.ts"],
+      "@soubi/compiler": ["packages/compiler/src/index.ts"],
+      "@soubi/adapter-claude": ["packages/adapters/claude/src/index.ts"],
+      "@soubi/adapter-codex": ["packages/adapters/codex/src/index.ts"],
+      "@soubi/adapter-gemini": ["packages/adapters/gemini/src/index.ts"],
+      "@soubi/adapter-opencode": ["packages/adapters/opencode/src/index.ts"],
+      "@soubi/adapter-cursor": ["packages/adapters/cursor/src/index.ts"],
+      "@soubi/adapter-copilot": ["packages/adapters/copilot/src/index.ts"],
+      "@soubi/adapter-pi": ["packages/adapters/pi/src/index.ts"]
+    }
+  },
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/runtime" },
+    { "path": "packages/compiler" },
+    { "path": "packages/cli" }
+  ]
+}

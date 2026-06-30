@@ -1,0 +1,25 @@
+{
+  "name": "soubi-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Soubi: a file-based, multi-harness agent plugin framework",
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "build": "turbo run build",
+    "check": "turbo run check",
+    "typecheck": "turbo run typecheck",
+    "soubi": "tsx packages/cli/src/index.ts",
+    "example:build": "tsx packages/cli/src/index.ts build --cwd examples/diff-river",
+    "example:check": "tsx packages/cli/src/index.ts check --cwd examples/diff-river"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "@types/node": "^22.10.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

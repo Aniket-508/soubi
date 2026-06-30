@@ -1,0 +1,11 @@
+{
+  "rubric": {
+    "categories": [
+      { "id": "correctness", "weight": 0.4, "checks": ["off-by-one", "null-handling", "error-paths"] },
+      { "id": "security", "weight": 0.3, "checks": ["injection", "authz", "secrets-in-diff"] },
+      { "id": "style", "weight": 0.2, "checks": ["naming", "dead-code", "comments"] },
+      { "id": "tests", "weight": 0.1, "checks": ["coverage", "flakiness"] }
+    ],
+    "severity": ["info", "minor", "major", "blocker"]
+  }
+}
