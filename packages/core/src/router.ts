@@ -34,6 +34,8 @@ import {
   type HookSpec,
   type InstructionsDoc,
   type InstructionsInput,
+  type McpServerConfig,
+  type McpServerDefinition,
   type PluginConfig,
   type PortablePlugin,
   type SkillDefinition,
@@ -41,6 +43,7 @@ import {
   type SubagentDefinition,
   type ToolDefinition,
   type ToolSpec,
+  type ToolsModule,
 } from "./types.js";
 
 const MODULE_EXTS = [".ts", ".tsx", ".mts", ".js", ".mjs"];
@@ -63,26 +66,36 @@ export async function scanPlugin(
   const abs = path.resolve(rootDir);
   const config = await loadConfig(abs, options);
 
-  const [instructions, skills, commands, agents, hooks, tools, assets] =
-    await Promise.all([
-      loadInstructions(abs),
-      loadSkills(abs, options),
-      loadModuleDir<CommandSpec, CommandDefinition>(
-        abs,
-        "commands",
-        options,
-        normalizeCommand,
-      ),
-      loadAgents(abs, options),
-      loadModuleDir<HookSpec, HookDefinition>(
-        abs,
-        "hooks",
-        options,
-        normalizeHook,
-      ),
-      loadTools(abs, options),
-      loadPluginAssets(abs, config),
-    ]);
+  const [
+    instructions,
+    skills,
+    commands,
+    agents,
+    hooks,
+    toolsResult,
+    assets,
+    mcpServers,
+  ] = await Promise.all([
+    loadInstructions(abs),
+    loadSkills(abs, options),
+    loadModuleDir<CommandSpec, CommandDefinition>(
+      abs,
+      "commands",
+      options,
+      normalizeCommand,
+    ),
+    loadAgents(abs, options),
+    loadModuleDir<HookSpec, HookDefinition>(
+      abs,
+      "hooks",
+      options,
+      normalizeHook,
+    ),
+    loadTools(abs, options),
+    loadPluginAssets(abs, config),
+    loadMcpServers(abs, config, options),
+  ]);
+  const { tools, module: toolsModule } = toolsResult;
 
   // Pull component-level hooks declared inside agents up into the flat hook
   // list too, tagged with their scopeAgent, so adapters can choose to emit them
@@ -102,6 +115,8 @@ export async function scanPlugin(
     agents,
     hooks: [...hooks, ...agentScopedHooks],
     tools,
+    mcpServers,
+    toolsModule,
     assets,
     rootDir: abs,
   };
@@ -315,6 +330,7 @@ async function normalizeAgent(
     frontmatter: spec.frontmatter ?? {},
     assets: await resolveAssetPaths(spec.assets ?? [], dir),
     onUnsupported: spec.onUnsupported,
+    harness: spec.harness,
     sourcePath,
   };
 }
@@ -359,6 +375,7 @@ async function normalizeCommand(
     frontmatter: spec.frontmatter ?? {},
     assets: await resolveAssetPaths(spec.assets ?? [], dir),
     onUnsupported: spec.onUnsupported,
+    harness: spec.harness as CommandDefinition["harness"],
     sourcePath: full,
   };
 }
@@ -377,6 +394,7 @@ function normalizeHook(
     description: spec.description,
     onUnsupported: spec.onUnsupported,
     scopeAgent: spec.scopeAgent,
+    harness: spec.harness,
     sourcePath: full,
   };
 }
@@ -391,31 +409,80 @@ function normalizeHookSpec(spec: HookSpec, sourcePath: string): HookDefinition {
     description: spec.description,
     onUnsupported: spec.onUnsupported,
     scopeAgent: spec.scopeAgent,
+    harness: spec.harness,
     sourcePath,
   };
+}
+
+interface ToolsResult {
+  tools: ToolDefinition[];
+  module?: ToolsModule;
 }
 
 async function loadTools(
   rootDir: string,
   options: ScanOptions,
-): Promise<ToolDefinition[]> {
+): Promise<ToolsResult> {
   const file = await firstExisting(
     rootDir,
     MODULE_EXTS.map((ext) => `tools${ext}`),
   );
-  if (!file) return [];
+  if (!file) return { tools: [] };
   const mod = await importModule(file, options);
   const raw = (mod.default ?? mod.tools) as ToolSpec | ToolSpec[] | undefined;
-  if (!raw) return [];
+  if (!raw) return { tools: [] };
   const specs = Array.isArray(raw) ? raw : [raw];
-  return specs.map((spec) => ({
+  const tools: ToolDefinition[] = specs.map((spec) => ({
     kind: "tool",
     name: spec.name,
     description: spec.description,
-    parameters: spec.parameters,
-    jsSource: spec.jsSource,
+    inputSchema: spec.inputSchema,
     onUnsupported: spec.onUnsupported,
     sourcePath: file,
+  }));
+  // Capture the module verbatim so adapters can copy it and generate glue
+  // (an MCP stdio server) that imports the real `execute` functions.
+  const module: ToolsModule = {
+    relativePath: path.basename(file),
+    sourcePath: file,
+    contents: await fs.readFile(file, "utf8"),
+  };
+  return { tools, module };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  MCP servers                                                               */
+/* -------------------------------------------------------------------------- */
+
+async function loadMcpServers(
+  rootDir: string,
+  config: PluginConfig,
+  options: ScanOptions,
+): Promise<McpServerDefinition[]> {
+  const merged: Record<string, McpServerConfig> = { ...(config.mcpServers ?? {}) };
+
+  // Optional `mcp.ts` convention: default export a Record<name, config> or an
+  // array of { name, config }.
+  const file = await firstExisting(
+    rootDir,
+    MODULE_EXTS.map((ext) => `mcp${ext}`),
+  );
+  if (file) {
+    const mod = await importModule(file, options);
+    const raw = (mod.default ?? mod.mcpServers) as unknown;
+    if (Array.isArray(raw)) {
+      for (const entry of raw as { name: string; config: McpServerConfig }[]) {
+        if (entry?.name && entry.config) merged[entry.name] = entry.config;
+      }
+    } else if (raw && typeof raw === "object") {
+      Object.assign(merged, raw as Record<string, McpServerConfig>);
+    }
+  }
+
+  return Object.entries(merged).map(([name, serverConfig]) => ({
+    kind: "mcp",
+    name,
+    config: serverConfig,
   }));
 }
 
@@ -439,10 +506,31 @@ async function loadPluginAssets(
         sourcePath: full,
         relativePath: rel,
         contents: await fs.readFile(full),
+        executable: await isExecutable(full),
       });
     }
   }
+  // Author-provided extra files (readText / readDir helpers).
+  for (const f of config.files ?? []) {
+    out.push({
+      sourcePath: f.path,
+      relativePath: f.path,
+      contents: Buffer.isBuffer(f.contents)
+        ? f.contents
+        : Buffer.from(f.contents, "utf8"),
+      executable: f.executable,
+    });
+  }
   return out;
+}
+
+async function isExecutable(p: string): Promise<boolean> {
+  try {
+    const st = await fs.stat(p);
+    return (st.mode & 0o111) !== 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Collect every file in a dir (recursively) except `exclude` basenames. */
@@ -468,6 +556,7 @@ async function collectAssets(
         sourcePath: full,
         relativePath: path.posix.join(prefix, entry.name),
         contents: await fs.readFile(full),
+        executable: await isExecutable(full),
       });
     }
   }
@@ -486,6 +575,7 @@ async function resolveAssetPaths(
         sourcePath: full,
         relativePath: path.basename(rel),
         contents: await fs.readFile(full),
+        executable: await isExecutable(full),
       });
     }
   }

@@ -36,6 +36,7 @@ export type FeatureKind =
   | "agent"
   | "hook"
   | "tool"
+  | "mcp"
   | "asset";
 
 /**
@@ -126,9 +127,22 @@ export type HookEvent =
  */
 export type HookHandlerType = "command" | "prompt" | "agent" | "function";
 
+/**
+ * A hook command can be a single string (run on every platform) or a
+ * platform-specific pair. `powershell` is used by harnesses that run hooks on
+ * Windows shells (e.g. GitHub Copilot); `unix` is the default elsewhere.
+ */
+export type HookCommand = string | { unix?: string; powershell?: string };
+
 export type HookHandler =
   /** Run a shell command. The most portable handler type. */
-  | { type: "command"; command: string; timeoutMs?: number }
+  | {
+      type: "command";
+      command: HookCommand;
+      timeoutMs?: number;
+      /** Run without blocking the turn. Native on Claude; dropped-with-warning elsewhere. */
+      async?: boolean;
+    }
   /** Inject a prompt / instruction into the model. */
   | { type: "prompt"; prompt: string }
   /** Delegate to a named subagent. */
@@ -139,6 +153,44 @@ export type HookHandler =
    * receives `(input, context)` and may return flow-control fields.
    */
   | { type: "function"; jsSource: string };
+
+/** Resolve a HookCommand to the shell string for a given platform. */
+export function resolveHookCommand(
+  command: HookCommand,
+  platform: "unix" | "powershell" = "unix",
+): string {
+  if (typeof command === "string") return command;
+  return command[platform] ?? command.unix ?? command.powershell ?? "";
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Per-harness overrides                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Native model/agent hints for a command on a specific harness. */
+export interface CommandHarnessOptions {
+  model?: string;
+  agent?: string;
+  [key: string]: unknown;
+}
+
+/** Native model/behavior hints for a subagent on a specific harness. */
+export interface AgentHarnessOptions {
+  model?: string;
+  mode?: "primary" | "subagent" | "all";
+  temperature?: number;
+  maxTurns?: number;
+  [key: string]: unknown;
+}
+
+/** Override the native event/matcher mapping for a hook on a specific harness. */
+export interface HookHarnessOptions {
+  /** Force a different canonical event for this harness. */
+  event?: HookEvent;
+  /** Override (or, with `null`, explicitly clear) the matcher. */
+  matcher?: string | null;
+  [key: string]: unknown;
+}
 
 /* -------------------------------------------------------------------------- */
 /*  Portable feature definitions                                              */
@@ -161,6 +213,40 @@ export interface AssetFile {
   relativePath: string;
   /** Raw bytes, read eagerly by the router. */
   contents: Buffer;
+  /** Preserve the executable bit when written (for shipped scripts). */
+  executable?: boolean;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  MCP servers                                                               */
+/* -------------------------------------------------------------------------- */
+
+export interface McpStdioServer {
+  command: string;
+  args?: string[];
+  env?: Record<string, string>;
+  cwd?: string;
+}
+
+export interface McpHttpServer {
+  transport: "http";
+  url: string;
+  headers?: Record<string, string>;
+}
+
+export type McpServerConfig = McpStdioServer | McpHttpServer;
+
+export interface McpServerDefinition {
+  kind: "mcp";
+  name: string;
+  config: McpServerConfig;
+  onUnsupported?: OnUnsupported;
+  /** True when Soubi generated this server (e.g. as tool glue). */
+  generated?: boolean;
+}
+
+export function isHttpMcpServer(c: McpServerConfig): c is McpHttpServer {
+  return (c as McpHttpServer).transport === "http";
 }
 
 export interface InstructionsDoc {
@@ -208,6 +294,8 @@ export interface CommandDefinition {
   frontmatter: Record<string, unknown>;
   assets: AssetFile[];
   onUnsupported?: OnUnsupported;
+  /** Per-harness native overrides (model/agent hints). */
+  harness?: Partial<Record<HarnessId, CommandHarnessOptions>>;
   sourcePath?: string;
 }
 
@@ -229,6 +317,8 @@ export interface SubagentDefinition {
   frontmatter: Record<string, unknown>;
   assets: AssetFile[];
   onUnsupported?: OnUnsupported;
+  /** Per-harness native overrides (model/mode/temperature/maxTurns). */
+  harness?: Partial<Record<HarnessId, AgentHarnessOptions>>;
   sourcePath?: string;
 }
 
@@ -244,6 +334,8 @@ export interface HookDefinition {
   onUnsupported?: OnUnsupported;
   /** If set, this hook is scoped to a single subagent (component-level). */
   scopeAgent?: string;
+  /** Per-harness native overrides (event remap / matcher). */
+  harness?: Partial<Record<HarnessId, HookHarnessOptions>>;
   sourcePath?: string;
 }
 
@@ -251,12 +343,25 @@ export interface ToolDefinition {
   kind: "tool";
   name: string;
   description?: string;
-  /** JSON-schema-ish parameter description, harness-agnostic. */
-  parameters?: Record<string, unknown>;
-  /** Portable JS/TS source for the tool's execute function (for codegen). */
-  jsSource?: string;
+  /** JSON-schema description of the tool's arguments, harness-agnostic. */
+  inputSchema?: Record<string, unknown>;
   onUnsupported?: OnUnsupported;
   sourcePath?: string;
+}
+
+/**
+ * The verbatim source of the plugin's `tools` module (`tools.ts`). Adapters
+ * that cannot register tools natively copy this module and generate glue (an
+ * MCP stdio server) that imports it, so the author's real `execute` functions
+ * run unchanged.
+ */
+export interface ToolsModule {
+  /** Path relative to the plugin root (usually "tools.ts"). */
+  relativePath: string;
+  /** Absolute source path on disk (diagnostics). */
+  sourcePath: string;
+  /** Verbatim module source. */
+  contents: string;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -276,6 +381,24 @@ export interface PluginConfig {
   harnessDefaults?: Partial<Record<HarnessId, HarnessDefaults>>;
   /** Plugin-wide assets copied into every target. */
   assets?: string[];
+  /**
+   * MCP servers to expose to the agent. Authored inline (like ap-sdk) or
+   * merged from a `mcp.ts` file's default export.
+   */
+  mcpServers?: Record<string, McpServerConfig>;
+  /**
+   * Arbitrary extra files shipped into every target, typically produced by the
+   * `readDir` / `readText` runtime helpers.
+   */
+  files?: PluginFileInput[];
+}
+
+/** An extra file to ship with the plugin (produced by readText / readDir). */
+export interface PluginFileInput {
+  /** Destination path relative to the plugin output root. */
+  path: string;
+  contents: string | Buffer;
+  executable?: boolean;
 }
 
 export interface HarnessDefaults {
@@ -294,7 +417,11 @@ export interface PortablePlugin {
   agents: SubagentDefinition[];
   hooks: HookDefinition[];
   tools: ToolDefinition[];
-  /** Plugin-wide pass-through assets. */
+  /** MCP servers (author-declared + generated tool glue). */
+  mcpServers: McpServerDefinition[];
+  /** The `tools` module source, captured for glue generation. */
+  toolsModule?: ToolsModule;
+  /** Plugin-wide pass-through assets (including author `files`). */
   assets: AssetFile[];
   /** Absolute path to the plugin root on disk. */
   rootDir: string;
@@ -368,6 +495,7 @@ export interface CommandSpec {
   /** Extra asset paths (relative to the defining file's directory). */
   assets?: string[];
   onUnsupported?: OnUnsupported;
+  harness?: Partial<Record<HarnessId, CommandHarnessOptions>>;
 }
 
 export interface SkillSpec {
@@ -393,6 +521,7 @@ export interface AgentSpec {
   frontmatter?: Record<string, unknown>;
   assets?: string[];
   onUnsupported?: OnUnsupported;
+  harness?: Partial<Record<HarnessId, AgentHarnessOptions>>;
 }
 
 export interface HookSpec {
@@ -404,14 +533,20 @@ export interface HookSpec {
   description?: string;
   onUnsupported?: OnUnsupported;
   scopeAgent?: string;
+  harness?: Partial<Record<HarnessId, HookHarnessOptions>>;
 }
 
 export interface ToolSpec {
   kind: "tool";
   name: string;
   description?: string;
-  parameters?: Record<string, unknown>;
-  jsSource?: string;
+  /** JSON-schema description of the tool's arguments. */
+  inputSchema?: Record<string, unknown>;
+  /**
+   * The tool implementation. Never serialized — it stays in the copied module
+   * and is invoked by generated glue or a native tool runner.
+   */
+  execute?: (args: Record<string, unknown>, context?: unknown) => unknown;
   onUnsupported?: OnUnsupported;
 }
 

@@ -87,11 +87,12 @@ const CLAUDE: HarnessCapabilities = {
     agent: { tier: "support" },
     hook: { tier: "support" },
     asset: { tier: "support" },
-    // Custom inline tools require a bundled MCP server, which Soubi does not
-    // auto-generate. Drop with a clear note rather than ship something broken.
+    mcp: { tier: "support", note: "Emitted into .mcp.json." },
+    // Claude custom tools require an MCP server. Soubi generates one from the
+    // plugin's tools module and registers it in .mcp.json.
     tool: {
-      tier: "drop",
-      note: "Claude Code custom tools require an MCP server; not auto-generated.",
+      tier: "support",
+      note: "Emitted as a generated MCP stdio server registered in .mcp.json.",
     },
   },
   hooks: {
@@ -175,9 +176,10 @@ const CODEX: HarnessCapabilities = {
     },
     hook: { tier: "support" },
     asset: { tier: "support" },
+    mcp: { tier: "support", note: "Emitted into .mcp.json." },
     tool: {
-      tier: "drop",
-      note: "No portable custom-tool surface in Codex CLI.",
+      tier: "support",
+      note: "Emitted as a generated MCP stdio server registered in .mcp.json.",
     },
   },
   hooks: {
@@ -221,6 +223,7 @@ const OPENCODE: HarnessCapabilities = {
     // Emitted by codegen into the plugin module.
     hook: { tier: "support" },
     asset: { tier: "support" },
+    mcp: { tier: "support", note: "Emitted under the `mcp` key of opencode.json." },
     tool: { tier: "support", note: "Codegen'd into the plugin module." },
   },
   hooks: {
@@ -250,7 +253,11 @@ const GEMINI: HarnessCapabilities = {
     agent: { tier: "degrade", note: "Flattened into instructions." },
     hook: { tier: "support" },
     asset: { tier: "support" },
-    tool: { tier: "drop", note: "Custom tools require an MCP server." },
+    mcp: { tier: "support", note: "Emitted into settings.json mcpServers." },
+    tool: {
+      tier: "support",
+      note: "Emitted as a generated MCP stdio server.",
+    },
   },
   hooks: {
     PreToolUse: {
@@ -304,6 +311,7 @@ const CURSOR: HarnessCapabilities = {
     agent: { tier: "degrade", note: "Flattened into a rule." },
     hook: { tier: "support" },
     asset: { tier: "support" },
+    mcp: { tier: "support", note: "Emitted into .cursor/mcp.json." },
     tool: { tier: "drop" },
   },
   // Cursor's native vocab (onPreEdit/onPostEdit/onPreCommit/onApprove + a
@@ -337,6 +345,7 @@ const COPILOT: HarnessCapabilities = {
     agent: { tier: "degrade" },
     hook: { tier: "support" },
     asset: { tier: "support" },
+    mcp: { tier: "support", note: "Emitted into the Copilot MCP config." },
     tool: { tier: "drop" },
   },
   hooks: {
@@ -370,6 +379,10 @@ const PI: HarnessCapabilities = {
     // Hooks are TS extensions only (codegen), no declarative config.
     hook: { tier: "support", note: "Codegen'd as a TypeScript extension." },
     asset: { tier: "support" },
+    mcp: {
+      tier: "drop",
+      note: "Pi has no MCP client surface; MCP servers are dropped.",
+    },
     tool: { tier: "support", note: "Codegen'd as a TypeScript extension." },
   },
   hooks: {
