@@ -18,7 +18,12 @@
 
 import {
   hookCapability,
+  isHttpMcpServer,
+  resolveHookCommand,
   resolveHookTier,
+  toolGlueFiles,
+  toolServerName,
+  TOOL_SERVER_FILE,
   warnDegrade,
   warnDrop,
   withFrontmatter,
@@ -50,7 +55,7 @@ export const opencodeAdapter: HarnessAdapter = {
     emitSkills(ctx, plugin);
     emitAgents(ctx, plugin);
     emitCommands(ctx, plugin);
-    emitTools(ctx, plugin);
+    emitMcpAndTools(ctx, plugin);
     emitPluginModule(ctx, plugin);
     emitPluginAssets(ctx, plugin);
     emitInstructions(ctx, plugin);
@@ -108,10 +113,16 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
     if (agent.filePatterns && agent.filePatterns.length > 0) {
       body = `> Engage only for files matching: ${agent.filePatterns.join(", ")}\n\n${body}`;
     }
+    const override = agent.harness?.opencode;
     const frontmatter: Record<string, unknown> = {
       description: agent.description ?? agent.name,
-      ...(agent.model ? { model: agent.model } : {}),
-      mode: "subagent",
+      ...(override?.model ?? agent.model
+        ? { model: override?.model ?? agent.model }
+        : {}),
+      mode: override?.mode ?? "subagent",
+      ...(override?.temperature !== undefined
+        ? { temperature: override.temperature }
+        : {}),
       ...agent.frontmatter,
     };
     ctx.files.push({
@@ -135,26 +146,54 @@ function emitCommands(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-function emitTools(ctx: Ctx, plugin: PortablePlugin): void {
-  for (const tool of plugin.tools) {
-    const args = JSON.stringify(tool.parameters ?? {}, null, 2)
-      .split("\n")
-      .map((l, i) => (i === 0 ? l : "  " + l))
-      .join("\n");
-    const execBody = tool.jsSource
-      ? indent(tool.jsSource, 4)
-      : `    // TODO: implement\n    return "ok";`;
-    const src = `import { tool } from "@opencode-ai/plugin";
+/**
+ * Emit `opencode.json` with the `mcp` key (author MCP servers + the generated
+ * tool server) plus the tool glue files. OpenCode consumes both remote and
+ * local (stdio) MCP servers, so the plugin's tools reach the agent through the
+ * same generated server used by the other harnesses.
+ */
+function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
+  const mcp: Record<string, unknown> = {};
 
-export default tool({
-  description: ${JSON.stringify(tool.description ?? tool.name)},
-  args: ${args},
-  async execute(args, ctx) {
-${execBody}
-  },
-});
-`;
-    ctx.files.push({ path: `tool/${tool.name}.ts`, contents: src });
+  for (const server of plugin.mcpServers) {
+    mcp[server.name] = isHttpMcpServer(server.config)
+      ? {
+          type: "remote",
+          url: server.config.url,
+          ...(server.config.headers ? { headers: server.config.headers } : {}),
+          enabled: true,
+        }
+      : {
+          type: "local",
+          command: [
+            server.config.command,
+            ...(server.config.args ?? []),
+          ],
+          ...(server.config.env ? { environment: server.config.env } : {}),
+          enabled: true,
+        };
+  }
+
+  const glue = toolGlueFiles(plugin);
+  if (glue.length > 0) {
+    mcp[toolServerName(plugin)] = {
+      type: "local",
+      command: ["npx", "-y", "tsx", TOOL_SERVER_FILE],
+      enabled: true,
+    };
+    for (const file of glue) ctx.files.push(file);
+  }
+
+  if (Object.keys(mcp).length > 0) {
+    ctx.files.push({
+      path: "opencode.json",
+      contents:
+        JSON.stringify(
+          { $schema: "https://opencode.ai/config.json", mcp },
+          null,
+          2,
+        ) + "\n",
+    });
   }
 }
 
@@ -167,7 +206,8 @@ function emitPluginModule(ctx: Ctx, plugin: PortablePlugin): void {
   const afterTool: HookDefinition[] = [];
   const eventHooks: Array<{ hook: HookDefinition; nativeEvent: string }> = [];
 
-  for (const hook of plugin.hooks) {
+  for (const raw of plugin.hooks) {
+    const hook = applyHookOverride(raw);
     const cap = hookCapability(HARNESS, hook.event);
     const { tier } = resolveHookTier(
       HARNESS,
@@ -264,7 +304,7 @@ function renderToolHook(hook: HookDefinition): string {
   if (hook.handler.type === "command") {
     return (
       guard +
-      `// ${hook.event} → run command\nawait $\`${escapeBacktick(hook.handler.command)}\`;`
+      `// ${hook.event} → run command\nawait $\`${escapeBacktick(resolveHookCommand(hook.handler.command, "unix"))}\`;`
     );
   }
   return guard + `// (no-op)`;
@@ -273,23 +313,41 @@ function renderToolHook(hook: HookDefinition): string {
 function renderEventHook(hook: HookDefinition): string {
   if (hook.handler.type === "function") return hook.handler.jsSource;
   if (hook.handler.type === "command") {
-    return `await $\`${escapeBacktick(hook.handler.command)}\`;`;
+    return `await $\`${escapeBacktick(resolveHookCommand(hook.handler.command, "unix"))}\`;`;
   }
   return `// (no-op)`;
+}
+
+/** Apply per-harness event/matcher overrides for OpenCode before mapping. */
+function applyHookOverride(hook: HookDefinition): HookDefinition {
+  const override = hook.harness?.opencode;
+  if (!override) return hook;
+  return {
+    ...hook,
+    event: override.event ?? hook.event,
+    matcher:
+      override.matcher === null
+        ? undefined
+        : (override.matcher ?? hook.matcher),
+  };
 }
 
 /* -------------------------------------------------------------------------- */
 
 function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
   for (const asset of plugin.assets) {
-    ctx.files.push({ path: asset.relativePath, contents: asset.contents });
+    ctx.files.push({
+      path: asset.relativePath,
+      contents: asset.contents,
+      ...(asset.executable ? { executable: true } : {}),
+    });
   }
 }
 
 function describeHandler(hook: HookDefinition): string {
   switch (hook.handler.type) {
     case "command":
-      return `run \`${hook.handler.command}\``;
+      return `run \`${resolveHookCommand(hook.handler.command, "unix")}\``;
     case "prompt":
       return `apply the guidance: "${hook.handler.prompt.replace(/\s+/g, " ").trim().slice(0, 120)}"`;
     case "agent":

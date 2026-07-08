@@ -17,9 +17,12 @@
  */
 
 import {
+  buildMcpServers,
   failHard,
   hookCapability,
+  resolveHookCommand,
   resolveHookTier,
+  toolGlueFiles,
   warnDegrade,
   warnDrop,
   type BuildFailure,
@@ -59,7 +62,7 @@ export const codexAdapter: HarnessAdapter = {
     flattenAgents(ctx, plugin);
     emitCommands(ctx, plugin);
     emitHooks(ctx, plugin);
-    emitTools(ctx, plugin);
+    emitMcpAndTools(ctx, plugin);
     emitInstructions(ctx, plugin);
     emitPluginAssets(ctx, plugin);
 
@@ -117,7 +120,8 @@ function emitCommands(ctx: Ctx, plugin: PortablePlugin): void {
 function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
   const tomlBlocks: string[] = [];
 
-  for (const hook of plugin.hooks) {
+  for (const raw of plugin.hooks) {
+    const hook = applyHookOverride(raw);
     const cap = hookCapability(HARNESS, hook.event);
     const { tier } = resolveHookTier(
       HARNESS,
@@ -174,11 +178,20 @@ function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-function emitTools(ctx: Ctx, plugin: PortablePlugin): void {
-  for (const tool of plugin.tools) {
-    ctx.warnings.push(
-      warnDrop(HARNESS, "tool", tool.name, `custom tool "${tool.name}" dropped: no portable tool surface in Codex CLI.`),
-    );
+/**
+ * Emit `.mcp.json` (author MCP servers + generated tool server). Codex reads
+ * MCP servers from its config; the generated server exposes the plugin's tools.
+ */
+function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
+  const servers = buildMcpServers(plugin);
+  if (Object.keys(servers).length > 0) {
+    ctx.files.push({
+      path: ".mcp.json",
+      contents: JSON.stringify({ mcpServers: servers }, null, 2) + "\n",
+    });
+  }
+  for (const file of toolGlueFiles(plugin)) {
+    ctx.files.push(file);
   }
 }
 
@@ -193,14 +206,35 @@ function emitInstructions(ctx: Ctx, plugin: PortablePlugin): void {
 
 function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
   for (const asset of plugin.assets) {
-    ctx.files.push({ path: asset.relativePath, contents: asset.contents });
+    ctx.files.push({
+      path: asset.relativePath,
+      contents: asset.contents,
+      ...(asset.executable ? { executable: true } : {}),
+    });
   }
 }
 
 /* -------------------------------------------------------------------------- */
 
+/** Apply per-harness event/matcher overrides for Codex before mapping. */
+function applyHookOverride(hook: HookDefinition): HookDefinition {
+  const override = hook.harness?.codex;
+  if (!override) return hook;
+  return {
+    ...hook,
+    event: override.event ?? hook.event,
+    matcher:
+      override.matcher === null
+        ? undefined
+        : (override.matcher ?? hook.matcher),
+  };
+}
+
 function renderTomlHook(nativeEvent: string, hook: HookDefinition): string {
-  const command = hook.handler.type === "command" ? hook.handler.command : "";
+  const command =
+    hook.handler.type === "command"
+      ? resolveHookCommand(hook.handler.command, "unix")
+      : "";
   const matcher = hook.matcher ? `\nmatcher = ${JSON.stringify(hook.matcher)}` : "";
   return `[[hooks.${nativeEvent}]]\ntype = "command"\ncommand = ${JSON.stringify(command)}${matcher}`;
 }
@@ -208,7 +242,7 @@ function renderTomlHook(nativeEvent: string, hook: HookDefinition): string {
 function describeHandler(hook: HookDefinition): string {
   switch (hook.handler.type) {
     case "command":
-      return `run \`${hook.handler.command}\``;
+      return `run \`${resolveHookCommand(hook.handler.command, "unix")}\``;
     case "prompt":
       return `apply the guidance: "${hook.handler.prompt.replace(/\s+/g, " ").trim().slice(0, 120)}"`;
     case "agent":

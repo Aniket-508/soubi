@@ -18,10 +18,13 @@
  */
 
 import {
+  buildMcpServers,
   CLAUDE_COMPONENT_HOOK_EVENTS,
   failHard,
   hookCapability,
+  resolveHookCommand,
   resolveHookTier,
+  toolGlueFiles,
   warnDegrade,
   warnDrop,
   withFrontmatter,
@@ -56,7 +59,7 @@ export const claudeAdapter: HarnessAdapter = {
     emitCommands(ctx, plugin);
     emitAgents(ctx, plugin);
     emitHooks(ctx, plugin);
-    emitTools(ctx, plugin);
+    emitMcpAndTools(ctx, plugin);
     emitPluginAssets(ctx, plugin);
     // Instructions last: it may absorb folded degrade guidance from above.
     emitInstructions(ctx, plugin);
@@ -132,10 +135,12 @@ function emitSkills(ctx: Ctx, plugin: PortablePlugin): void {
 
 function emitCommands(ctx: Ctx, plugin: PortablePlugin): void {
   for (const cmd of plugin.commands) {
+    const override = cmd.harness?.claude;
     const frontmatter: Record<string, unknown> = {
       ...(cmd.description ? { description: cmd.description } : {}),
       ...(cmd.argumentHint ? { "argument-hint": cmd.argumentHint } : {}),
       ...(cmd.allowedTools ? { "allowed-tools": cmd.allowedTools } : {}),
+      ...(override?.model ? { model: override.model } : {}),
       ...cmd.frontmatter,
     };
     ctx.files.push({
@@ -171,10 +176,13 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
       );
     }
 
+    const override = agent.harness?.claude;
     const frontmatter: Record<string, unknown> = {
       name: agent.name,
       ...(agent.description ? { description: agent.description } : {}),
-      ...(agent.model ? { model: agent.model } : {}),
+      ...(override?.model ?? agent.model
+        ? { model: override?.model ?? agent.model }
+        : {}),
       ...(agent.allowedTools ? { tools: agent.allowedTools } : {}),
       ...agent.frontmatter,
     };
@@ -246,7 +254,8 @@ function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
   const topLevel = plugin.hooks.filter((h) => !h.scopeAgent);
   const byEvent: Record<string, unknown[]> = {};
 
-  for (const hook of topLevel) {
+  for (const raw of topLevel) {
+    const hook = applyHookOverride(raw);
     const cap = hookCapability(HARNESS, hook.event);
     const { tier } = resolveHookTier(
       HARNESS,
@@ -304,28 +313,51 @@ function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-function emitTools(ctx: Ctx, plugin: PortablePlugin): void {
-  for (const tool of plugin.tools) {
-    ctx.warnings.push(
-      warnDrop(
-        HARNESS,
-        "tool",
-        tool.name,
-        `custom tool "${tool.name}" dropped: Claude Code tools require a bundled MCP server (not auto-generated).`,
-      ),
-    );
+/**
+ * Emit MCP config (`.mcp.json`) plus, when the plugin defines tools, the
+ * generated MCP stdio server that exposes them. Author-declared MCP servers and
+ * the generated tool server are merged into one `mcpServers` object.
+ */
+function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
+  const servers = buildMcpServers(plugin, { rootVar: "${CLAUDE_PLUGIN_ROOT}" });
+  if (Object.keys(servers).length > 0) {
+    ctx.files.push({
+      path: ".mcp.json",
+      contents: JSON.stringify({ mcpServers: servers }, null, 2) + "\n",
+    });
+  }
+  for (const file of toolGlueFiles(plugin)) {
+    ctx.files.push(file);
   }
 }
 
 function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
   for (const asset of plugin.assets) {
-    ctx.files.push({ path: asset.relativePath, contents: asset.contents });
+    ctx.files.push({
+      path: asset.relativePath,
+      contents: asset.contents,
+      ...(asset.executable ? { executable: true } : {}),
+    });
   }
 }
 
 /* -------------------------------------------------------------------------- */
 /*  small builders                                                            */
 /* -------------------------------------------------------------------------- */
+
+/** Apply per-harness event/matcher overrides for Claude before mapping. */
+function applyHookOverride(hook: HookDefinition): HookDefinition {
+  const override = hook.harness?.claude;
+  if (!override) return hook;
+  return {
+    ...hook,
+    event: override.event ?? hook.event,
+    matcher:
+      override.matcher === null
+        ? undefined
+        : (override.matcher ?? hook.matcher),
+  };
+}
 
 function matcherGroup(hook: HookDefinition): Record<string, unknown> {
   return {
@@ -338,15 +370,17 @@ function commandHookEntry(hook: HookDefinition): Record<string, unknown> {
   if (hook.handler.type !== "command") return { type: "command", command: "" };
   return {
     type: "command",
-    command: hook.handler.command,
+    command: resolveHookCommand(hook.handler.command, "unix"),
     ...(hook.handler.timeoutMs ? { timeout: Math.round(hook.handler.timeoutMs / 1000) } : {}),
+    // Claude natively supports non-blocking hooks.
+    ...(hook.handler.async ? { async: true } : {}),
   };
 }
 
 function describeHandler(hook: HookDefinition): string {
   switch (hook.handler.type) {
     case "command":
-      return `run \`${hook.handler.command}\``;
+      return `run \`${resolveHookCommand(hook.handler.command, "unix")}\``;
     case "prompt":
       return `inject the guidance: "${truncate(hook.handler.prompt)}"`;
     case "agent":
