@@ -1,11 +1,3 @@
-/**
- * Load a plugin's `tools` module with live `execute` functions intact.
- *
- * The core router deliberately strips `execute` (it can't be serialized into
- * generated artifacts), so the `soubi tools --call` path re-imports the module
- * directly to run a tool locally for testing.
- */
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -28,7 +20,6 @@ export async function loadToolSpecs(rootDir: string): Promise<LoadedTool[]> {
       file = candidate;
       break;
     } catch {
-      /* keep looking */
     }
   }
   if (!file) return [];

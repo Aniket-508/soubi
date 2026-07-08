@@ -1,16 +1,3 @@
-/**
- * Non-destructive, idempotent install/uninstall.
- *
- * ap-sdk's installer clobbers the destination. Soubi instead:
- *   - writes a per-destination manifest (`.soubi/manifest.json`) recording every
- *     file (and every JSON sub-key) a plugin owns,
- *   - merges id-keyed JSON config (`.mcp.json` mcpServers, `opencode.json` mcp)
- *     into whatever is already there instead of overwriting it,
- *   - on reinstall, removes only the files/keys the plugin previously owned but
- *     no longer emits (never touching files it doesn't own),
- *   - supports a clean `uninstall` that removes exactly what it wrote.
- */
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
@@ -18,7 +5,6 @@ import type { HarnessId, OutputFile } from "@soubi/core";
 
 const MANIFEST_REL = path.join(".soubi", "manifest.json");
 
-/** JSON files whose top-level container is merged id-keyed rather than replaced. */
 const MERGEABLE: Record<string, string> = {
   ".mcp.json": "mcpServers",
   "opencode.json": "mcp",
@@ -50,7 +36,6 @@ async function readManifest(base: string): Promise<Manifest> {
     const parsed = JSON.parse(raw) as Manifest;
     if (parsed && parsed.plugins) return parsed;
   } catch {
-    /* no manifest yet */
   }
   return { version: 1, plugins: {} };
 }
@@ -77,10 +62,6 @@ export interface InstallSummary {
   removed: number;
 }
 
-/**
- * Install one plugin's compiled targets under `base`, merging id-keyed JSON and
- * pruning previously-owned artifacts that are no longer emitted.
- */
 export async function installPlugin(
   base: string,
   pluginId: string,
@@ -119,7 +100,6 @@ export async function installPlugin(
       }
     }
 
-    // Prune files this plugin previously owned but no longer emits.
     if (priorTarget) {
       for (const oldFile of priorTarget.files) {
         if (!emittedPaths.has(oldFile)) {
@@ -127,7 +107,6 @@ export async function installPlugin(
           summary.removed++;
         }
       }
-      // Prune JSON keys no longer present.
       for (const oldJson of priorTarget.json) {
         const stillEmitted = emittedPaths.has(oldJson.file);
         const nowKeys = stillEmitted
@@ -150,8 +129,6 @@ export async function installPlugin(
     summaries.push(summary);
   }
 
-  // Preserve manifest entries for harnesses not touched by this install so a
-  // partial reinstall (e.g. --harness claude) doesn't orphan other targets.
   const touched = new Set(newTargets.map((t) => t.harness));
   const preserved = prior.filter((t) => !touched.has(t.harness));
   manifest.plugins[pluginId] = { targets: [...newTargets, ...preserved] };
@@ -165,7 +142,6 @@ export interface UninstallSummary {
   removed: number;
 }
 
-/** Remove exactly what `installPlugin` wrote for `pluginId` under `base`. */
 export async function uninstallPlugin(
   base: string,
   pluginId: string,
@@ -198,7 +174,6 @@ export async function listInstalled(base: string): Promise<string[]> {
   return Object.keys(manifest.plugins);
 }
 
-/* -------------------------------------------------------------------------- */
 
 function normalize(p: string): string {
   return p.split("/").join(path.sep);
@@ -215,7 +190,6 @@ async function writePlain(
   if (file.executable) await fs.chmod(full, 0o755).catch(() => {});
 }
 
-/** Merge our container keys into an existing JSON file; return the keys we own. */
 async function mergeJson(
   dir: string,
   rel: string,
@@ -233,7 +207,6 @@ async function mergeJson(
   } catch {
     target = {};
   }
-  // Preserve any top-level keys we emit (e.g. $schema) without clobbering.
   for (const [k, v] of Object.entries(ours)) {
     if (k === container) continue;
     if (!(k in target)) target[k] = v;
@@ -264,7 +237,6 @@ async function removeJsonKeys(
     for (const key of keys) delete c[key];
     if (Object.keys(c).length === 0) delete target[container];
   }
-  // If nothing meaningful is left, remove the file entirely.
   const remaining = Object.keys(target).filter((k) => k !== "$schema");
   if (remaining.length === 0) {
     await fs.rm(full, { force: true });

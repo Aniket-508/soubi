@@ -1,12 +1,3 @@
-/**
- * `soubi add-harness <id>` — scaffold a new adapter package.
- *
- * Emits a `packages/adapters/<id>` package wired as a stub adapter, and prints
- * the two remaining wiring steps (declare capabilities in core, register in the
- * CLI adapter list) so the two-step "adding a harness" flow in the docs is a
- * single command plus a copy-paste.
- */
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 

@@ -1,23 +1,3 @@
-/**
- * The Soubi file-system router.
- *
- * Analogous to Next.js's app-router: it walks a plugin folder and, purely by
- * convention, turns the tree into a fully-resolved `PortablePlugin`. Nothing
- * needs manual wiring — dropping `skills/diff-review/SKILL.md` on disk is enough
- * to register a skill, just like `app/about/page.tsx` registers a route.
- *
- * Conventions
- *   plugin.config.ts            → PluginConfig (default export or `config`)
- *   AGENTS.md | CLAUDE.md | ... → top-level instructions
- *   skills/<name>/SKILL.md      → a skill; sibling files become assets
- *   skills/<name>.ts            → a skill via defineSkill()
- *   commands/<name>.{ts,js,md}  → a command
- *   agents/<name>.{ts,js,md}    → a subagent
- *   hooks/<name>.{ts,js}        → a hook
- *   tools.ts                    → defineTool[] (array or default export)
- *   assets/**                   → plugin-wide passthrough assets
- */
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -55,7 +35,6 @@ const INSTRUCTION_FILE_CANDIDATES = [
 ];
 
 export interface ScanOptions {
-  /** Bust the module cache (used by dev/watch to pick up edits). */
   fresh?: boolean;
 }
 
@@ -97,9 +76,6 @@ export async function scanPlugin(
   ]);
   const { tools, module: toolsModule } = toolsResult;
 
-  // Pull component-level hooks declared inside agents up into the flat hook
-  // list too, tagged with their scopeAgent, so adapters can choose to emit them
-  // either inline (Claude subagent frontmatter) or as scoped top-level hooks.
   const agentScopedHooks: HookDefinition[] = [];
   for (const agent of agents) {
     for (const h of agent.hooks ?? []) {
@@ -122,9 +98,6 @@ export async function scanPlugin(
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Module loading                                                            */
-/* -------------------------------------------------------------------------- */
 
 async function importModule(
   file: string,
@@ -143,7 +116,6 @@ async function loadConfig(
     MODULE_EXTS.map((ext) => `plugin.config${ext}`),
   );
   if (!file) {
-    // Fall back to the folder name as the id so toy plugins still build.
     return { id: path.basename(rootDir) };
   }
   const mod = await importModule(file, options);
@@ -179,9 +151,6 @@ async function loadInstructions(
   return undefined;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Skills                                                                    */
-/* -------------------------------------------------------------------------- */
 
 async function loadSkills(
   rootDir: string,
@@ -258,9 +227,6 @@ async function normalizeSkill(
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Agents (modules or markdown)                                              */
-/* -------------------------------------------------------------------------- */
 
 async function loadAgents(
   rootDir: string,
@@ -335,9 +301,6 @@ async function normalizeAgent(
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Generic module-dir loader (commands, hooks)                               */
-/* -------------------------------------------------------------------------- */
 
 async function loadModuleDir<S, D>(
   rootDir: string,
@@ -375,7 +338,7 @@ async function normalizeCommand(
     frontmatter: spec.frontmatter ?? {},
     assets: await resolveAssetPaths(spec.assets ?? [], dir),
     onUnsupported: spec.onUnsupported,
-    harness: spec.harness as CommandDefinition["harness"],
+    harness: spec.harness,
     sourcePath: full,
   };
 }
@@ -440,8 +403,6 @@ async function loadTools(
     onUnsupported: spec.onUnsupported,
     sourcePath: file,
   }));
-  // Capture the module verbatim so adapters can copy it and generate glue
-  // (an MCP stdio server) that imports the real `execute` functions.
   const module: ToolsModule = {
     relativePath: path.basename(file),
     sourcePath: file,
@@ -450,9 +411,6 @@ async function loadTools(
   return { tools, module };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  MCP servers                                                               */
-/* -------------------------------------------------------------------------- */
 
 async function loadMcpServers(
   rootDir: string,
@@ -461,8 +419,6 @@ async function loadMcpServers(
 ): Promise<McpServerDefinition[]> {
   const merged: Record<string, McpServerConfig> = { ...(config.mcpServers ?? {}) };
 
-  // Optional `mcp.ts` convention: default export a Record<name, config> or an
-  // array of { name, config }.
   const file = await firstExisting(
     rootDir,
     MODULE_EXTS.map((ext) => `mcp${ext}`),
@@ -486,9 +442,6 @@ async function loadMcpServers(
   }));
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Assets                                                                    */
-/* -------------------------------------------------------------------------- */
 
 async function loadPluginAssets(
   rootDir: string,
@@ -510,7 +463,6 @@ async function loadPluginAssets(
       });
     }
   }
-  // Author-provided extra files (readText / readDir helpers).
   for (const f of config.files ?? []) {
     out.push({
       sourcePath: f.path,
@@ -533,7 +485,6 @@ async function isExecutable(p: string): Promise<boolean> {
   }
 }
 
-/** Collect every file in a dir (recursively) except `exclude` basenames. */
 async function collectAssets(
   dir: string,
   exclude: string[],
@@ -582,9 +533,6 @@ async function resolveAssetPaths(
   return out;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Shared helpers                                                            */
-/* -------------------------------------------------------------------------- */
 
 async function loadDefaultSpec<S>(
   full: string,

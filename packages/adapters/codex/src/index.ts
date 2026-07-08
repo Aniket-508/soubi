@@ -1,21 +1,3 @@
-/**
- * Codex CLI adapter.
- *
- * Codex has a deliberately narrower surface than Claude even where event names
- * overlap: it executes **command-type** hook handlers but parses-then-skips
- * prompt- and agent-type handlers (no-op). It also has no skill or subagent
- * primitive. This adapter therefore demonstrates `degrade` heavily:
- *   - skills      → folded into AGENTS.md sections           (degrade)
- *   - subagents   → flattened into AGENTS.md sections        (degrade)
- *   - command hooks → emitted to hooks.toml                  (support)
- *   - prompt/agent hooks → folded into AGENTS.md as guidance (degrade)
- *
- * Output layout:
- *   AGENTS.md            (instructions + flattened skills/agents + folded hooks)
- *   prompts/<name>.md    (commands → Codex custom prompts)
- *   hooks.toml           (command hooks, ready to merge into config.toml)
- */
-
 import {
   buildMcpServers,
   failHard,
@@ -72,7 +54,6 @@ export const codexAdapter: HarnessAdapter = {
 
 export default codexAdapter;
 
-/* -------------------------------------------------------------------------- */
 
 function flattenSkills(ctx: Ctx, plugin: PortablePlugin): void {
   for (const skill of plugin.skills) {
@@ -82,7 +63,6 @@ function flattenSkills(ctx: Ctx, plugin: PortablePlugin): void {
     const header = `## Skill: ${skill.name}`;
     const desc = skill.description ? `\n_${skill.description}_\n` : "";
     ctx.instructionSections.push(`${header}${desc}\n${skill.instructions}`);
-    // Skill assets still ship through (asset tier = support).
     for (const asset of skill.assets) {
       ctx.files.push({
         path: `skills/${skill.name}/${asset.relativePath}`,
@@ -144,7 +124,6 @@ function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
     }
 
     if (hook.handler.type !== "command") {
-      // Codex parses prompt/agent handlers then skips them → fold into guidance.
       ctx.warnings.push(
         warnDegrade(
           HARNESS,
@@ -178,10 +157,6 @@ function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/**
- * Emit `.mcp.json` (author MCP servers + generated tool server). Codex reads
- * MCP servers from its config; the generated server exposes the plugin's tools.
- */
 function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
   const servers = buildMcpServers(plugin);
   if (Object.keys(servers).length > 0) {
@@ -214,9 +189,7 @@ function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/* -------------------------------------------------------------------------- */
 
-/** Apply per-harness event/matcher overrides for Codex before mapping. */
 function applyHookOverride(hook: HookDefinition): HookDefinition {
   const override = hook.harness?.codex;
   if (!override) return hook;

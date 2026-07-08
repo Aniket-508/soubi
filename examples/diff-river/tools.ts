@@ -2,14 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { defineTools } from "@soubi/runtime";
 
-/**
- * A shared custom tool with a real `execute` function.
- *
- * Soubi copies this module and generates an MCP stdio server that imports it,
- * so `execute` runs unchanged on every MCP-capable harness (Claude, Codex,
- * OpenCode via its `mcp` key). The function uses only Node built-ins so the
- * generated server runs standalone under `tsx`.
- */
 export default defineTools([
   {
     name: "diff-stats",

@@ -1,18 +1,11 @@
 import { defineAgent, defineHook } from "@soubi/runtime";
 
-/**
- * The generalist reviewer. File-pattern gated to application source, and it
- * carries a component-level Stop hook (which Claude scopes to SubagentStop) to
- * emit a one-line summary when the reviewer finishes.
- */
 export default defineAgent({
   name: "pr-reviewer",
   description: "Reviews application source changes for correctness and style.",
   model: "sonnet",
   allowedTools: ["Read", "Grep", "Bash"],
   filePatterns: ["src/**/*.ts", "src/**/*.tsx", "app/**/*"],
-  // Per-harness override: OpenCode runs this specialist as a subagent with a
-  // lower temperature for more deterministic reviews.
   harness: {
     opencode: { mode: "subagent", temperature: 0.1 },
   },

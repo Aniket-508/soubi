@@ -1,19 +1,3 @@
-/**
- * The Soubi compiler.
- *
- * Takes a `PortablePlugin` and a set of harness adapters, runs each adapter's
- * `emit()`, and aggregates the results. The key rule, replacing ap-sdk's single
- * ambiguous "warn and keep going":
- *
- *   - `drop` / `degrade` produce `BuildWarning`s but the target still builds.
- *   - any `unsupported-hard` `BuildFailure` excludes that *whole target* from
- *     the build, with the named reason(s) preserved. Other targets are
- *     unaffected — one harness opting out never blocks the rest.
- *
- * `check` (in the CLI) uses the same data to report *every* problem across
- * *every* target at once, ap-sdk-style, instead of stopping at the first.
- */
-
 import type {
   BuildFailure,
   BuildWarning,
@@ -26,9 +10,7 @@ import type {
 export interface HarnessOutput {
   harness: HarnessId;
   displayName: string;
-  /** True when an unsupported-hard failure excluded this target. */
   excluded: boolean;
-  /** Files to write (empty when excluded). */
   files: OutputFile[];
   warnings: BuildWarning[];
   failures: BuildFailure[];
@@ -42,7 +24,6 @@ export interface CompileResult {
 }
 
 export interface CompileOptions {
-  /** Restrict the build to these harnesses (defaults to every adapter given). */
   only?: HarnessId[];
 }
 
@@ -63,8 +44,6 @@ export function compile(
     try {
       result = adapter.emit(plugin);
     } catch (err) {
-      // An adapter that throws is treated as a hard failure for that target,
-      // never a crash of the whole build.
       const failure: BuildFailure = {
         severity: "failure",
         harness: adapter.id,

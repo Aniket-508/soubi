@@ -1,8 +1,3 @@
-/**
- * Tiny builders for the diagnostics adapters emit. Kept in core (pure, zero-dep)
- * so every adapter produces uniformly-shaped warnings/failures.
- */
-
 import type {
   BuildFailure,
   BuildWarning,

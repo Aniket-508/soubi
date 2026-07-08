@@ -1,17 +1,3 @@
-/**
- * Minimal, dependency-free YAML-frontmatter parser/serializer.
- *
- * Core is zero-dependency by design, so we hand-roll just enough YAML to handle
- * the frontmatter shapes that appear in SKILL.md / AGENTS.md files:
- *   - scalar `key: value` (string / number / boolean / null)
- *   - quoted strings
- *   - inline arrays `key: [a, b, c]`
- *   - block arrays (`- item` lines under a key)
- *
- * Nested maps are intentionally unsupported; authors who need richer structure
- * should keep it in a passthrough asset (e.g. reference.json) instead.
- */
-
 export interface ParsedDocument {
   frontmatter: Record<string, unknown>;
   body: string;
@@ -52,7 +38,6 @@ function parseInlineArray(raw: string): unknown[] {
   return splitTopLevel(inner).map((part) => parseScalar(part));
 }
 
-/** Split on commas not inside quotes/brackets. */
 function splitTopLevel(s: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -101,7 +86,6 @@ function parseSimpleYaml(yaml: string): Record<string, unknown> {
     const rest = line.slice(colon + 1).trim();
 
     if (rest === "") {
-      // Possibly a block array on following indented lines.
       const items: unknown[] = [];
       let j = i + 1;
       while (j < lines.length) {
@@ -155,7 +139,6 @@ function indexOfTopLevelColon(line: string): number {
   return -1;
 }
 
-/** Serialize a flat frontmatter object back to YAML (for emitted artifacts). */
 export function serializeFrontmatter(data: Record<string, unknown>): string {
   const lines: string[] = [];
   for (const [key, value] of Object.entries(data)) {
@@ -190,7 +173,6 @@ function serializeScalar(value: unknown): string {
   return s;
 }
 
-/** Build a full markdown doc with frontmatter + body. */
 export function withFrontmatter(
   frontmatter: Record<string, unknown>,
   body: string,

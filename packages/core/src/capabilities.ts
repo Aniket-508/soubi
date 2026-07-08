@@ -1,20 +1,3 @@
-/**
- * The Soubi capability map.
- *
- * One declaration per portable feature × harness, plus a finer-grained map for
- * hook events (per event, per handler type, with a flow-control posture). Each
- * cell declares one of the three fallback tiers (`degrade` / `drop` /
- * `unsupported-hard`) or `support`.
- *
- * ─────────────────────────────────────────────────────────────────────────
- * IMPORTANT: harness surfaces — especially hooks — change frequently. The data
- * below is a "verified-as-of 2026-Q2" seed snapshot drawn from each harness's
- * docs. Reconfirm against official sources before each release. Adding/refining
- * a row here is the primary way to teach Soubi about a harness change without
- * touching adapter code.
- * ─────────────────────────────────────────────────────────────────────────
- */
-
 import type {
   FallbackTier,
   FeatureKind,
@@ -24,27 +7,15 @@ import type {
   OnUnsupported,
 } from "./types.js";
 
-/** Disposition of a single (feature × harness) pair. */
 export interface FeatureCapability {
   tier: FallbackTier;
   note?: string;
 }
 
-/**
- * Disposition of a single (hook event × harness) pair.
- *
- * `flow` captures the documented "third state" beyond supported/unsupported:
- *  - "blocking"      can block or modify the turn (continue/decision honored)
- *  - "observe-only"  the hook fires and can log, but flow-control fields are
- *                    ignored by the harness (e.g. Gemini pre-compaction /
- *                    post-stream-chunk hooks)
- *  - "none"          not applicable (event isn't represented at all)
- */
 export interface HookEventCapability {
   nativeName?: string;
   tier: FallbackTier;
   flow: "blocking" | "observe-only" | "none";
-  /** Handler types the harness actually executes for this event. */
   handlerTypes: HookHandlerType[];
   note?: string;
 }
@@ -53,20 +24,13 @@ export interface HarnessCapabilities {
   harness: HarnessId;
   displayName: string;
   features: Record<FeatureKind, FeatureCapability>;
-  /** Per-event hook capabilities. Missing keys default to a `drop` cell. */
   hooks: Partial<Record<HookEvent, HookEventCapability>>;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Claude Code — richest surface                                             */
-/* -------------------------------------------------------------------------- */
 
 const COMMAND_ONLY: HookHandlerType[] = ["command"];
 const ALL_HANDLERS: HookHandlerType[] = ["command", "prompt", "agent"];
 
-// Claude Code hooks natively execute *command* handlers (a command may emit
-// JSON to inject context or block). Prompt-/agent-type handlers therefore get
-// demoted to `degrade` by `resolveHookTier` and are folded into instructions.
 const claudeHook = (
   nativeName: string,
   handlerTypes: HookHandlerType[] = COMMAND_ONLY,
@@ -88,8 +52,6 @@ const CLAUDE: HarnessCapabilities = {
     hook: { tier: "support" },
     asset: { tier: "support" },
     mcp: { tier: "support", note: "Emitted into .mcp.json." },
-    // Claude custom tools require an MCP server. Soubi generates one from the
-    // plugin's tools module and registers it in .mcp.json.
     tool: {
       tier: "support",
       note: "Emitted as a generated MCP stdio server registered in .mcp.json.",
@@ -129,27 +91,13 @@ const CLAUDE: HarnessCapabilities = {
   },
 };
 
-/**
- * Component-level hooks declared inside a Claude subagent's own frontmatter
- * only support a small subset; a `Stop` hook there auto-converts to a scoped
- * `SubagentStop`. Adapters consult this when emitting per-agent hooks.
- */
 export const CLAUDE_COMPONENT_HOOK_EVENTS: readonly HookEvent[] = [
   "PreToolUse",
   "PostToolUse",
   "Stop",
 ];
 
-/* -------------------------------------------------------------------------- */
-/*  Codex CLI — command-type hook handlers only                               */
-/* -------------------------------------------------------------------------- */
 
-/**
- * Codex parses `prompt`- and `agent`-type hook handlers but then skips them
- * (no-op). We model that as `degrade` on the event with handlerTypes limited to
- * `command`; the adapter emits the command handlers and warns that other
- * handler types are non-functional.
- */
 const codexHook = (nativeName: string): HookEventCapability => ({
   nativeName,
   tier: "support",
@@ -163,13 +111,11 @@ const CODEX: HarnessCapabilities = {
   displayName: "Codex CLI",
   features: {
     instructions: { tier: "support" },
-    // No first-class skill concept; fold the skill body into instructions.
     skill: {
       tier: "degrade",
       note: "No skill primitive; skill instructions folded into AGENTS.md / a prompt file.",
     },
     command: { tier: "support" },
-    // No subagents; flatten the agent into an instructions section.
     agent: {
       tier: "degrade",
       note: "No subagent primitive; agent flattened into an instructions section.",
@@ -192,16 +138,7 @@ const CODEX: HarnessCapabilities = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  OpenCode — codegen plugin module (functional hooks), not declarative JSON  */
-/* -------------------------------------------------------------------------- */
 
-/**
- * OpenCode registers hooks as TypeScript functions returned from a plugin
- * module. Only a handful of canonical events map cleanly onto its functional
- * surface (`tool.execute.before/after`, `event`). The adapter codegens a module
- * rather than translating field names.
- */
 const opencodeHook = (
   nativeName: string,
   handlerTypes: HookHandlerType[] = ["command", "function"],
@@ -220,7 +157,6 @@ const OPENCODE: HarnessCapabilities = {
     skill: { tier: "support" },
     command: { tier: "support" },
     agent: { tier: "support" },
-    // Emitted by codegen into the plugin module.
     hook: { tier: "support" },
     asset: { tier: "support" },
     mcp: { tier: "support", note: "Emitted under the `mcp` key of opencode.json." },
@@ -229,8 +165,6 @@ const OPENCODE: HarnessCapabilities = {
   hooks: {
     PreToolUse: opencodeHook("tool.execute.before"),
     PostToolUse: opencodeHook("tool.execute.after"),
-    // Everything else maps onto the generic `event` callback (observe-style for
-    // most, but OpenCode lets the function act, so we keep it blocking-capable).
     SessionStart: opencodeHook("event:session.start"),
     SessionEnd: opencodeHook("event:session.end"),
     UserPromptSubmit: opencodeHook("event:message.submitted"),
@@ -239,9 +173,6 @@ const OPENCODE: HarnessCapabilities = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Gemini CLI — distinct vocabulary, observability-only events               */
-/* -------------------------------------------------------------------------- */
 
 const GEMINI: HarnessCapabilities = {
   harness: "gemini",
@@ -272,7 +203,6 @@ const GEMINI: HarnessCapabilities = {
       flow: "blocking",
       handlerTypes: COMMAND_ONLY,
     },
-    // Documented observability-only events: flow-control fields are ignored.
     PreCompact: {
       nativeName: "BeforeCompaction",
       tier: "degrade",
@@ -290,9 +220,6 @@ const GEMINI: HarnessCapabilities = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Cursor — small, edit-centric vocabulary                                   */
-/* -------------------------------------------------------------------------- */
 
 const cursorHook = (nativeName: string): HookEventCapability => ({
   nativeName,
@@ -314,8 +241,6 @@ const CURSOR: HarnessCapabilities = {
     mcp: { tier: "support", note: "Emitted into .cursor/mcp.json." },
     tool: { tier: "drop" },
   },
-  // Cursor's native vocab (onPreEdit/onPostEdit/onPreCommit/onApprove + a
-  // Stop-like "grind" hook) mapped onto the closest canonical events.
   hooks: {
     PreToolUse: cursorHook("onPreEdit"),
     PostToolUse: cursorHook("onPostEdit"),
@@ -324,9 +249,6 @@ const CURSOR: HarnessCapabilities = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  GitHub Copilot — closest analog to Claude naming, smaller set             */
-/* -------------------------------------------------------------------------- */
 
 const copilotHook = (nativeName: string): HookEventCapability => ({
   nativeName,
@@ -360,9 +282,6 @@ const COPILOT: HarnessCapabilities = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Pi — no declarative hooks, no subagents; codegen extensions only          */
-/* -------------------------------------------------------------------------- */
 
 const PI: HarnessCapabilities = {
   harness: "pi",
@@ -371,12 +290,10 @@ const PI: HarnessCapabilities = {
     instructions: { tier: "support" },
     skill: { tier: "degrade", note: "Folded into instructions." },
     command: { tier: "degrade" },
-    // Pi has no subagents at all — load-bearing for multi-agent plugins.
     agent: {
       tier: "unsupported-hard",
       note: "Pi has no subagent primitive; nothing meaningful to flatten to.",
     },
-    // Hooks are TS extensions only (codegen), no declarative config.
     hook: { tier: "support", note: "Codegen'd as a TypeScript extension." },
     asset: { tier: "support" },
     mcp: {
@@ -401,9 +318,6 @@ const PI: HarnessCapabilities = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Registry + lookup helpers                                                 */
-/* -------------------------------------------------------------------------- */
 
 export const CAPABILITIES: Record<HarnessId, HarnessCapabilities> = {
   claude: CLAUDE,
@@ -415,14 +329,12 @@ export const CAPABILITIES: Record<HarnessId, HarnessCapabilities> = {
   pi: PI,
 };
 
-/** Default cell for an event a harness doesn't list at all. */
 const DROP_HOOK: HookEventCapability = {
   tier: "drop",
   flow: "none",
   handlerTypes: [],
 };
 
-/** Map an author override onto a concrete tier. */
 export function applyOverride(
   base: FallbackTier,
   override?: OnUnsupported,
@@ -452,11 +364,6 @@ export function hookCapability(
   return CAPABILITIES[harness].hooks[event] ?? DROP_HOOK;
 }
 
-/**
- * Resolve the effective tier for a hook, accounting for the event cell, whether
- * the specific handler type is executable on the target, and an author
- * override. Returns the tier plus the underlying capability for diagnostics.
- */
 export function resolveHookTier(
   harness: HarnessId,
   event: HookEvent,
@@ -465,8 +372,6 @@ export function resolveHookTier(
 ): { tier: FallbackTier; cap: HookEventCapability } {
   const cap = hookCapability(harness, event);
   let tier = cap.tier;
-  // If the event is supported but this handler type isn't executable here,
-  // demote to degrade (it'll be emitted but warned as non-functional / folded).
   if (
     (tier === "support" || tier === "degrade") &&
     cap.handlerTypes.length > 0 &&
@@ -477,9 +382,6 @@ export function resolveHookTier(
   return { tier: applyOverride(tier, override), cap };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Flattened matrix (one row per feature × harness × tier)                   */
-/* -------------------------------------------------------------------------- */
 
 export interface CapabilityRow {
   harness: HarnessId;
@@ -488,7 +390,6 @@ export interface CapabilityRow {
   note?: string;
 }
 
-/** A flat, inspectable view of the whole feature capability matrix. */
 export function capabilityMatrix(): CapabilityRow[] {
   const rows: CapabilityRow[] = [];
   for (const harness of Object.keys(CAPABILITIES) as HarnessId[]) {

@@ -4,7 +4,6 @@ export default defineCommand({
   description: "Draft a Conventional Commit message for the staged diff.",
   argumentHint: "[--amend]",
   allowedTools: ["Bash", "Read"],
-  // Per-harness override: pin this command to a cheaper model on Claude.
   harness: {
     claude: { model: "haiku" },
   },

@@ -1,21 +1,3 @@
-/**
- * OpenCode adapter.
- *
- * OpenCode does not have a declarative `hooks.json`; hooks are TypeScript
- * functions returned from a plugin module (`tool.execute.before`,
- * `tool.execute.after`, `event`). So this adapter *codegens* a plugin module
- * from the portable hook definitions rather than translating field names — the
- * structurally-different emission model called out in the spec.
- *
- * Output layout (a local OpenCode plugin tree):
- *   AGENTS.md
- *   skill/<name>/SKILL.md (+ assets)
- *   agent/<name>.md
- *   command/<name>.md
- *   tool/<name>.ts            (codegen'd custom tools)
- *   plugin/<id>.ts            (codegen'd hook module)
- */
-
 import {
   hookCapability,
   isHttpMcpServer,
@@ -66,7 +48,6 @@ export const opencodeAdapter: HarnessAdapter = {
 
 export default opencodeAdapter;
 
-/* -------------------------------------------------------------------------- */
 
 function emitInstructions(ctx: Ctx, plugin: PortablePlugin): void {
   const parts: string[] = [];
@@ -92,8 +73,6 @@ function emitSkills(ctx: Ctx, plugin: PortablePlugin): void {
     const frontmatter: Record<string, unknown> = {
       name: skill.name,
       ...(skill.description ? { description: skill.description } : {}),
-      // OpenCode silently ignores unknown SKILL.md frontmatter, so passthrough
-      // is safe (ap-sdk gap #3).
       ...skill.frontmatter,
     };
     const dir = `skill/${skill.name}`;
@@ -146,12 +125,6 @@ function emitCommands(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/**
- * Emit `opencode.json` with the `mcp` key (author MCP servers + the generated
- * tool server) plus the tool glue files. OpenCode consumes both remote and
- * local (stdio) MCP servers, so the plugin's tools reach the agent through the
- * same generated server used by the other harnesses.
- */
 function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
   const mcp: Record<string, unknown> = {};
 
@@ -197,9 +170,6 @@ function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Hook codegen — the structurally-different part                            */
-/* -------------------------------------------------------------------------- */
 
 function emitPluginModule(ctx: Ctx, plugin: PortablePlugin): void {
   const beforeTool: HookDefinition[] = [];
@@ -293,8 +263,6 @@ function renderPluginModule(
 }
 
 function renderToolHook(hook: HookDefinition): string {
-  // `matcher` is a Claude-style regex pattern (e.g. "Edit|Write"); pass it
-  // through to RegExp rather than escaping it as a literal string.
   const guard = hook.matcher
     ? `if (!new RegExp(${JSON.stringify(hook.matcher)}).test(input.tool)) return;\n`
     : "";
@@ -318,7 +286,6 @@ function renderEventHook(hook: HookDefinition): string {
   return `// (no-op)`;
 }
 
-/** Apply per-harness event/matcher overrides for OpenCode before mapping. */
 function applyHookOverride(hook: HookDefinition): HookDefinition {
   const override = hook.harness?.opencode;
   if (!override) return hook;
@@ -332,7 +299,6 @@ function applyHookOverride(hook: HookDefinition): HookDefinition {
   };
 }
 
-/* -------------------------------------------------------------------------- */
 
 function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
   for (const asset of plugin.assets) {

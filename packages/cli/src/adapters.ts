@@ -7,7 +7,6 @@ import { cursorAdapter } from "@soubi/adapter-cursor";
 import { copilotAdapter } from "@soubi/adapter-copilot";
 import { piAdapter } from "@soubi/adapter-pi";
 
-/** The full adapter registry, in a stable display order. */
 export const ADAPTERS: HarnessAdapter[] = [
   claudeAdapter,
   codexAdapter,
@@ -22,7 +21,6 @@ export const ADAPTER_BY_ID: Record<HarnessId, HarnessAdapter> = Object.fromEntri
   ADAPTERS.map((a) => [a.id, a]),
 ) as Record<HarnessId, HarnessAdapter>;
 
-/** Default project-relative install dir for each harness. */
 export const INSTALL_DIRS: Record<HarnessId, string> = {
   claude: ".claude",
   codex: ".codex",

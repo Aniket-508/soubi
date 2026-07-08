@@ -1,21 +1,4 @@
 #!/usr/bin/env -S npx tsx
-/**
- * Soubi CLI.
- *
- *   soubi build       [source] [--out <dir>] [--harness a,b] [--strict]
- *   soubi check       [source] [--harness a,b]
- *   soubi install     [source] [--dest <dir>] [--harness a,b] [--global] [--dry-run]
- *   soubi uninstall   [--id <plugin>] [--dest <dir>] [--global]
- *   soubi tools       [source] [--call <name>] [--args <json>]
- *   soubi port        <source> [--out <dir>]
- *   soubi add-harness <id> [--name "<Display Name>"]
- *   soubi dev         [--cwd <dir>] [--out <dir>] [--harness a,b] [--install]
- *
- * `source` may be a local path (default "."), `owner/repo`, `github:owner/repo`,
- * or `npm:pkg`. `build` writes `.soubi-out/<harness>/`; `check` reports every
- * problem across every target without writing; `install` merges compiled
- * artifacts non-destructively and records a manifest for clean `uninstall`.
- */
 
 import os from "node:os";
 import path from "node:path";
@@ -69,10 +52,6 @@ function parseArgs(argv: string[]): Args {
   return { command, positionals, options };
 }
 
-/**
- * Merge built-in adapters with any registered via a project's optional
- * `soubi.adapters.ts` (which calls `registerHarness`).
- */
 async function loadAdapters(cwd: string): Promise<HarnessAdapter[]> {
   for (const ext of [".ts", ".mts", ".js", ".mjs"]) {
     const file = path.join(cwd, `soubi.adapters${ext}`);
@@ -81,7 +60,6 @@ async function loadAdapters(cwd: string): Promise<HarnessAdapter[]> {
       await import(pathToFileURL(file).href);
       break;
     } catch {
-      /* none, or import side-effect already ran */
     }
   }
   const extra = registeredHarnesses().filter((a) => !ADAPTER_BY_ID[a.id]);
@@ -130,15 +108,11 @@ async function loadAndCompile(
   return { cwd, plugin, result, cleanup: resolved.cleanup };
 }
 
-/** Resolve `--out` relative to the plugin dir (absolute paths pass through). */
 function resolveOut(cwd: string, options: Args["options"]): string {
   const out = String(options.out ?? ".soubi-out");
   return path.isAbsolute(out) ? out : path.join(cwd, out);
 }
 
-/* -------------------------------------------------------------------------- */
-/*  build                                                                     */
-/* -------------------------------------------------------------------------- */
 
 async function cmdBuild(args: Args): Promise<number> {
   const { cwd, result, cleanup } = await loadAndCompile(args.options, args.positionals);
@@ -161,9 +135,6 @@ async function cmdBuild(args: Args): Promise<number> {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/*  check                                                                     */
-/* -------------------------------------------------------------------------- */
 
 async function cmdCheck(args: Args): Promise<number> {
   const { result, cleanup } = await loadAndCompile(args.options, args.positionals);
@@ -178,9 +149,6 @@ async function cmdCheck(args: Args): Promise<number> {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/*  install                                                                   */
-/* -------------------------------------------------------------------------- */
 
 async function cmdInstall(args: Args): Promise<number> {
   const { plugin, result, cleanup } = await loadAndCompile(args.options, args.positionals);
@@ -260,9 +228,6 @@ async function cmdUninstall(args: Args): Promise<number> {
   return 0;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  tools                                                                     */
-/* -------------------------------------------------------------------------- */
 
 async function cmdTools(args: Args): Promise<number> {
   const source = String(args.options.cwd ?? args.positionals[0] ?? ".");
@@ -300,9 +265,6 @@ async function cmdTools(args: Args): Promise<number> {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/*  port                                                                      */
-/* -------------------------------------------------------------------------- */
 
 async function cmdPort(args: Args): Promise<number> {
   const src = args.positionals[0];
@@ -317,9 +279,6 @@ async function cmdPort(args: Args): Promise<number> {
   return 0;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  add-harness                                                               */
-/* -------------------------------------------------------------------------- */
 
 async function cmdAddHarness(args: Args): Promise<number> {
   const id = args.positionals[0];
@@ -354,9 +313,6 @@ function findMonorepoRoot(from: string): string {
   return from;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  dev (watch)                                                               */
-/* -------------------------------------------------------------------------- */
 
 async function cmdDev(args: Args): Promise<number> {
   const cwd = path.resolve(String(args.options.cwd ?? args.positionals[0] ?? "."));
@@ -417,7 +373,6 @@ async function cmdDev(args: Args): Promise<number> {
   return 0;
 }
 
-/* -------------------------------------------------------------------------- */
 
 function help(): void {
   console.log(`

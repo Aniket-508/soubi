@@ -1,17 +1,3 @@
-/**
- * `soubi port` — reverse-generate a portable Soubi plugin from an existing
- * harness-native plugin (currently Claude Code, the richest source layout).
- *
- * It reads the native tree and re-expresses it in Soubi's file conventions:
- *   .claude-plugin/plugin.json → plugin.config.ts
- *   AGENTS.md / CLAUDE.md      → AGENTS.md
- *   skills/<n>/SKILL.md         → skills/<n>/SKILL.md  (+ co-located assets)
- *   commands/<n>.md             → commands/<n>.md
- *   agents/<n>.md               → agents/<n>.md
- *   hooks/hooks.json            → hooks/<event>.ts     (defineHook)
- *   .mcp.json                   → mcp.ts               (defineMcpServers)
- */
-
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
@@ -33,7 +19,6 @@ export async function portClaudePlugin(
     wrote.push(rel);
   };
 
-  // plugin.json → plugin.config.ts
   const manifest = await readJson(path.join(srcDir, ".claude-plugin", "plugin.json"));
   const id = (manifest?.name as string) ?? path.basename(srcDir);
   const configFields: Record<string, unknown> = { id };
@@ -46,7 +31,6 @@ export async function portClaudePlugin(
       `export default definePlugin(${JSON.stringify(configFields, null, 2)});\n`,
   );
 
-  // Instructions
   for (const candidate of ["AGENTS.md", "CLAUDE.md"]) {
     const p = path.join(srcDir, candidate);
     if (await exists(p)) {
@@ -55,7 +39,6 @@ export async function portClaudePlugin(
     }
   }
 
-  // Copy tree-shaped features verbatim (Soubi reads these natively).
   for (const dir of ["skills", "commands", "agents"]) {
     const src = path.join(srcDir, dir);
     if (await exists(src)) {
@@ -64,7 +47,6 @@ export async function portClaudePlugin(
     }
   }
 
-  // hooks.json → defineHook TS files
   const hooksJson = await readJson(path.join(srcDir, "hooks", "hooks.json"));
   const hooks = (hooksJson?.hooks ?? {}) as Record<string, unknown[]>;
   let hookIndex = 0;
@@ -88,7 +70,6 @@ export async function portClaudePlugin(
     }
   }
 
-  // .mcp.json → mcp.ts
   const mcp = await readJson(path.join(srcDir, ".mcp.json"));
   const servers = (mcp?.mcpServers ?? {}) as Record<string, unknown>;
   const portable = Object.fromEntries(

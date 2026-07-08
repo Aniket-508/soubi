@@ -1,22 +1,3 @@
-/**
- * Claude Code adapter.
- *
- * Claude Code is the richest target, so this adapter exercises the full
- * skill/agent/command/hook/asset surface and demonstrates every fallback tier:
- *   - native command hooks  → hooks/hooks.json                        (support)
- *   - prompt/agent hooks     → folded into AGENTS.md guidance          (degrade)
- *   - file-pattern gating    → folded into agent instructions          (degrade)
- *   - custom tools           → dropped, with a note about MCP          (drop)
- *
- * Output layout (a standard Claude Code plugin):
- *   .claude-plugin/plugin.json
- *   AGENTS.md
- *   skills/<name>/SKILL.md (+ co-located assets)
- *   commands/<name>.md
- *   agents/<name>.md
- *   hooks/hooks.json
- */
-
 import {
   buildMcpServers,
   CLAUDE_COMPONENT_HOOK_EVENTS,
@@ -44,7 +25,6 @@ interface Ctx {
   files: OutputFile[];
   warnings: BuildWarning[];
   failures: BuildFailure[];
-  /** Degrade fallbacks folded into the top-level instructions doc. */
   foldedGuidance: string[];
 }
 
@@ -61,7 +41,6 @@ export const claudeAdapter: HarnessAdapter = {
     emitHooks(ctx, plugin);
     emitMcpAndTools(ctx, plugin);
     emitPluginAssets(ctx, plugin);
-    // Instructions last: it may absorb folded degrade guidance from above.
     emitInstructions(ctx, plugin);
 
     return { files: ctx.files, warnings: ctx.warnings, failures: ctx.failures };
@@ -70,7 +49,6 @@ export const claudeAdapter: HarnessAdapter = {
 
 export default claudeAdapter;
 
-/* -------------------------------------------------------------------------- */
 
 function emitManifest(ctx: Ctx, plugin: PortablePlugin): void {
   const { config } = plugin;
@@ -116,7 +94,6 @@ function emitSkills(ctx: Ctx, plugin: PortablePlugin): void {
       name: skill.name,
       ...(skill.description ? { description: skill.description } : {}),
       ...(skill.allowedTools ? { "allowed-tools": skill.allowedTools } : {}),
-      // Open frontmatter passthrough (ap-sdk gap #3).
       ...skill.frontmatter,
     };
     const dir = `skills/${skill.name}`;
@@ -160,8 +137,6 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
   for (const agent of plugin.agents) {
     let body = agent.instructions;
 
-    // File-pattern gating has no native Claude representation → degrade by
-    // folding it into the agent's own instructions.
     if (agent.filePatterns && agent.filePatterns.length > 0) {
       body =
         `> Engage this specialist only for files matching: ` +
@@ -197,12 +172,6 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/**
- * Build the `hooks` object embedded in a Claude subagent's frontmatter. Only
- * PreToolUse/PostToolUse/Stop are valid component-level events; a Stop hook
- * auto-converts to a scoped SubagentStop (we annotate that intent). Hooks for
- * other events declared on an agent degrade into top-level guidance.
- */
 function collectAgentFrontmatterHooks(
   ctx: Ctx,
   agent: SubagentDefinition,
@@ -240,7 +209,6 @@ function collectAgentFrontmatterHooks(
       );
       continue;
     }
-    // Stop inside a subagent's frontmatter is scoped → SubagentStop.
     const eventName = hook.event === "Stop" ? "SubagentStop" : hook.event;
     (grouped[eventName] ??= []).push(commandHookEntry(hook));
   }
@@ -249,8 +217,6 @@ function collectAgentFrontmatterHooks(
 }
 
 function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
-  // Only top-level (non-agent-scoped) hooks go into hooks.json; scoped ones are
-  // emitted inside agent frontmatter by emitAgents.
   const topLevel = plugin.hooks.filter((h) => !h.scopeAgent);
   const byEvent: Record<string, unknown[]> = {};
 
@@ -313,11 +279,6 @@ function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/**
- * Emit MCP config (`.mcp.json`) plus, when the plugin defines tools, the
- * generated MCP stdio server that exposes them. Author-declared MCP servers and
- * the generated tool server are merged into one `mcpServers` object.
- */
 function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
   const servers = buildMcpServers(plugin, { rootVar: "${CLAUDE_PLUGIN_ROOT}" });
   if (Object.keys(servers).length > 0) {
@@ -341,11 +302,7 @@ function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/*  small builders                                                            */
-/* -------------------------------------------------------------------------- */
 
-/** Apply per-harness event/matcher overrides for Claude before mapping. */
 function applyHookOverride(hook: HookDefinition): HookDefinition {
   const override = hook.harness?.claude;
   if (!override) return hook;
@@ -372,7 +329,6 @@ function commandHookEntry(hook: HookDefinition): Record<string, unknown> {
     type: "command",
     command: resolveHookCommand(hook.handler.command, "unix"),
     ...(hook.handler.timeoutMs ? { timeout: Math.round(hook.handler.timeoutMs / 1000) } : {}),
-    // Claude natively supports non-blocking hooks.
     ...(hook.handler.async ? { async: true } : {}),
   };
 }
