@@ -6,6 +6,17 @@ description: Add a new harness adapter in two steps — declare its capabilities
 Adding a target is **additive** and touches two places. This extensibility is
 the long-term differentiator from ap-sdk.
 
+## Scaffold it in one command
+
+`add-harness` writes the adapter package for you and prints the remaining wiring:
+
+```bash
+pnpm soubi add-harness myharness --name "My Harness"
+```
+
+That emits `packages/adapters/myharness/` as a stub adapter. Then follow the two
+steps below to make it real.
+
 ## 1. Declare its capabilities (data, in core)
 
 Add a `HarnessCapabilities` entry to `packages/core/src/capabilities.ts`:
@@ -73,3 +84,24 @@ Core ships the helpers that keep adapters uniform: `featureCapability`,
 Add the import to `packages/cli/src/adapters.ts` (the `ADAPTERS` array and
 `INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up
 automatically.
+
+## Runtime registration (no core edits)
+
+For adapters you don't want to bake into the CLI, drop a `soubi.adapters.ts` in
+your plugin root that calls `registerHarness`. Soubi loads it before compiling
+and merges the result into the adapter list:
+
+```ts title="soubi.adapters.ts"
+import { registerHarness } from '@soubi/core';
+
+registerHarness({
+  id: 'myharness',
+  displayName: 'My Harness',
+  emit(plugin) {
+    return { files: [{ path: 'MY.md', contents: `# ${plugin.config.id}\n` }], warnings: [], failures: [] };
+  },
+});
+```
+
+Then `pnpm soubi build --harness myharness` just works — no changes to core or
+the CLI registry.

@@ -27,7 +27,9 @@ my-plugin/
     security-auditor.md     # ...or harness-style markdown with frontmatter
   hooks/
     pre-tool-use.ts         # default export = defineHook(...)
-  tools.ts                  # defineTools([...]) — shared, harness-agnostic glue
+  tools.ts                  # defineTools([...]) — real execute(); compiled to MCP glue
+  mcp.ts                    # (optional) defineMcpServers({...}) — MCP servers
+  scripts/                  # e.g. shipped via readDir() in plugin.config.ts
   assets/                   # plugin-wide pass-through files
 ```
 
@@ -42,8 +44,10 @@ my-plugin/
 | `commands/<name>.{ts,js,md}` | a command | TS modules default-export `defineCommand()`. |
 | `agents/<name>.{ts,js,md}` | a subagent | Markdown agents use frontmatter (`name`, `model`, `file-patterns`, …). |
 | `hooks/<name>.{ts,js}` | a hook | Default-export `defineHook()`. |
-| `tools.ts` | tools | An array (or single) of `defineTool()` specs. |
+| `tools.ts` | tools | `defineTool()` specs with real `execute()`; compiled to a generated MCP server. |
+| `mcp.ts` | MCP servers | Default-export `defineMcpServers({...})` (merged with `plugin.config.ts` `mcpServers`). |
 | `assets/**` | pass-through files | Shipped to every target. |
+| `soubi.adapters.ts` | runtime adapters | Optional; calls `registerHarness()` to add targets without editing core. |
 
 ## How TypeScript files are loaded
 

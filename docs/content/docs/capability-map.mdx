@@ -26,14 +26,15 @@ const CLAUDE: HarnessCapabilities = {
     agent:        { tier: 'support' },
     hook:         { tier: 'support' },
     asset:        { tier: 'support' },
-    tool:         { tier: 'drop', note: 'Claude tools require an MCP server.' },
+    mcp:          { tier: 'support', note: 'Emitted into .mcp.json.' },
+    tool:         { tier: 'support', note: 'Generated MCP stdio server in .mcp.json.' },
   },
   hooks: { /* per-event map, below */ },
 };
 ```
 
 Portable feature kinds are: `instructions`, `skill`, `command`, `agent`, `hook`,
-`tool`, and `asset`.
+`tool`, `mcp`, and `asset`.
 
 ## Hook capabilities
 

@@ -112,22 +112,83 @@ with a warning.
 
 ## Tools
 
+Tools carry a real `execute` function and a JSON `inputSchema`:
+
 ```ts title="tools.ts"
+import { execFileSync } from 'node:child_process';
 import { defineTools } from '@soubi/runtime';
 
 export default defineTools([
   {
     name: 'diff-stats',
     description: 'Compute additions/deletions for the current diff.',
-    parameters: { type: 'object', properties: { base: { type: 'string' } } },
-    jsSource: 'const base = args.base || "HEAD";\nreturn (await $`git diff --shortstat ${base}`.text()).trim();',
+    inputSchema: { type: 'object', properties: { base: { type: 'string' } } },
+    execute(args) {
+      const base = typeof args.base === 'string' ? args.base : 'HEAD';
+      return execFileSync('git', ['diff', '--shortstat', base], { encoding: 'utf8' }).trim();
+    },
   },
 ]);
 ```
 
-On harnesses with a custom-tool surface (OpenCode), tools are codegen'd into the
-plugin module. On harnesses that need an MCP server (Claude, Codex), they `drop`
-with a note.
+Soubi copies this module and generates a small MCP stdio server that imports it,
+so `execute` runs unchanged on every MCP-capable harness (Claude, Codex, and
+OpenCode via its `mcp` key). Keep `execute` dependency-light (Node built-ins) so
+the generated server runs standalone under `tsx`. See
+[MCP servers & tools](/docs/mcp-and-tools) for the full picture.
+
+## Per-harness overrides
+
+Commands, agents, and hooks accept a `harness` map for native knobs that only
+apply to one target — without forking the definition:
+
+```ts
+defineCommand({
+  description: 'Draft a Conventional Commit.',
+  instructions: '…',
+  harness: { claude: { model: 'haiku' } },        // cheaper model on Claude
+});
+
+defineAgent({
+  name: 'pr-reviewer',
+  instructions: '…',
+  harness: { opencode: { mode: 'subagent', temperature: 0.1 } },
+});
+
+defineHook({
+  event: 'Stop',
+  handler: { type: 'command', command: './done.sh' },
+  harness: { codex: { event: 'SessionEnd' } },     // remap the event on Codex
+});
+```
+
+Hook commands may also be cross-platform and non-blocking:
+
+```ts
+handler: {
+  type: 'command',
+  command: { unix: './run.sh', powershell: './run.ps1' },
+  async: true,   // non-blocking where supported (native on Claude)
+}
+```
+
+## Shipping extra files
+
+Ship arbitrary files (preserving the executable bit) with every target via the
+`readDir` / `readText` helpers:
+
+```ts title="plugin.config.ts"
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, readDir } from '@soubi/runtime';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig({
+  id: 'diff-river',
+  files: readDir(path.join(here, 'scripts'), { prefix: 'scripts' }),
+});
+```
 
 ## Assets
 

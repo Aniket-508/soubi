@@ -11,9 +11,11 @@
     "architecture",
     "---Authoring---",
     "authoring",
+    "mcp-and-tools",
     "harnesses",
     "cli",
     "---Extending---",
+    "porting",
     "extending"
   ]
 }

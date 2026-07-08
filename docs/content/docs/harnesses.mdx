@@ -25,14 +25,15 @@ pending).
 
 The richest target and the reference implementation. Emits a full plugin:
 `.claude-plugin/plugin.json`, `AGENTS.md`, `skills/*/SKILL.md` (+ assets),
-`agents/*.md`, `commands/*.md`, and `hooks/hooks.json`.
+`agents/*.md`, `commands/*.md`, `hooks/hooks.json`, and `.mcp.json`.
 
 - Hooks run **command** handlers; prompt/agent handlers degrade into
   instructions.
 - A `Stop` hook declared inside a subagent auto-converts to a scoped
   `SubagentStop`.
 - File-pattern gating degrades into the agent's instructions.
-- Custom tools `drop` (they require a bundled MCP server).
+- Custom tools compile to a generated MCP stdio server registered in
+  `.mcp.json` — see [MCP servers & tools](/docs/mcp-and-tools).
 
 ## Codex CLI
 
@@ -46,8 +47,9 @@ Deliberately narrower. Demonstrates `degrade` heavily:
 
 Hooks are TypeScript functions, not declarative JSON. The adapter **codegens a
 plugin module** (`plugin/<id>.ts`) turning portable hooks into
-`tool.execute.before` / `tool.execute.after` / `event` handlers, plus codegen'd
-`tool/*.ts` for custom tools.
+`tool.execute.before` / `tool.execute.after` / `event` handlers. Custom tools
+and MCP servers are wired through `opencode.json`'s `mcp` key (the generated
+tool server is registered as a `local` MCP server).
 
 ## Gemini · Cursor · Copilot · Pi (stubs)
 

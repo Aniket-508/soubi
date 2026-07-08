@@ -1,0 +1,69 @@
+---
+title: MCP servers & tools
+description: Declare MCP servers once and let Soubi generate the tool glue each harness needs.
+---
+
+Soubi treats MCP as a first-class, portable surface. You declare servers once
+and author tools as plain functions; the compiler emits the native MCP config
+each harness expects and, for tools, generates the server that runs them.
+
+## Declaring MCP servers
+
+Add `mcpServers` to `plugin.config.ts` (or default-export a record/array from an
+`mcp.ts` file):
+
+```ts title="plugin.config.ts"
+import { defineConfig } from '@soubi/runtime';
+
+export default defineConfig({
+  id: 'diff-river',
+  mcpServers: {
+    // stdio server
+    linear: { command: 'npx', args: ['-y', 'linear-mcp'], env: { LINEAR_API_KEY: '…' } },
+    // remote / http server
+    github: { transport: 'http', url: 'https://api.githubcopilot.com/mcp/' },
+  },
+});
+```
+
+These are emitted natively per target:
+
+| Harness | Emitted to |
+| --- | --- |
+| Claude Code | `.mcp.json` (`mcpServers`) |
+| Codex CLI | `.mcp.json` (`mcpServers`) |
+| OpenCode | `opencode.json` (`mcp`, as `local`/`remote`) |
+| Cursor | `.cursor/mcp.json` (capability declared) |
+| Pi | dropped — no MCP client surface |
+
+## Tools become a generated MCP server
+
+Custom tools (`tools.ts`) carry a real `execute` function. Because a live
+function can't be serialized into a config file, Soubi:
+
+1. copies your `tools` module verbatim into the target (rewiring its
+   `@soubi/runtime` import to a tiny local identity shim so it's self-contained),
+2. generates `mcp/tools-server.mjs` — a minimal MCP stdio server (newline-
+   delimited JSON-RPC 2.0) that imports the module and dispatches `tools/call`
+   to your `execute`,
+3. registers that server in the target's MCP config as `<plugin-id>-tools`.
+
+The result is a **working** tool on Claude, Codex, and OpenCode — not a dropped
+feature with a note. Run it locally to test:
+
+```bash
+pnpm soubi tools ./my-plugin --call diff-stats --args '{"base":"main"}'
+```
+
+### Keep `execute` portable
+
+The generated server runs under `npx tsx`, so restrict `execute` to Node
+built-ins (e.g. `node:child_process`) rather than harness-specific globals. That
+keeps the copied module runnable everywhere without a bundler.
+
+## Install-time merge
+
+`soubi install` merges these id-keyed configs into any existing file rather than
+overwriting it, so your hand-added MCP servers survive installs and upgrades.
+`soubi uninstall` removes only the keys the plugin owns. See the
+[CLI reference](/docs/cli#install).
