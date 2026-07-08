@@ -11,6 +11,11 @@ export default defineAgent({
   model: "sonnet",
   allowedTools: ["Read", "Grep", "Bash"],
   filePatterns: ["src/**/*.ts", "src/**/*.tsx", "app/**/*"],
+  // Per-harness override: OpenCode runs this specialist as a subagent with a
+  // lower temperature for more deterministic reviews.
+  harness: {
+    opencode: { mode: "subagent", temperature: 0.1 },
+  },
   hooks: [
     defineHook({
       event: "Stop",
