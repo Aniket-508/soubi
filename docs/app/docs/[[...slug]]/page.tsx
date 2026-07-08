@@ -14,7 +14,7 @@ import { getMDXComponents } from "@/components/mdx";
 import { gitConfig } from "@/lib/shared";
 import { getPageImage, getPageMarkdownUrl, source } from "@/lib/source";
 
-const _Page = async (props: PageProps<"/docs/[[...slug]]">) => {
+const Page = async (props: PageProps<"/docs/[[...slug]]">) => {
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) {
@@ -48,6 +48,8 @@ const _Page = async (props: PageProps<"/docs/[[...slug]]">) => {
     </DocsPage>
   );
 };
+
+export default Page;
 
 export const generateStaticParams = () => source.generateParams();
 
