@@ -3,24 +3,20 @@ title: CLI reference
 description: build, check, install, uninstall, tools, port, add-harness, and dev.
 ---
 
-Run the CLI from the monorepo with `pnpm soubi <command>`, or invoke
-`packages/cli/src/index.ts` with `tsx` directly.
+Run the CLI from the monorepo with `pnpm soubi <command>`, or invoke `packages/cli/src/index.ts` with `tsx` directly.
 
 ## Sources
 
-`build`, `check`, `install`, and `tools` accept a positional **source** (or the
-`--cwd` flag). A source is one of:
+`build`, `check`, `install`, and `tools` accept a positional **source** (or the `--cwd` flag). A source is one of:
 
-| Form | Resolves to |
-| --- | --- |
-| `.` / `./path` / `/abs` | a local directory (default) |
-| `owner/repo` | a GitHub repo (shorthand) |
+| Form                    | Resolves to                      |
+| ----------------------- | -------------------------------- |
+| `.` / `./path` / `/abs` | a local directory (default)      |
+| `owner/repo`            | a GitHub repo (shorthand)        |
 | `github:owner/repo#ref` | a GitHub repo at an optional ref |
-| `npm:pkg@version` | an npm package |
+| `npm:pkg@version`       | an npm package                   |
 
-Remote sources are fetched into a temp dir with the system `git` / `npm` and
-cleaned up afterward. An existing local path always wins over the `owner/repo`
-shorthand.
+Remote sources are fetched into a temp dir with the system `git` / `npm` and cleaned up afterward. An existing local path always wins over the `owner/repo` shorthand.
 
 ## Common flags
 
@@ -32,8 +28,7 @@ shorthand.
 
 ## `build`
 
-Compiles the plugin and writes `.soubi-out/<harness>/` for every non-excluded
-target.
+Compiles the plugin and writes `.soubi-out/<harness>/` for every non-excluded target.
 
 ```bash
 pnpm soubi build ./my-plugin --harness claude,opencode
@@ -43,9 +38,7 @@ Add `--strict` to exit non-zero when any target is excluded.
 
 ## `check`
 
-Validates and reports **every** problem across **every** target at once
-(ap-sdk-style) — without writing files. Exits non-zero only when there are real
-failures (`unsupported-hard` exclusions).
+Validates and reports **every** problem across **every** target at once (ap-sdk-style) — without writing files. Exits non-zero only when there are real failures (`unsupported-hard` exclusions).
 
 ```bash
 pnpm soubi check ./my-plugin
@@ -53,12 +46,7 @@ pnpm soubi check ./my-plugin
 
 ## `install`
 
-Merges compiled artifacts into local harness directories (e.g. `.claude`,
-`.opencode`) **non-destructively** and records a manifest so `uninstall` can
-undo exactly what it wrote. Id-keyed JSON config (`.mcp.json` `mcpServers`,
-`opencode.json` `mcp`) is merged into whatever is already there — your own MCP
-servers are never clobbered. On reinstall, artifacts the plugin previously owned
-but no longer emits are pruned; files it doesn't own are left alone.
+Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`) **non-destructively** and records a manifest so `uninstall` can undo exactly what it wrote. Id-keyed JSON config (`.mcp.json` `mcpServers`, `opencode.json` `mcp`) is merged into whatever is already there — your own MCP servers are never clobbered. On reinstall, artifacts the plugin previously owned but no longer emits are pruned; files it doesn't own are left alone.
 
 ```bash
 pnpm soubi install ./my-plugin            # into ./
@@ -66,16 +54,15 @@ pnpm soubi install ./my-plugin --global   # into ~/
 pnpm soubi install ./my-plugin --dry-run  # preview only
 ```
 
-| Flag | Description |
-| --- | --- |
-| `--dest <dir>` | Install base dir (default `.`). |
-| `--global` | Install into the home directory. |
-| `--dry-run` | Print what would be written without writing. |
+| Flag           | Description                                  |
+| -------------- | -------------------------------------------- |
+| `--dest <dir>` | Install base dir (default `.`).              |
+| `--global`     | Install into the home directory.             |
+| `--dry-run`    | Print what would be written without writing. |
 
 ## `uninstall`
 
-Removes exactly what `install` wrote for a plugin, using the manifest — including
-pruning just the plugin's own keys out of shared JSON config.
+Removes exactly what `install` wrote for a plugin, using the manifest — including pruning just the plugin's own keys out of shared JSON config.
 
 ```bash
 pnpm soubi uninstall --id my-plugin          # by id
@@ -85,8 +72,7 @@ pnpm soubi uninstall --id my-plugin --global
 
 ## `tools`
 
-List the plugin's custom tools, or run one locally for testing (invokes the
-real `execute` function).
+List the plugin's custom tools, or run one locally for testing (invokes the real `execute` function).
 
 ```bash
 pnpm soubi tools ./my-plugin
@@ -95,8 +81,7 @@ pnpm soubi tools ./my-plugin --call diff-stats --args '{"base":"main"}'
 
 ## `port`
 
-Reverse-generate a portable Soubi plugin from an existing native plugin
-(currently Claude Code layout).
+Reverse-generate a portable Soubi plugin from an existing native plugin (currently Claude Code layout).
 
 ```bash
 pnpm soubi port ./some-claude-plugin --out ./ported
@@ -104,8 +89,7 @@ pnpm soubi port ./some-claude-plugin --out ./ported
 
 ## `add-harness`
 
-Scaffold a new adapter package under `packages/adapters/<id>` and print the two
-remaining wiring steps.
+Scaffold a new adapter package under `packages/adapters/<id>` and print the two remaining wiring steps.
 
 ```bash
 pnpm soubi add-harness windsurf --name "Windsurf"
@@ -113,8 +97,7 @@ pnpm soubi add-harness windsurf --name "Windsurf"
 
 ## `dev`
 
-Watches the plugin folder and rebuilds on save — the "feels like a framework"
-loop ap-sdk lacks.
+Watches the plugin folder and rebuilds on save — the "feels like a framework" loop ap-sdk lacks.
 
 ```bash
 pnpm soubi dev ./my-plugin --install

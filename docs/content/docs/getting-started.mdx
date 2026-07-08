@@ -11,13 +11,11 @@ Soubi is a pnpm + Turborepo monorepo. Clone it and install:
 pnpm install
 ```
 
-The CLI runs directly from TypeScript source via `tsx`, so there's no build step
-needed to try it.
+The CLI runs directly from TypeScript source via `tsx`, so there's no build step needed to try it.
 
 ## Build the example
 
-The repo ships an `examples/diff-river` plugin — a multi-subagent diff-review
-pipeline modeled on a real Claude Code plugin. Compile it to every harness:
+The repo ships an `examples/diff-river` plugin — a multi-subagent diff-review pipeline modeled on a real Claude Code plugin. Compile it to every harness:
 
 ```bash
 pnpm soubi build --cwd examples/diff-river
@@ -80,14 +78,13 @@ See the [CLI reference](/docs/cli) for every flag.
 Any folder with a `plugin.config.ts` is a Soubi plugin. The minimal version:
 
 ```ts title="my-plugin/plugin.config.ts"
-import { defineConfig } from '@soubi/runtime';
+import { defineConfig } from "@soubi/runtime";
 
 export default defineConfig({
-  id: 'my-plugin',
-  description: 'What this plugin does.',
-  version: '0.1.0',
+  id: "my-plugin",
+  description: "What this plugin does.",
+  version: "0.1.0",
 });
 ```
 
-Then add an `AGENTS.md`, a `skills/` folder, and so on — every piece is
-optional. Head to [Folder conventions](/docs/folder-conventions) next.
+Then add an `AGENTS.md`, a `skills/` folder, and so on — every piece is optional. Head to [Folder conventions](/docs/folder-conventions) next.

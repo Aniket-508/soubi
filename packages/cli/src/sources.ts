@@ -1,16 +1,78 @@
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 
 export interface ResolvedSource {
   dir: string;
   cleanup: () => Promise<void>;
 }
 
-const NOOP = async (): Promise<void> => {};
+const NOOP = (): Promise<void> => Promise.resolve();
 
-export async function resolveSource(source: string): Promise<ResolvedSource> {
+const tempDir = (prefix: string): Promise<string> =>
+  fs.mkdtemp(path.join(os.tmpdir(), prefix));
+
+const exists = async (p: string): Promise<boolean> => {
+  try {
+    await fs.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const run = async (
+  cmd: string,
+  args: string[],
+  cwd?: string
+): Promise<string> => {
+  const execFileAsync = promisify(execFile);
+  try {
+    const { stdout } = await execFileAsync(cmd, args, { cwd });
+    return stdout;
+  } catch (error) {
+    const err = error as { code?: number; stderr?: string };
+    throw new Error(
+      `\`${cmd} ${args.join(" ")}\` exited ${err.code}\n${err.stderr}`,
+      { cause: error }
+    );
+  }
+};
+
+const fetchGithub = async (spec: string): Promise<ResolvedSource> => {
+  const [repo, ref] = spec.split("#");
+  const dir = await tempDir("soubi-gh-");
+  const url = `https://github.com/${repo}.git`;
+  const args = ["clone", "--depth", "1"];
+  if (ref) {
+    args.push("--branch", ref);
+  }
+  args.push(url, dir);
+  await run("git", args);
+  return {
+    cleanup: () => fs.rm(dir, { force: true, recursive: true }),
+    dir,
+  };
+};
+
+const fetchNpm = async (spec: string): Promise<ResolvedSource> => {
+  const dir = await tempDir("soubi-npm-");
+  const output = await run("npm", ["pack", spec, "--silent"], dir);
+  const tgz = output.trim().split("\n").pop() ?? "";
+  await run("tar", ["-xzf", tgz, "-C", dir]);
+  const pkgDir = path.join(dir, "package");
+  const scanDir = (await exists(pkgDir)) ? pkgDir : dir;
+  return {
+    cleanup: () => fs.rm(dir, { force: true, recursive: true }),
+    dir: scanDir,
+  };
+};
+
+export const resolveSource = async (
+  source: string
+): Promise<ResolvedSource> => {
   if (source.startsWith("github:")) {
     return fetchGithub(source.slice("github:".length));
   }
@@ -18,68 +80,12 @@ export async function resolveSource(source: string): Promise<ResolvedSource> {
     return fetchNpm(source.slice("npm:".length));
   }
   if (
-    /^[\w.-]+\/[\w.-]+$/.test(source) &&
+    /^[\w.-]+\/[\w.-]+$/u.test(source) &&
     !source.startsWith(".") &&
     !(await exists(path.resolve(source)))
   ) {
     return fetchGithub(source);
   }
   const dir = path.resolve(source);
-  return { dir, cleanup: NOOP };
-}
-
-async function tempDir(prefix: string): Promise<string> {
-  return fs.mkdtemp(path.join(os.tmpdir(), prefix));
-}
-
-async function fetchGithub(spec: string): Promise<ResolvedSource> {
-  const [repo, ref] = spec.split("#");
-  const dir = await tempDir("soubi-gh-");
-  const url = `https://github.com/${repo}.git`;
-  const args = ["clone", "--depth", "1"];
-  if (ref) args.push("--branch", ref);
-  args.push(url, dir);
-  await run("git", args);
-  return {
-    dir,
-    cleanup: () => fs.rm(dir, { recursive: true, force: true }),
-  };
-}
-
-async function fetchNpm(spec: string): Promise<ResolvedSource> {
-  const dir = await tempDir("soubi-npm-");
-  const tgz = (await run("npm", ["pack", spec, "--silent"], dir)).trim().split("\n").pop()!;
-  await run("tar", ["-xzf", tgz, "-C", dir]);
-  const pkgDir = path.join(dir, "package");
-  const scanDir = (await exists(pkgDir)) ? pkgDir : dir;
-  return {
-    dir: scanDir,
-    cleanup: () => fs.rm(dir, { recursive: true, force: true }),
-  };
-}
-
-async function exists(p: string): Promise<boolean> {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function run(cmd: string, args: string[], cwd?: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (d) => (stdout += String(d)));
-    child.stderr.on("data", (d) => (stderr += String(d)));
-    child.on("error", (err) =>
-      reject(new Error(`failed to run \`${cmd}\`: ${err.message}`)),
-    );
-    child.on("close", (code) => {
-      if (code === 0) resolve(stdout);
-      else reject(new Error(`\`${cmd} ${args.join(" ")}\` exited ${code}\n${stderr}`));
-    });
-  });
-}
+  return { cleanup: NOOP, dir };
+};

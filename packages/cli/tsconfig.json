@@ -15,7 +15,8 @@
       "@soubi/adapter-cursor": ["../adapters/cursor/src/index.ts"],
       "@soubi/adapter-copilot": ["../adapters/copilot/src/index.ts"],
       "@soubi/adapter-pi": ["../adapters/pi/src/index.ts"]
-    }
+    },
+    "strictNullChecks": true
   },
   "references": [
     { "path": "../core" },

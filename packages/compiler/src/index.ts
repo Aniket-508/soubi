@@ -27,38 +27,54 @@ export interface CompileOptions {
   only?: HarnessId[];
 }
 
-export function compile(
+const resolveHarnesses = (
   plugin: PortablePlugin,
   adapters: HarnessAdapter[],
-  options: CompileOptions = {},
-): CompileResult {
+  options: CompileOptions
+): HarnessId[] => {
+  if (options.only && options.only.length > 0) {
+    return options.only;
+  }
+  if (plugin.config.harnesses && plugin.config.harnesses.length > 0) {
+    return plugin.config.harnesses;
+  }
+  return adapters.map((a) => a.id);
+};
+
+export const compile = (
+  plugin: PortablePlugin,
+  adapters: HarnessAdapter[],
+  options: CompileOptions = {}
+): CompileResult => {
   const requested = resolveHarnesses(plugin, adapters, options);
   const outputs: HarnessOutput[] = [];
   const allWarnings: BuildWarning[] = [];
   const allFailures: BuildFailure[] = [];
 
   for (const adapter of adapters) {
-    if (!requested.includes(adapter.id)) continue;
+    if (!requested.includes(adapter.id)) {
+      continue;
+    }
 
-    let result;
+    let result: ReturnType<HarnessAdapter["emit"]>;
     try {
       result = adapter.emit(plugin);
-    } catch (err) {
+    } catch (error) {
       const failure: BuildFailure = {
-        severity: "failure",
-        harness: adapter.id,
         feature: "instructions",
+        harness: adapter.id,
+        message: `adapter threw: ${(error as Error).message}`,
+        severity: "failure",
         subject: plugin.config.id,
         tier: "unsupported-hard",
-        message: `adapter threw: ${(err as Error).message}`,
       };
       outputs.push({
-        harness: adapter.id,
         displayName: adapter.displayName,
         excluded: true,
-        files: [],
-        warnings: [],
         failures: [failure],
+        files: [],
+        harness: adapter.id,
+        warnings: [],
       });
       allFailures.push(failure);
       continue;
@@ -66,33 +82,21 @@ export function compile(
 
     const excluded = result.failures.length > 0;
     outputs.push({
-      harness: adapter.id,
       displayName: adapter.displayName,
       excluded,
-      files: excluded ? [] : result.files,
-      warnings: result.warnings,
       failures: result.failures,
+      files: excluded ? [] : result.files,
+      harness: adapter.id,
+      warnings: result.warnings,
     });
     allWarnings.push(...result.warnings);
     allFailures.push(...result.failures);
   }
 
   return {
-    pluginId: plugin.config.id,
-    outputs,
-    warnings: allWarnings,
     failures: allFailures,
+    outputs,
+    pluginId: plugin.config.id,
+    warnings: allWarnings,
   };
-}
-
-function resolveHarnesses(
-  plugin: PortablePlugin,
-  adapters: HarnessAdapter[],
-  options: CompileOptions,
-): HarnessId[] {
-  if (options.only && options.only.length > 0) return options.only;
-  if (plugin.config.harnesses && plugin.config.harnesses.length > 0) {
-    return plugin.config.harnesses;
-  }
-  return adapters.map((a) => a.id);
-}
+};

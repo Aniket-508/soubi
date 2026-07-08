@@ -19,12 +19,9 @@ Use this skill whenever you are handed a unified diff and asked to review it.
 
 ## Procedure
 
-1. Load the rubric in `reference.json` (shipped alongside this skill) and apply
-   each category in order.
+1. Load the rubric in `reference.json` (shipped alongside this skill) and apply each category in order.
 2. For every finding, cite the exact file and line range.
 3. Classify each finding by the rubric's severity scale.
-4. End with a single **verdict**: `approve`, `approve-with-nits`, or
-   `request-changes`.
+4. End with a single **verdict**: `approve`, `approve-with-nits`, or `request-changes`.
 
-The `reference.json` asset travels with this skill to every harness that
-supports skill-adjacent resource files.
+The `reference.json` asset travels with this skill to every harness that supports skill-adjacent resource files.

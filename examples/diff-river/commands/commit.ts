@@ -1,9 +1,9 @@
 import { defineCommand } from "@soubi/runtime";
 
 export default defineCommand({
-  description: "Draft a Conventional Commit message for the staged diff.",
-  argumentHint: "[--amend]",
   allowedTools: ["Bash", "Read"],
+  argumentHint: "[--amend]",
+  description: "Draft a Conventional Commit message for the staged diff.",
   harness: {
     claude: { model: "haiku" },
   },

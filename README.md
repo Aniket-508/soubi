@@ -1,16 +1,10 @@
 # Soubi
 
-**Author an agent-harness plugin once, as a folder of files; compile it to the
-native, installable artifact each coding-agent harness expects.**
+**Author an agent-harness plugin once, as a folder of files; compile it to the native, installable artifact each coding-agent harness expects.**
 
-Soubi is "Next.js for agent plugins": file-based conventions, an
-optional-as-you-grow folder structure, a dev/watch mode, and a compiler that
-knows each harness's quirks. It targets Claude Code, Codex CLI, Gemini CLI,
-OpenCode, Cursor, GitHub Copilot, and Pi.
+Soubi is "Next.js for agent plugins": file-based conventions, an optional-as-you-grow folder structure, a dev/watch mode, and a compiler that knows each harness's quirks. It targets Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot, and Pi.
 
-It is the spiritual successor to [`agent-plugin-sdk`](https://github.com/jal-co/agent-plugin-sdk)
-and closes that tool's documented gaps as first-class design goals — see
-[ARCHITECTURE.md](./ARCHITECTURE.md).
+It is the spiritual successor to [`agent-plugin-sdk`](https://github.com/jal-co/agent-plugin-sdk) and closes that tool's documented gaps as first-class design goals — see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ---
 
@@ -38,8 +32,7 @@ pnpm soubi dev --cwd examples/diff-river --install
 
 ## The folder convention
 
-Everything is optional; add files as the plugin grows. Nothing needs manual
-wiring — dropping a file on disk registers it.
+Everything is optional; add files as the plugin grows. Nothing needs manual wiring — dropping a file on disk registers it.
 
 ```
 my-plugin/
@@ -64,7 +57,7 @@ Both work, and the convention needs zero wiring:
 
 ```ts
 // explicit file helper
-defineSkill({ instructions: file("./prompts/diff-review.md") })
+defineSkill({ instructions: file("./prompts/diff-review.md") });
 ```
 
 ```
@@ -73,48 +66,32 @@ skills/diff-review/SKILL.md   ← just exists on disk → auto-registered
 
 ### Open / custom frontmatter
 
-Unknown frontmatter fields are **passed through** to every target that tolerates
-them (escape hatch for harness-specific or newly-added fields):
+Unknown frontmatter fields are **passed through** to every target that tolerates them (escape hatch for harness-specific or newly-added fields):
 
 ```yaml
 ---
 name: diff-review
-risk-tier: high          # not in any fixed schema — Soubi forwards it anyway
+risk-tier: high # not in any fixed schema — Soubi forwards it anyway
 review-rubric: ./reference.json
 ---
 ```
 
 ### Assets / pass-through files
 
-Any non-`SKILL.md` file in a skill folder (or under `assets/`, or listed in
-`plugin.config.ts`) is shipped alongside instructions to harnesses that support
-skill-adjacent resources.
+Any non-`SKILL.md` file in a skill folder (or under `assets/`, or listed in `plugin.config.ts`) is shipped alongside instructions to harnesses that support skill-adjacent resources.
 
 ---
 
 ## What gets emitted (the example)
 
-`examples/diff-river` is an alp-river-style plugin: a doctrine `AGENTS.md`
-re-injected at session start, three file-pattern-gated specialist subagents, a
-component-level subagent hook, a tool-guard hook, a prompt-type hook, a skill
-with a custom frontmatter field + asset, and a shared tool.
+`examples/diff-river` is an alp-river-style plugin: a doctrine `AGENTS.md` re-injected at session start, three file-pattern-gated specialist subagents, a component-level subagent hook, a tool-guard hook, a prompt-type hook, a skill with a custom frontmatter field + asset, and a shared tool.
 
 Building it produces, per harness:
 
-- **Claude Code** — full plugin: `.claude-plugin/plugin.json`, `AGENTS.md`,
-  `skills/*/SKILL.md` (+ assets), `agents/*.md`, `commands/*.md`,
-  `hooks/hooks.json`. The subagent `Stop` hook auto-converts to `SubagentStop`;
-  file-pattern gates and the prompt hook **degrade** into instructions; the tool
-  **drops** (needs MCP).
-- **Codex CLI** — `AGENTS.md` (skills + subagents **flattened** in), command
-  prompts, and a `hooks.toml` with only the **command** handlers (prompt
-  handlers fold into guidance, since Codex skips them).
-- **OpenCode** — skills/agents/commands as files **plus a codegen'd
-  `plugin/<id>.ts`** turning portable hooks into `tool.execute.before/after` +
-  `event` functions, and codegen'd `tool/*.ts`.
-- **Gemini / Cursor / Copilot / Pi** — currently stub adapters: cleanly
-  **excluded** with a named reason (their capability maps are already defined in
-  core, so promoting them to full adapters is purely additive).
+- **Claude Code** — full plugin: `.claude-plugin/plugin.json`, `AGENTS.md`, `skills/*/SKILL.md` (+ assets), `agents/*.md`, `commands/*.md`, `hooks/hooks.json`. The subagent `Stop` hook auto-converts to `SubagentStop`; file-pattern gates and the prompt hook **degrade** into instructions; the tool **drops** (needs MCP).
+- **Codex CLI** — `AGENTS.md` (skills + subagents **flattened** in), command prompts, and a `hooks.toml` with only the **command** handlers (prompt handlers fold into guidance, since Codex skips them).
+- **OpenCode** — skills/agents/commands as files **plus a codegen'd `plugin/<id>.ts`** turning portable hooks into `tool.execute.before/after` + `event` functions, and codegen'd `tool/*.ts`.
+- **Gemini / Cursor / Copilot / Pi** — currently stub adapters: cleanly **excluded** with a named reason (their capability maps are already defined in core, so promoting them to full adapters is purely additive).
 
 ---
 
@@ -129,8 +106,7 @@ Building it produces, per harness:
 | `@soubi/adapter-gemini` · `-cursor` · `-copilot` · `-pi` | capability-mapped stubs |
 | `@soubi/cli` | `build` · `check` · `install` · `dev` |
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the fallback-tier model and how to
-add a new harness adapter.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the fallback-tier model and how to add a new harness adapter.
 
 ---
 
@@ -142,5 +118,4 @@ pnpm exec tsc --build packages/cli/tsconfig.json   # typecheck everything
 pnpm soubi build --cwd examples/diff-river
 ```
 
-The CLI runs directly from TypeScript source via `tsx`; no build step is needed
-to try it.
+The CLI runs directly from TypeScript source via `tsx`; no build step is needed to try it.

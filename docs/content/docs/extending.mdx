@@ -3,8 +3,7 @@ title: Extending Soubi
 description: Add a new harness adapter in two steps — declare its capabilities, then implement emit().
 ---
 
-Adding a target is **additive** and touches two places. This extensibility is
-the long-term differentiator from ap-sdk.
+Adding a target is **additive** and touches two places. This extensibility is the long-term differentiator from ap-sdk.
 
 ## Scaffold it in one command
 
@@ -14,8 +13,7 @@ the long-term differentiator from ap-sdk.
 pnpm soubi add-harness myharness --name "My Harness"
 ```
 
-That emits `packages/adapters/myharness/` as a stub adapter. Then follow the two
-steps below to make it real.
+That emits `packages/adapters/myharness/` as a stub adapter. Then follow the two steps below to make it real.
 
 ## 1. Declare its capabilities (data, in core)
 
@@ -23,26 +21,35 @@ Add a `HarnessCapabilities` entry to `packages/core/src/capabilities.ts`:
 
 ```ts
 const MY_HARNESS: HarnessCapabilities = {
-  harness: 'myharness',
-  displayName: 'My Harness',
+  harness: "myharness",
+  displayName: "My Harness",
   features: {
-    instructions: { tier: 'support' },
-    skill:        { tier: 'degrade', note: 'folded into rules' },
-    command:      { tier: 'support' },
-    agent:        { tier: 'unsupported-hard', note: 'no subagents' },
-    hook:         { tier: 'support' },
-    asset:        { tier: 'support' },
-    tool:         { tier: 'drop' },
+    instructions: { tier: "support" },
+    skill: { tier: "degrade", note: "folded into rules" },
+    command: { tier: "support" },
+    agent: { tier: "unsupported-hard", note: "no subagents" },
+    hook: { tier: "support" },
+    asset: { tier: "support" },
+    tool: { tier: "drop" },
   },
   hooks: {
-    PreToolUse:  { nativeName: 'before_tool', tier: 'support', flow: 'blocking', handlerTypes: ['command'] },
-    PostToolUse: { nativeName: 'after_tool',  tier: 'support', flow: 'blocking', handlerTypes: ['command'] },
+    PreToolUse: {
+      nativeName: "before_tool",
+      tier: "support",
+      flow: "blocking",
+      handlerTypes: ["command"],
+    },
+    PostToolUse: {
+      nativeName: "after_tool",
+      tier: "support",
+      flow: "blocking",
+      handlerTypes: ["command"],
+    },
   },
 };
 ```
 
-Register it in `CAPABILITIES`, then add `'myharness'` to the `HarnessId` union
-and `ALL_HARNESSES` in `types.ts`.
+Register it in `CAPABILITIES`, then add `'myharness'` to the `HarnessId` union and `ALL_HARNESSES` in `types.ts`.
 
 ## 2. Implement `emit()` (logic, in a new package)
 
@@ -50,14 +57,18 @@ Create `packages/adapters/myharness/` mirroring an existing adapter:
 
 ```ts
 import {
-  featureCapability, resolveHookTier,
-  warnDrop, warnDegrade, failHard, withFrontmatter,
+  featureCapability,
+  resolveHookTier,
+  warnDrop,
+  warnDegrade,
+  failHard,
+  withFrontmatter,
   type HarnessAdapter,
-} from '@soubi/core';
+} from "@soubi/core";
 
 export const myHarnessAdapter: HarnessAdapter = {
-  id: 'myharness',
-  displayName: 'My Harness',
+  id: "myharness",
+  displayName: "My Harness",
   emit(plugin) {
     // For each feature, consult the capability, then:
     //   support  → emit the native artifact
@@ -69,9 +80,7 @@ export const myHarnessAdapter: HarnessAdapter = {
 };
 ```
 
-Core ships the helpers that keep adapters uniform: `featureCapability`,
-`hookCapability`, `resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`,
-`failHard`, and `withFrontmatter`.
+Core ships the helpers that keep adapters uniform: `featureCapability`, `hookCapability`, `resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`, `failHard`, and `withFrontmatter`.
 
 <Callout type="info">
   Not ready to implement `emit()`? Ship a `makeStubAdapter(id, name, reason)` —
@@ -81,27 +90,26 @@ Core ships the helpers that keep adapters uniform: `featureCapability`,
 
 ## 3. Wire it into the CLI
 
-Add the import to `packages/cli/src/adapters.ts` (the `ADAPTERS` array and
-`INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up
-automatically.
+Add the import to `packages/cli/src/adapters.ts` (the `ADAPTERS` array and `INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up automatically.
 
 ## Runtime registration (no core edits)
 
-For adapters you don't want to bake into the CLI, drop a `soubi.adapters.ts` in
-your plugin root that calls `registerHarness`. Soubi loads it before compiling
-and merges the result into the adapter list:
+For adapters you don't want to bake into the CLI, drop a `soubi.adapters.ts` in your plugin root that calls `registerHarness`. Soubi loads it before compiling and merges the result into the adapter list:
 
 ```ts title="soubi.adapters.ts"
-import { registerHarness } from '@soubi/core';
+import { registerHarness } from "@soubi/core";
 
 registerHarness({
-  id: 'myharness',
-  displayName: 'My Harness',
+  id: "myharness",
+  displayName: "My Harness",
   emit(plugin) {
-    return { files: [{ path: 'MY.md', contents: `# ${plugin.config.id}\n` }], warnings: [], failures: [] };
+    return {
+      files: [{ path: "MY.md", contents: `# ${plugin.config.id}\n` }],
+      warnings: [],
+      failures: [],
+    };
   },
 });
 ```
 
-Then `pnpm soubi build --harness myharness` just works — no changes to core or
-the CLI registry.
+Then `pnpm soubi build --harness myharness` just works — no changes to core or the CLI registry.

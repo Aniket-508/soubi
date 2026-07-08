@@ -1,13 +1,13 @@
 import { defineHook } from "@soubi/runtime";
 
 export default defineHook({
-  id: "remind-doctrine",
+  description: "Nudge the model to honor doctrine and route to specialists.",
   event: "UserPromptSubmit",
   handler: {
-    type: "prompt",
     prompt:
       "Before responding, re-read the diff-river doctrine and route the request to the correct specialist subagent.",
+    type: "prompt",
   },
-  description: "Nudge the model to honor doctrine and route to specialists.",
+  id: "remind-doctrine",
   onUnsupported: "degrade",
 });

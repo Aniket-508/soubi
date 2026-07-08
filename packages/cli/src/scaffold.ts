@@ -7,12 +7,12 @@ export interface ScaffoldResult {
   nextSteps: string[];
 }
 
-export async function scaffoldHarness(
+export const scaffoldHarness = async (
   monorepoRoot: string,
   id: string,
-  displayName: string,
-): Promise<ScaffoldResult> {
-  if (!/^[a-z][a-z0-9-]*$/.test(id)) {
+  displayName: string
+): Promise<ScaffoldResult> => {
+  if (!/^[a-z][a-z0-9-]*$/u.test(id)) {
     throw new Error(`harness id must be kebab-case (got "${id}").`);
   }
   const packageDir = path.join(monorepoRoot, "packages", "adapters", id);
@@ -24,37 +24,39 @@ export async function scaffoldHarness(
     wrote.push(path.relative(monorepoRoot, full));
   };
 
-  const camel = id.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());
+  const camel = id.replaceAll(/-(?<ch>[a-z])/gu, (_m, ch: string) =>
+    ch.toUpperCase()
+  );
 
   await write(
     "package.json",
-    JSON.stringify(
+    `${JSON.stringify(
       {
+        dependencies: { "@soubi/core": "workspace:*" },
+        main: "src/index.ts",
         name: `@soubi/adapter-${id}`,
-        version: "0.0.0",
         private: true,
         type: "module",
-        main: "src/index.ts",
         types: "src/index.ts",
-        dependencies: { "@soubi/core": "workspace:*" },
+        version: "0.0.0",
       },
       null,
-      2,
-    ) + "\n",
+      2
+    )}\n`
   );
 
   await write(
     "tsconfig.json",
-    JSON.stringify(
+    `${JSON.stringify(
       {
-        extends: "../../../tsconfig.base.json",
         compilerOptions: { outDir: "dist", rootDir: "src" },
+        extends: "../../../tsconfig.base.json",
         include: ["src"],
         references: [{ path: "../../core" }],
       },
       null,
-      2,
-    ) + "\n",
+      2
+    )}\n`
   );
 
   await write(
@@ -71,16 +73,16 @@ export async function scaffoldHarness(
       `  ${JSON.stringify(displayName)},\n` +
       `  ${JSON.stringify(`The ${displayName} adapter is not implemented yet.`)},\n` +
       `);\n\n` +
-      `export default ${camel}Adapter;\n`,
+      `export default ${camel}Adapter;\n`
   );
 
   return {
-    packageDir,
-    wrote,
     nextSteps: [
       `Add "${id}" to HarnessId and a capabilities block in packages/core/src/capabilities.ts.`,
       `Import ${camel}Adapter and add it to ADAPTERS + INSTALL_DIRS in packages/cli/src/adapters.ts.`,
       `Run \`pnpm install\` to link the new workspace package.`,
     ],
+    packageDir,
+    wrote,
   };
-}
+};

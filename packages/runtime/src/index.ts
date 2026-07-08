@@ -13,72 +13,78 @@ import type {
   ToolSpec,
 } from "@soubi/core";
 
-export function file(filePath: string): FileRef {
-  return { __soubiFileRef: true, path: filePath };
-}
+export const file = (filePath: string): FileRef => ({
+  __soubiFileRef: true,
+  path: filePath,
+});
 
-export function definePlugin(config: PluginConfig): PluginConfig {
-  if (!config.id) throw new Error("definePlugin requires an `id`.");
+export const definePlugin = (config: PluginConfig): PluginConfig => {
+  if (!config.id) {
+    throw new Error("definePlugin requires an `id`.");
+  }
   return config;
-}
+};
 
 export const defineConfig = definePlugin;
 
-export function defineSkill(spec: Omit<SkillSpec, "kind">): SkillSpec {
-  return { kind: "skill", ...spec };
-}
+export const defineSkill = (spec: Omit<SkillSpec, "kind">): SkillSpec => ({
+  kind: "skill",
+  ...spec,
+});
 
-export function defineCommand(spec: Omit<CommandSpec, "kind">): CommandSpec {
-  return { kind: "command", ...spec };
-}
+export const defineCommand = (
+  spec: Omit<CommandSpec, "kind">
+): CommandSpec => ({ kind: "command", ...spec });
 
-export function defineAgent(spec: Omit<AgentSpec, "kind">): AgentSpec {
-  return { kind: "agent", ...spec };
-}
+export const defineAgent = (spec: Omit<AgentSpec, "kind">): AgentSpec => ({
+  kind: "agent",
+  ...spec,
+});
 
-export function defineHook(spec: Omit<HookSpec, "kind">): HookSpec {
-  return { kind: "hook", ...spec };
-}
+export const defineHook = (spec: Omit<HookSpec, "kind">): HookSpec => ({
+  kind: "hook",
+  ...spec,
+});
 
-export function defineTool(spec: Omit<ToolSpec, "kind">): ToolSpec {
-  return { kind: "tool", ...spec };
-}
+export const defineTool = (spec: Omit<ToolSpec, "kind">): ToolSpec => ({
+  kind: "tool",
+  ...spec,
+});
 
-export function defineTools(
-  specs: Array<Omit<ToolSpec, "kind">>,
-): ToolSpec[] {
-  return specs.map((s) => ({ kind: "tool", ...s }));
-}
+export const defineTools = (specs: Omit<ToolSpec, "kind">[]): ToolSpec[] =>
+  specs.map((s) => ({ kind: "tool", ...s }));
 
-export function defineMcpServers(
-  servers: Record<string, McpServerConfig>,
-): Record<string, McpServerConfig> {
-  return servers;
-}
+export const defineMcpServers = (
+  servers: Record<string, McpServerConfig>
+): Record<string, McpServerConfig> => servers;
 
+export const readText = (filePath: string): string =>
+  readFileSync(path.resolve(filePath), "utf-8");
 
-export function readText(filePath: string): string {
-  return readFileSync(path.resolve(filePath), "utf8");
-}
-
-export function readTextFrom(baseDir: string, relPath: string): string {
-  return readFileSync(path.resolve(baseDir, relPath), "utf8");
-}
+export const readTextFrom = (baseDir: string, relPath: string): string =>
+  readFileSync(path.resolve(baseDir, relPath), "utf-8");
 
 export interface ReadDirOptions {
   prefix?: string;
   exclude?: string[];
 }
 
-export function readDir(
+const isExecutable = (mode: number): boolean => {
+  const perms = mode.toString(8).slice(-3);
+  return [...perms].some((d) => Number(d) % 2 === 1);
+};
+
+export const readDir = (
   dir: string,
-  options: ReadDirOptions = {},
-): PluginFileInput[] {
+  options: ReadDirOptions = {}
+): PluginFileInput[] => {
   const root = path.resolve(dir);
   const out: PluginFileInput[] = [];
   const walk = (current: string, rel: string): void => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
-      if (options.exclude?.includes(entry.name)) continue;
+      if (options.exclude?.includes(entry.name)) {
+        continue;
+      }
       const full = path.join(current, entry.name);
       const nextRel = rel ? path.posix.join(rel, entry.name) : entry.name;
       if (entry.isDirectory()) {
@@ -88,16 +94,16 @@ export function readDir(
           ? path.posix.join(options.prefix, nextRel)
           : nextRel;
         out.push({
-          path: dest,
           contents: readFileSync(full),
-          executable: (statSync(full).mode & 0o111) !== 0,
+          executable: isExecutable(statSync(full).mode),
+          path: dest,
         });
       }
     }
   };
   walk(root, "");
   return out;
-}
+};
 
 export type {
   AgentSpec,

@@ -29,22 +29,108 @@ interface Manifest {
   plugins: Record<string, { targets: InstalledTarget[] }>;
 }
 
-async function readManifest(base: string): Promise<Manifest> {
+const normalize = (p: string): string => p.split("/").join(path.sep);
+
+const readManifest = async (base: string): Promise<Manifest> => {
   const file = path.join(base, MANIFEST_REL);
   try {
-    const raw = await fs.readFile(file, "utf8");
+    const raw = await fs.readFile(file, "utf-8");
     const parsed = JSON.parse(raw) as Manifest;
-    if (parsed && parsed.plugins) return parsed;
+    if (parsed?.plugins) {
+      return parsed;
+    }
   } catch {
+    void 0;
   }
-  return { version: 1, plugins: {} };
-}
+  return { plugins: {}, version: 1 };
+};
 
-async function writeManifest(base: string, manifest: Manifest): Promise<void> {
+const writeManifest = async (
+  base: string,
+  manifest: Manifest
+): Promise<void> => {
   const file = path.join(base, MANIFEST_REL);
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, JSON.stringify(manifest, null, 2) + "\n");
-}
+  await fs.writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
+};
+
+const writePlain = async (
+  dir: string,
+  rel: string,
+  file: OutputFile
+): Promise<void> => {
+  const full = path.join(dir, rel);
+  await fs.mkdir(path.dirname(full), { recursive: true });
+  await fs.writeFile(full, file.contents);
+  if (file.executable) {
+    await fs.chmod(full, 0o755).catch(() => {
+      void 0;
+    });
+  }
+};
+
+const mergeJson = async (
+  dir: string,
+  rel: string,
+  container: string,
+  contents: string | Buffer
+): Promise<string[]> => {
+  const full = path.join(dir, rel);
+  const ours = JSON.parse(contents.toString());
+  const ourContainer = (ours?.[container] ?? {}) as Record<string, unknown>;
+  const ownedKeys = Object.keys(ourContainer);
+
+  let target: Record<string, unknown> = {};
+  try {
+    target = JSON.parse(await fs.readFile(full, "utf-8"));
+  } catch {
+    target = {};
+  }
+  for (const [k, v] of Object.entries(ours)) {
+    if (k === container) {
+      continue;
+    }
+    if (!(k in target)) {
+      target[k] = v;
+    }
+  }
+  const existing = (target[container] as Record<string, unknown>) ?? {};
+  target[container] = { ...existing, ...ourContainer };
+
+  await fs.mkdir(path.dirname(full), { recursive: true });
+  await fs.writeFile(full, `${JSON.stringify(target, null, 2)}\n`);
+  return ownedKeys;
+};
+
+const removeJsonKeys = async (
+  dir: string,
+  rel: string,
+  container: string,
+  keys: string[]
+): Promise<void> => {
+  const full = path.join(dir, rel);
+  let target: Record<string, unknown>;
+  try {
+    target = JSON.parse(await fs.readFile(full, "utf-8"));
+  } catch {
+    return;
+  }
+  const c = target[container] as Record<string, unknown> | undefined;
+  if (c) {
+    for (const key of keys) {
+      c[key] = undefined;
+    }
+    if (Object.keys(c).length === 0) {
+      target[container] = undefined;
+    }
+  }
+  const remaining = Object.keys(target).filter(
+    (k) => k !== "$schema" && target[k] !== undefined
+  );
+  return remaining.length === 0
+    ? fs.rm(full, { force: true })
+    : fs.writeFile(full, `${JSON.stringify(target, null, 2)}\n`);
+};
 
 export interface InstallTargetInput {
   harness: HarnessId;
@@ -62,79 +148,114 @@ export interface InstallSummary {
   removed: number;
 }
 
-export async function installPlugin(
-  base: string,
-  pluginId: string,
-  targets: InstallTargetInput[],
-): Promise<InstallSummary[]> {
-  const manifest = await readManifest(base);
-  const prior = manifest.plugins[pluginId]?.targets ?? [];
-  const summaries: InstallSummary[] = [];
-  const newTargets: InstalledTarget[] = [];
+const processTarget = async (
+  target: InstallTargetInput,
+  priorTarget: InstalledTarget | undefined
+): Promise<{ summary: InstallSummary; newTarget: InstalledTarget }> => {
+  const summary: InstallSummary = {
+    dir: target.dir,
+    displayName: target.displayName,
+    harness: target.harness,
+    merged: 0,
+    removed: 0,
+    written: 0,
+  };
+  const ownedFiles: string[] = [];
+  const ownedJson: OwnedJson[] = [];
+  const emittedPaths = new Set(target.files.map((f) => normalize(f.path)));
 
-  for (const target of targets) {
-    const priorTarget = prior.find((t) => t.harness === target.harness);
-    const summary: InstallSummary = {
-      harness: target.harness,
-      displayName: target.displayName,
-      dir: target.dir,
-      written: 0,
-      merged: 0,
-      removed: 0,
-    };
-    const ownedFiles: string[] = [];
-    const ownedJson: OwnedJson[] = [];
-    const emittedPaths = new Set(target.files.map((f) => normalize(f.path)));
-
-    for (const file of target.files) {
+  const fileResults = await Promise.all(
+    target.files.map(async (file) => {
       const rel = normalize(file.path);
       const container = MERGEABLE[rel];
       if (container) {
         const keys = await mergeJson(target.dir, rel, container, file.contents);
-        ownedJson.push({ file: rel, container, keys });
-        summary.merged++;
-      } else {
-        await writePlain(target.dir, rel, file);
-        ownedFiles.push(rel);
-        summary.written++;
+        return { container, keys, rel, type: "json" as const };
       }
+      await writePlain(target.dir, rel, file);
+      return { rel, type: "plain" as const };
+    })
+  );
+  for (const result of fileResults) {
+    if (result.type === "json") {
+      ownedJson.push({
+        container: result.container,
+        file: result.rel,
+        keys: result.keys,
+      });
+      summary.merged += 1;
+    } else {
+      ownedFiles.push(result.rel);
+      summary.written += 1;
     }
+  }
 
-    if (priorTarget) {
-      for (const oldFile of priorTarget.files) {
-        if (!emittedPaths.has(oldFile)) {
-          await fs.rm(path.join(target.dir, oldFile), { force: true });
-          summary.removed++;
-        }
-      }
-      for (const oldJson of priorTarget.json) {
-        const stillEmitted = emittedPaths.has(oldJson.file);
-        const nowKeys = stillEmitted
-          ? (ownedJson.find((j) => j.file === oldJson.file)?.keys ?? [])
-          : [];
-        const stale = oldJson.keys.filter((k) => !nowKeys.includes(k));
-        if (stale.length > 0) {
-          await removeJsonKeys(target.dir, oldJson.file, oldJson.container, stale);
-          summary.removed += stale.length;
-        }
-      }
-    }
+  if (priorTarget) {
+    const removals = priorTarget.files
+      .filter((oldFile) => !emittedPaths.has(oldFile))
+      .map(async (oldFile) => {
+        await fs.rm(path.join(target.dir, oldFile), { force: true });
+        return 1;
+      });
+    const removedCount = await Promise.all(removals);
+    summary.removed += removedCount.length;
 
-    newTargets.push({
-      harness: target.harness,
+    const jsonRemovals = priorTarget.json.map(async (oldJson) => {
+      const stillEmitted = emittedPaths.has(oldJson.file);
+      const nowKeys = stillEmitted
+        ? (ownedJson.find((j) => j.file === oldJson.file)?.keys ?? [])
+        : [];
+      const stale = oldJson.keys.filter((k) => !nowKeys.includes(k));
+      if (stale.length > 0) {
+        await removeJsonKeys(
+          target.dir,
+          oldJson.file,
+          oldJson.container,
+          stale
+        );
+        return stale.length;
+      }
+      return 0;
+    });
+    const jsonRemoved = await Promise.all(jsonRemovals);
+    summary.removed += jsonRemoved.reduce((a, b) => a + b, 0);
+  }
+
+  return {
+    newTarget: {
       dir: target.dir,
       files: ownedFiles,
+      harness: target.harness,
       json: ownedJson,
-    });
-    summaries.push(summary);
-  }
+    },
+    summary,
+  };
+};
+
+export const installPlugin = async (
+  base: string,
+  pluginId: string,
+  targets: InstallTargetInput[]
+): Promise<InstallSummary[]> => {
+  const manifest = await readManifest(base);
+  const prior = manifest.plugins[pluginId]?.targets ?? [];
+
+  const results = await Promise.all(
+    targets.map((target) => {
+      const priorTarget = prior.find((t) => t.harness === target.harness);
+      return processTarget(target, priorTarget);
+    })
+  );
+
+  const summaries = results.map((r) => r.summary);
+  const newTargets = results.map((r) => r.newTarget);
 
   const touched = new Set(newTargets.map((t) => t.harness));
   const preserved = prior.filter((t) => !touched.has(t.harness));
   manifest.plugins[pluginId] = { targets: [...newTargets, ...preserved] };
   await writeManifest(base, manifest);
   return summaries;
-}
+};
 
 export interface UninstallSummary {
   harness: HarnessId;
@@ -142,105 +263,40 @@ export interface UninstallSummary {
   removed: number;
 }
 
-export async function uninstallPlugin(
+export const uninstallPlugin = async (
   base: string,
-  pluginId: string,
-): Promise<UninstallSummary[]> {
+  pluginId: string
+): Promise<UninstallSummary[]> => {
   const manifest = await readManifest(base);
   const entry = manifest.plugins[pluginId];
-  if (!entry) return [];
-  const summaries: UninstallSummary[] = [];
-
-  for (const target of entry.targets) {
-    let removed = 0;
-    for (const rel of target.files) {
-      await fs.rm(path.join(target.dir, rel), { force: true });
-      removed++;
-    }
-    for (const json of target.json) {
-      await removeJsonKeys(target.dir, json.file, json.container, json.keys);
-      removed += json.keys.length;
-    }
-    summaries.push({ harness: target.harness, dir: target.dir, removed });
+  if (!entry) {
+    return [];
   }
 
-  delete manifest.plugins[pluginId];
+  const summaries = await Promise.all(
+    entry.targets.map(async (target) => {
+      const fileRms = target.files.map((rel) =>
+        fs.rm(path.join(target.dir, rel), { force: true })
+      );
+      const jsonRms = target.json.map((json) =>
+        removeJsonKeys(target.dir, json.file, json.container, json.keys)
+      );
+      await Promise.all([...fileRms, ...jsonRms]);
+      const removed =
+        target.files.length +
+        target.json.reduce((sum, json) => sum + json.keys.length, 0);
+      return { dir: target.dir, harness: target.harness, removed } as const;
+    })
+  );
+
+  manifest.plugins = Object.fromEntries(
+    Object.entries(manifest.plugins).filter(([key]) => key !== pluginId)
+  ) as Manifest["plugins"];
   await writeManifest(base, manifest);
   return summaries;
-}
+};
 
-export async function listInstalled(base: string): Promise<string[]> {
+export const listInstalled = async (base: string): Promise<string[]> => {
   const manifest = await readManifest(base);
   return Object.keys(manifest.plugins);
-}
-
-
-function normalize(p: string): string {
-  return p.split("/").join(path.sep);
-}
-
-async function writePlain(
-  dir: string,
-  rel: string,
-  file: OutputFile,
-): Promise<void> {
-  const full = path.join(dir, rel);
-  await fs.mkdir(path.dirname(full), { recursive: true });
-  await fs.writeFile(full, file.contents);
-  if (file.executable) await fs.chmod(full, 0o755).catch(() => {});
-}
-
-async function mergeJson(
-  dir: string,
-  rel: string,
-  container: string,
-  contents: string | Buffer,
-): Promise<string[]> {
-  const full = path.join(dir, rel);
-  const ours = JSON.parse(contents.toString());
-  const ourContainer = (ours?.[container] ?? {}) as Record<string, unknown>;
-  const ownedKeys = Object.keys(ourContainer);
-
-  let target: Record<string, unknown> = {};
-  try {
-    target = JSON.parse(await fs.readFile(full, "utf8"));
-  } catch {
-    target = {};
-  }
-  for (const [k, v] of Object.entries(ours)) {
-    if (k === container) continue;
-    if (!(k in target)) target[k] = v;
-  }
-  const existing = (target[container] as Record<string, unknown>) ?? {};
-  target[container] = { ...existing, ...ourContainer };
-
-  await fs.mkdir(path.dirname(full), { recursive: true });
-  await fs.writeFile(full, JSON.stringify(target, null, 2) + "\n");
-  return ownedKeys;
-}
-
-async function removeJsonKeys(
-  dir: string,
-  rel: string,
-  container: string,
-  keys: string[],
-): Promise<void> {
-  const full = path.join(dir, rel);
-  let target: Record<string, unknown>;
-  try {
-    target = JSON.parse(await fs.readFile(full, "utf8"));
-  } catch {
-    return;
-  }
-  const c = target[container] as Record<string, unknown> | undefined;
-  if (c) {
-    for (const key of keys) delete c[key];
-    if (Object.keys(c).length === 0) delete target[container];
-  }
-  const remaining = Object.keys(target).filter((k) => k !== "$schema");
-  if (remaining.length === 0) {
-    await fs.rm(full, { force: true });
-  } else {
-    await fs.writeFile(full, JSON.stringify(target, null, 2) + "\n");
-  }
-}
+};

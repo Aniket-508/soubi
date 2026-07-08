@@ -8,8 +8,7 @@ Thanks for helping build Soubi! This is a pnpm + Turborepo monorepo.
 pnpm install
 ```
 
-The CLI runs from TypeScript source via `tsx`, so you can try changes
-immediately without a build step:
+The CLI runs from TypeScript source via `tsx`, so you can try changes immediately without a build step:
 
 ```bash
 pnpm soubi build --cwd examples/diff-river
@@ -17,32 +16,27 @@ pnpm soubi build --cwd examples/diff-river
 
 ## Project layout
 
-| Path | What |
-| --- | --- |
-| `packages/core` | Zero-dep types, capability map, router, frontmatter |
-| `packages/compiler` | Adapter orchestration + exclusion rules |
-| `packages/runtime` | `define*` / `file()` authoring helpers |
-| `packages/cli` | `build` · `check` · `install` · `dev` |
-| `packages/adapters/*` | One package per harness |
-| `examples/diff-river` | Canonical example plugin |
-| `docs` | Fumadocs documentation site |
+| Path                  | What                                                |
+| --------------------- | --------------------------------------------------- |
+| `packages/core`       | Zero-dep types, capability map, router, frontmatter |
+| `packages/compiler`   | Adapter orchestration + exclusion rules             |
+| `packages/runtime`    | `define*` / `file()` authoring helpers              |
+| `packages/cli`        | `build` · `check` · `install` · `dev`               |
+| `packages/adapters/*` | One package per harness                             |
+| `examples/diff-river` | Canonical example plugin                            |
+| `docs`                | Fumadocs documentation site                         |
 
 ## Workflow
 
 1. Make your change.
 2. Typecheck: `pnpm exec tsc --build packages/cli/tsconfig.json`.
-3. Verify the example still builds clean:
-   `pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode`.
-4. Add a release entry for any user-facing change to a `@soubi/*` package with
-   `pnpm tegami` (it writes a markdown file under `.tegami/`; see
-   `.tegami/README.md`).
+3. Verify the example still builds clean: `pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode`.
+4. Add a release entry for any user-facing change to a `@soubi/*` package with `pnpm tegami` (it writes a markdown file under `.tegami/`; see `.tegami/README.md`).
 5. Open a PR.
 
 ## Adding a new harness adapter
 
-Two steps — declare capabilities in `packages/core/src/capabilities.ts`, then
-implement `emit()` in a new `packages/adapters/<id>` package and register it in
-`packages/cli/src/adapters.ts`. Full guide: [`/docs/extending`](./docs/content/docs/extending.mdx).
+Two steps — declare capabilities in `packages/core/src/capabilities.ts`, then implement `emit()` in a new `packages/adapters/<id>` package and register it in `packages/cli/src/adapters.ts`. Full guide: [`/docs/extending`](./docs/content/docs/extending.mdx).
 
 ## Editing docs
 
@@ -50,12 +44,10 @@ implement `emit()` in a new `packages/adapters/<id>` package and register it in
 pnpm docs:dev
 ```
 
-Docs live in `docs/content/docs/*.mdx`. Sidebar ordering is controlled by
-`docs/content/docs/meta.json`.
+Docs live in `docs/content/docs/*.mdx`. Sidebar ordering is controlled by `docs/content/docs/meta.json`.
 
 ## Conventions
 
 - Keep `@soubi/core` dependency-free.
-- The capability map is the single source of truth — don't special-case inside
-  adapters.
+- The capability map is the single source of truth — don't special-case inside adapters.
 - Every feature × harness pair must resolve to an explicit fallback tier.

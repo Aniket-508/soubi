@@ -2,34 +2,34 @@
   "name": "@soubi/cli",
   "version": "0.1.0",
   "description": "Soubi CLI: build, check, install, dev.",
-  "type": "module",
-  "publishConfig": {
-    "access": "public"
-  },
   "bin": {
     "soubi": "./src/index.ts"
   },
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     }
   },
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
-  "dependencies": {
-    "@soubi/core": "workspace:*",
-    "@soubi/compiler": "workspace:*",
-    "@soubi/adapter-claude": "workspace:*",
-    "@soubi/adapter-codex": "workspace:*",
-    "@soubi/adapter-opencode": "workspace:*",
-    "@soubi/adapter-gemini": "workspace:*",
-    "@soubi/adapter-cursor": "workspace:*",
-    "@soubi/adapter-copilot": "workspace:*",
-    "@soubi/adapter-pi": "workspace:*"
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@soubi/adapter-claude": "workspace:*",
+    "@soubi/adapter-codex": "workspace:*",
+    "@soubi/adapter-copilot": "workspace:*",
+    "@soubi/adapter-cursor": "workspace:*",
+    "@soubi/adapter-gemini": "workspace:*",
+    "@soubi/adapter-opencode": "workspace:*",
+    "@soubi/adapter-pi": "workspace:*",
+    "@soubi/compiler": "workspace:*",
+    "@soubi/core": "workspace:*"
   }
 }

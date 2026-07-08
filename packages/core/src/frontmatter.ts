@@ -3,42 +3,38 @@ export interface ParsedDocument {
   body: string;
 }
 
-const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const FRONTMATTER_RE = /^---\r?\n(?<content>[\s\S]*?)\r?\n---\r?\n?/u;
 
-export function parseFrontmatter(source: string): ParsedDocument {
-  const match = source.match(FRONTMATTER_RE);
-  if (!match) {
-    return { frontmatter: {}, body: source };
-  }
-  const yaml = match[1] ?? "";
-  const body = source.slice(match[0].length);
-  return { frontmatter: parseSimpleYaml(yaml), body };
-}
-
-function parseScalar(raw: string): unknown {
+const parseScalar = function parseScalar(raw: string): unknown {
   const v = raw.trim();
-  if (v === "") return "";
+  if (v === "") {
+    return "";
+  }
   if (
     (v.startsWith('"') && v.endsWith('"')) ||
     (v.startsWith("'") && v.endsWith("'"))
   ) {
     return v.slice(1, -1);
   }
-  if (v === "true") return true;
-  if (v === "false") return false;
-  if (v === "null" || v === "~") return null;
-  if (/^-?\d+$/.test(v)) return Number.parseInt(v, 10);
-  if (/^-?\d*\.\d+$/.test(v)) return Number.parseFloat(v);
+  if (v === "true") {
+    return true;
+  }
+  if (v === "false") {
+    return false;
+  }
+  if (v === "null" || v === "~") {
+    return null;
+  }
+  if (/^-?\d+$/u.test(v)) {
+    return Math.trunc(Number(v));
+  }
+  if (/^-?\d*\.\d+$/u.test(v)) {
+    return Number(v);
+  }
   return v;
-}
+};
 
-function parseInlineArray(raw: string): unknown[] {
-  const inner = raw.trim().slice(1, -1).trim();
-  if (inner === "") return [];
-  return splitTopLevel(inner).map((part) => parseScalar(part));
-}
-
-function splitTopLevel(s: string): string[] {
+const splitTopLevel = function splitTopLevel(s: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let quote: string | null = null;
@@ -46,7 +42,9 @@ function splitTopLevel(s: string): string[] {
   for (const ch of s) {
     if (quote) {
       buf += ch;
-      if (ch === quote) quote = null;
+      if (ch === quote) {
+        quote = null;
+      }
       continue;
     }
     if (ch === '"' || ch === "'") {
@@ -54,8 +52,12 @@ function splitTopLevel(s: string): string[] {
       buf += ch;
       continue;
     }
-    if (ch === "[" || ch === "{") depth++;
-    if (ch === "]" || ch === "}") depth--;
+    if (ch === "[" || ch === "{") {
+      depth += 1;
+    }
+    if (ch === "]" || ch === "}") {
+      depth -= 1;
+    }
     if (ch === "," && depth === 0) {
       out.push(buf);
       buf = "";
@@ -63,23 +65,61 @@ function splitTopLevel(s: string): string[] {
     }
     buf += ch;
   }
-  if (buf.trim() !== "") out.push(buf);
+  if (buf.trim() !== "") {
+    out.push(buf);
+  }
   return out;
-}
+};
 
-function parseSimpleYaml(yaml: string): Record<string, unknown> {
+const parseInlineArray = function parseInlineArray(raw: string): unknown[] {
+  const inner = raw.trim().slice(1, -1).trim();
+  if (inner === "") {
+    return [];
+  }
+  return splitTopLevel(inner).map((part) => parseScalar(part));
+};
+
+const indexOfTopLevelColon = function indexOfTopLevelColon(
+  line: string
+): number {
+  let quote: string | null = null;
+  for (let k = 0; k < line.length; k += 1) {
+    const ch = line[k];
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === ":") {
+      const next = line[k + 1];
+      if (next === undefined || next === " " || next === "\t") {
+        return k;
+      }
+    }
+  }
+  return -1;
+};
+
+const parseSimpleYaml = function parseSimpleYaml(
+  yaml: string
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
-  const lines = yaml.split(/\r?\n/);
+  const lines = yaml.split(/\r?\n/u);
   let i = 0;
   while (i < lines.length) {
     const line = lines[i] ?? "";
     if (line.trim() === "" || line.trim().startsWith("#")) {
-      i++;
+      i += 1;
       continue;
     }
     const colon = indexOfTopLevelColon(line);
     if (colon === -1) {
-      i++;
+      i += 1;
       continue;
     }
     const key = line.slice(0, colon).trim();
@@ -93,12 +133,12 @@ function parseSimpleYaml(yaml: string): Record<string, unknown> {
         const trimmed = next.trim();
         if (trimmed.startsWith("- ")) {
           items.push(parseScalar(trimmed.slice(2)));
-          j++;
+          j += 1;
         } else if (trimmed === "-") {
           items.push("");
-          j++;
+          j += 1;
         } else if (trimmed === "") {
-          j++;
+          j += 1;
           break;
         } else {
           break;
@@ -109,46 +149,57 @@ function parseSimpleYaml(yaml: string): Record<string, unknown> {
       continue;
     }
 
-    if (rest.startsWith("[") && rest.endsWith("]")) {
-      result[key] = parseInlineArray(rest);
-    } else {
-      result[key] = parseScalar(rest);
-    }
-    i++;
+    result[key] =
+      rest.startsWith("[") && rest.endsWith("]")
+        ? parseInlineArray(rest)
+        : parseScalar(rest);
+    i += 1;
   }
   return result;
-}
+};
 
-function indexOfTopLevelColon(line: string): number {
-  let quote: string | null = null;
-  for (let k = 0; k < line.length; k++) {
-    const ch = line[k];
-    if (quote) {
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    if (ch === ":") {
-      const next = line[k + 1];
-      if (next === undefined || next === " " || next === "\t") return k;
-    }
+export const parseFrontmatter = function parseFrontmatter(
+  source: string
+): ParsedDocument {
+  const match = source.match(FRONTMATTER_RE);
+  if (!match) {
+    return { body: source, frontmatter: {} };
   }
-  return -1;
-}
+  const yaml = match.groups?.content ?? "";
+  const body = source.slice(match[0].length);
+  return { body, frontmatter: parseSimpleYaml(yaml) };
+};
 
-export function serializeFrontmatter(data: Record<string, unknown>): string {
+const serializeScalar = function serializeScalar(value: unknown): string {
+  if (value === null) {
+    return "null";
+  }
+  if (typeof value === "boolean" || typeof value === "number") {
+    return String(value);
+  }
+  const s = String(value);
+  if (s === "" || /[:#[\]{}",&*!|>%@`]/u.test(s) || /^\s|\s$/u.test(s)) {
+    return JSON.stringify(s);
+  }
+  return s;
+};
+
+export const serializeFrontmatter = function serializeFrontmatter(
+  data: Record<string, unknown>
+): string {
   const lines: string[] = [];
   for (const [key, value] of Object.entries(data)) {
-    if (value === undefined) continue;
+    if (value === undefined) {
+      continue;
+    }
     if (Array.isArray(value)) {
       if (value.length === 0) {
         lines.push(`${key}: []`);
       } else if (value.every((v) => typeof v !== "object" || v === null)) {
         lines.push(`${key}:`);
-        for (const item of value) lines.push(`  - ${serializeScalar(item)}`);
+        for (const item of value) {
+          lines.push(`  - ${serializeScalar(item)}`);
+        }
       } else {
         lines.push(`${key}: ${JSON.stringify(value)}`);
       }
@@ -159,25 +210,15 @@ export function serializeFrontmatter(data: Record<string, unknown>): string {
     }
   }
   return lines.join("\n");
-}
+};
 
-function serializeScalar(value: unknown): string {
-  if (value === null) return "null";
-  if (typeof value === "boolean" || typeof value === "number") {
-    return String(value);
-  }
-  const s = String(value);
-  if (s === "" || /[:#\[\]{}",&*!|>%@`]/.test(s) || /^\s|\s$/.test(s)) {
-    return JSON.stringify(s);
-  }
-  return s;
-}
-
-export function withFrontmatter(
+export const withFrontmatter = function withFrontmatter(
   frontmatter: Record<string, unknown>,
-  body: string,
+  body: string
 ): string {
   const fm = serializeFrontmatter(frontmatter);
-  if (fm.trim() === "") return body.endsWith("\n") ? body : body + "\n";
-  return `---\n${fm}\n---\n\n${body.replace(/^\n+/, "")}`;
-}
+  if (fm.trim() === "") {
+    return body.endsWith("\n") ? body : `${body}\n`;
+  }
+  return `---\n${fm}\n---\n\n${body.replace(/^\n+/u, "")}`;
+};

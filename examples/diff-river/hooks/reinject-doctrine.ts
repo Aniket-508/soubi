@@ -1,11 +1,11 @@
 import { defineHook } from "@soubi/runtime";
 
 export default defineHook({
-  id: "reinject-doctrine",
+  description: "Print the diff-river doctrine so it survives compaction.",
   event: "SessionStart",
   handler: {
+    command: `cat "\${SOUBI_PLUGIN_ROOT:-.}/AGENTS.md"`,
     type: "command",
-    command: 'cat "${SOUBI_PLUGIN_ROOT:-.}/AGENTS.md"',
   },
-  description: "Print the diff-river doctrine so it survives compaction.",
+  id: "reinject-doctrine",
 });

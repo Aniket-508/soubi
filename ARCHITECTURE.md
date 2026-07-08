@@ -1,11 +1,8 @@
 # Soubi architecture
 
-Soubi compiles **one** file-based plugin definition into the native, installable
-artifact each agent harness expects. This document explains the two ideas that
-make that tractable and extensible:
+Soubi compiles **one** file-based plugin definition into the native, installable artifact each agent harness expects. This document explains the two ideas that make that tractable and extensible:
 
-1. the **fallback-tier model** (how Soubi decides what to do when a feature
-   doesn't map cleanly onto a target), and
+1. the **fallback-tier model** (how Soubi decides what to do when a feature doesn't map cleanly onto a target), and
 2. **how a new harness adapter is added**.
 
 It assumes you've skimmed the [README](./README.md) for the folder conventions.
@@ -19,29 +16,19 @@ plugin folder ──► core/router ──► PortablePlugin ──► compiler 
    (on disk)      (scan, no wiring)   (one object)    (per target)   (per harness)     (.soubi-out/<harness>/)
 ```
 
-- **`@soubi/core`** — zero-dependency. Owns the portable type model
-  (`PortablePlugin`), the **capability map**, the **file-system router**, and a
-  hand-rolled frontmatter parser (so it can stay dependency-free).
-- **`@soubi/compiler`** — runs a `PortablePlugin` through each requested
-  adapter's `emit()`, aggregates `BuildWarning`s and `BuildFailure`s, and
-  enforces the exclusion rule.
-- **`@soubi/adapter-*`** — one package per harness. Each implements
-  `emit(plugin): { files, warnings, failures }`.
+- **`@soubi/core`** — zero-dependency. Owns the portable type model (`PortablePlugin`), the **capability map**, the **file-system router**, and a hand-rolled frontmatter parser (so it can stay dependency-free).
+- **`@soubi/compiler`** — runs a `PortablePlugin` through each requested adapter's `emit()`, aggregates `BuildWarning`s and `BuildFailure`s, and enforces the exclusion rule.
+- **`@soubi/adapter-*`** — one package per harness. Each implements `emit(plugin): { files, warnings, failures }`.
 - **`@soubi/runtime`** — the `define*` / `file()` authoring helpers.
 - **`@soubi/cli`** — `build` / `check` / `install` / `dev`.
 
-The router is the "app-router": dropping `skills/diff-review/SKILL.md` on disk
-registers a skill with zero manual wiring, exactly like `app/about/page.tsx`
-registers a route. Authoring TypeScript files (`commands/commit.ts`) are loaded
-by dynamic `import()`, which is why the CLI runs under `tsx`.
+The router is the "app-router": dropping `skills/diff-review/SKILL.md` on disk registers a skill with zero manual wiring, exactly like `app/about/page.tsx` registers a route. Authoring TypeScript files (`commands/commit.ts`) are loaded by dynamic `import()`, which is why the CLI runs under `tsx`.
 
 ---
 
 ## The fallback-tier model
 
-This is the core differentiator from ap-sdk, whose only behavior was a single
-ambiguous "emit a BuildWarning and keep going." Soubi declares, **per portable
-feature × per harness**, one of four dispositions:
+This is the core differentiator from ap-sdk, whose only behavior was a single ambiguous "emit a BuildWarning and keep going." Soubi declares, **per portable feature × per harness**, one of four dispositions:
 
 | Tier | Meaning | What the compiler does |
 | --- | --- | --- |
@@ -52,28 +39,19 @@ feature × per harness**, one of four dispositions:
 
 The crucial rule, enforced in `@soubi/compiler`:
 
-> A `drop`/`degrade` never blocks a build. A single `unsupported-hard` failure
-> excludes **only that one target** (with its reason preserved); every other
-> harness still builds. One harness opting out never blocks the rest.
+> A `drop`/`degrade` never blocks a build. A single `unsupported-hard` failure excludes **only that one target** (with its reason preserved); every other harness still builds. One harness opting out never blocks the rest.
 
 ### Where each tier is declared
 
-The defaults live in `packages/core/src/capabilities.ts` as structured data —
-one cell per `(feature × harness)`, plus a finer per-`(hook event × harness)`
-map. Examples from the shipped map:
+The defaults live in `packages/core/src/capabilities.ts` as structured data — one cell per `(feature × harness)`, plus a finer per-`(hook event × harness)` map. Examples from the shipped map:
 
 - Claude Code `skill` → `support`; `tool` → `drop` (needs an MCP server).
-- Codex CLI `agent` → `degrade` (flatten into instructions); `skill` →
-  `degrade`.
-- Pi `agent` → `unsupported-hard` (Pi has no subagent primitive — nothing to
-  flatten to).
+- Codex CLI `agent` → `degrade` (flatten into instructions); `skill` → `degrade`.
+- Pi `agent` → `unsupported-hard` (Pi has no subagent primitive — nothing to flatten to).
 
 ### The "third state": observability-only hooks
 
-Some events are *present but non-blocking* — they fire and can observe, but the
-harness ignores `continue`/`decision`. Gemini CLI's pre-compaction and
-post-stream-chunk hooks are the documented examples. This is modeled explicitly
-on the hook capability, not collapsed into supported/unsupported:
+Some events are _present but non-blocking_ — they fire and can observe, but the harness ignores `continue`/`decision`. Gemini CLI's pre-compaction and post-stream-chunk hooks are the documented examples. This is modeled explicitly on the hook capability, not collapsed into supported/unsupported:
 
 ```ts
 PreCompact: {
@@ -85,43 +63,25 @@ PreCompact: {
 }
 ```
 
-An adapter emitting an `observe-only` hook should still emit it **and** warn that
-it cannot block/modify — degrade, not drop.
+An adapter emitting an `observe-only` hook should still emit it **and** warn that it cannot block/modify — degrade, not drop.
 
 ### Handler-type granularity
 
-Event-name support is not the same as handler support. Codex CLI parses
-`prompt`- and `agent`-type hook handlers and then **skips** them (no-op), while
-running `command` handlers. The map encodes `handlerTypes` per event, and
-`resolveHookTier(harness, event, handlerType, override)` demotes a supported
-event to `degrade` when the specific handler type isn't executable there — so a
-prompt handler on Codex folds into instructions and warns, instead of silently
-appearing to work.
+Event-name support is not the same as handler support. Codex CLI parses `prompt`- and `agent`-type hook handlers and then **skips** them (no-op), while running `command` handlers. The map encodes `handlerTypes` per event, and `resolveHookTier(harness, event, handlerType, override)` demotes a supported event to `degrade` when the specific handler type isn't executable there — so a prompt handler on Codex folds into instructions and warns, instead of silently appearing to work.
 
 ### Author override (`onUnsupported`)
 
-Only the author knows whether a feature is cosmetic or load-bearing for *their*
-plugin, so every skill/hook/agent accepts:
+Only the author knows whether a feature is cosmetic or load-bearing for _their_ plugin, so every skill/hook/agent accepts:
 
 ```ts
 onUnsupported?: "drop" | "degrade" | "fail"
 ```
 
-`applyOverride()` maps these onto tiers (`fail` → `unsupported-hard`). Use
-`"fail"` to say "if this can't be represented natively, exclude the target
-rather than ship a degraded plugin." Use `"degrade"`/`"drop"` to soften an
-otherwise-hard default.
+`applyOverride()` maps these onto tiers (`fail` → `unsupported-hard`). Use `"fail"` to say "if this can't be represented natively, exclude the target rather than ship a degraded plugin." Use `"degrade"`/`"drop"` to soften an otherwise-hard default.
 
 ### Codegen vs. static files
 
-Most adapters emit static files. **OpenCode** and **Pi** instead register hooks
-as TypeScript *functions*, so their adapters **codegen a plugin module** from the
-portable hook definitions rather than translating field names. See
-`packages/adapters/opencode/src/index.ts` (`renderPluginModule`) — portable
-`PreToolUse`/`PostToolUse`/`event` hooks become `tool.execute.before`,
-`tool.execute.after`, and an `event` switch in a generated
-`plugin/<id>.ts`. This structural difference is a first-class emission model, not
-an afterthought.
+Most adapters emit static files. **OpenCode** and **Pi** instead register hooks as TypeScript _functions_, so their adapters **codegen a plugin module** from the portable hook definitions rather than translating field names. See `packages/adapters/opencode/src/index.ts` (`renderPluginModule`) — portable `PreToolUse`/`PostToolUse`/`event` hooks become `tool.execute.before`, `tool.execute.after`, and an `event` switch in a generated `plugin/<id>.ts`. This structural difference is a first-class emission model, not an afterthought.
 
 ---
 
@@ -139,22 +99,31 @@ const MY_HARNESS: HarnessCapabilities = {
   displayName: "My Harness",
   features: {
     instructions: { tier: "support" },
-    skill:        { tier: "degrade", note: "folded into rules" },
-    command:      { tier: "support" },
-    agent:        { tier: "unsupported-hard", note: "no subagents" },
-    hook:         { tier: "support" },
-    asset:        { tier: "support" },
-    tool:         { tier: "drop" },
+    skill: { tier: "degrade", note: "folded into rules" },
+    command: { tier: "support" },
+    agent: { tier: "unsupported-hard", note: "no subagents" },
+    hook: { tier: "support" },
+    asset: { tier: "support" },
+    tool: { tier: "drop" },
   },
   hooks: {
-    PreToolUse:  { nativeName: "before_tool", tier: "support", flow: "blocking", handlerTypes: ["command"] },
-    PostToolUse: { nativeName: "after_tool",  tier: "support", flow: "blocking", handlerTypes: ["command"] },
+    PreToolUse: {
+      nativeName: "before_tool",
+      tier: "support",
+      flow: "blocking",
+      handlerTypes: ["command"],
+    },
+    PostToolUse: {
+      nativeName: "after_tool",
+      tier: "support",
+      flow: "blocking",
+      handlerTypes: ["command"],
+    },
   },
 };
 ```
 
-Then register it in `CAPABILITIES`, and add `"myharness"` to the `HarnessId`
-union and `ALL_HARNESSES` in `types.ts`.
+Then register it in `CAPABILITIES`, and add `"myharness"` to the `HarnessId` union and `ALL_HARNESSES` in `types.ts`.
 
 ### 2. Implement `emit()` (logic, in a new package)
 
@@ -173,33 +142,18 @@ export const myHarnessAdapter: HarnessAdapter = {
 };
 ```
 
-Helpers in core keep adapters uniform: `featureCapability`, `hookCapability`,
-`resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`, `failHard`,
-`withFrontmatter`. A harness that isn't implemented yet can ship as a
-`makeStubAdapter(...)` placeholder — a real adapter that compiles but excludes
-the target with a clear reason (this is how `gemini`/`cursor`/`copilot`/`pi`
-currently ship).
+Helpers in core keep adapters uniform: `featureCapability`, `hookCapability`, `resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`, `failHard`, `withFrontmatter`. A harness that isn't implemented yet can ship as a `makeStubAdapter(...)` placeholder — a real adapter that compiles but excludes the target with a clear reason (this is how `gemini`/`cursor`/`copilot`/`pi` currently ship).
 
 ### 3. Wire it into the CLI
 
-Add the import to `packages/cli/src/adapters.ts` (`ADAPTERS` array and
-`INSTALL_DIRS`). Done — `build`/`check`/`install`/`dev` pick it up automatically.
+Add the import to `packages/cli/src/adapters.ts` (`ADAPTERS` array and `INSTALL_DIRS`). Done — `build`/`check`/`install`/`dev` pick it up automatically.
 
 ---
 
 ## Why the split (vs. ap-sdk)
 
-- **Data-driven capabilities.** Harness surfaces change constantly. Teaching
-  Soubi about a change is usually a one-line edit to a capability cell, not an
-  adapter rewrite.
-- **Per-feature, per-harness, author-overridable tiers** replace ap-sdk's single
-  global "warn and keep going," so silent hollow-shell installs become explicit,
-  named exclusions.
-- **File-system conventions + codegen** mean authors write plugins the way they
-  think about them (folders of files), and harnesses with functional hook
-  models (OpenCode, Pi) still get correct artifacts.
+- **Data-driven capabilities.** Harness surfaces change constantly. Teaching Soubi about a change is usually a one-line edit to a capability cell, not an adapter rewrite.
+- **Per-feature, per-harness, author-overridable tiers** replace ap-sdk's single global "warn and keep going," so silent hollow-shell installs become explicit, named exclusions.
+- **File-system conventions + codegen** mean authors write plugins the way they think about them (folders of files), and harnesses with functional hook models (OpenCode, Pi) still get correct artifacts.
 
-> ⚠️ **Capability data is a snapshot.** The values in `capabilities.ts` are a
-> "verified-as-of" seed. Harness hook surfaces in particular change frequently;
-> reconfirm against each harness's official docs before a release. The map is
-> deliberately the *single source of truth* so this reverification is localized.
+> ⚠️ **Capability data is a snapshot.** The values in `capabilities.ts` are a "verified-as-of" seed. Harness hook surfaces in particular change frequently; reconfirm against each harness's official docs before a release. The map is deliberately the _single source of truth_ so this reverification is localized.

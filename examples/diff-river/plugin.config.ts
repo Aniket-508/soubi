@@ -1,15 +1,15 @@
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { defineConfig, readDir } from "@soubi/runtime";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 
-export default defineConfig({
-  id: "diff-river",
-  description: "A multi-subagent diff-review pipeline that re-injects doctrine after compaction.",
-  version: "0.1.0",
+const config = defineConfig({
   author: "Soubi Examples",
+  description:
+    "A multi-subagent diff-review pipeline that re-injects doctrine after compaction.",
+  files: readDir(path.join(here, "scripts"), { prefix: "scripts" }),
+  id: "diff-river",
   marketplace: {
     category: "code-review",
     keywords: ["diff", "review", "subagents"],
@@ -20,5 +20,7 @@ export default defineConfig({
       url: "https://api.githubcopilot.com/mcp/",
     },
   },
-  files: readDir(path.join(here, "scripts"), { prefix: "scripts" }),
+  version: "0.1.0",
 });
+
+export default config;

@@ -27,67 +27,65 @@ export interface HarnessCapabilities {
   hooks: Partial<Record<HookEvent, HookEventCapability>>;
 }
 
-
 const COMMAND_ONLY: HookHandlerType[] = ["command"];
-const ALL_HANDLERS: HookHandlerType[] = ["command", "prompt", "agent"];
 
 const claudeHook = (
   nativeName: string,
-  handlerTypes: HookHandlerType[] = COMMAND_ONLY,
+  handlerTypes: HookHandlerType[] = COMMAND_ONLY
 ): HookEventCapability => ({
-  nativeName,
-  tier: "support",
   flow: "blocking",
   handlerTypes,
+  nativeName,
+  tier: "support",
 });
 
 const CLAUDE: HarnessCapabilities = {
-  harness: "claude",
   displayName: "Claude Code",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "support" },
-    command: { tier: "support" },
     agent: { tier: "support" },
-    hook: { tier: "support" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted into .mcp.json." },
+    command: { tier: "support" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { note: "Emitted into .mcp.json.", tier: "support" },
+    skill: { tier: "support" },
     tool: {
-      tier: "support",
       note: "Emitted as a generated MCP stdio server registered in .mcp.json.",
+      tier: "support",
     },
   },
+  harness: "claude",
   hooks: {
-    SessionStart: claudeHook("SessionStart"),
-    Setup: claudeHook("Setup"),
-    SessionEnd: claudeHook("SessionEnd"),
-    UserPromptSubmit: claudeHook("UserPromptSubmit"),
-    UserPromptExpansion: claudeHook("UserPromptExpansion"),
-    Stop: claudeHook("Stop"),
-    StopFailure: claudeHook("StopFailure"),
-    PreToolUse: claudeHook("PreToolUse"),
-    PostToolUse: claudeHook("PostToolUse"),
-    PostToolUseFailure: claudeHook("PostToolUseFailure"),
-    PostToolBatch: claudeHook("PostToolBatch"),
-    PermissionRequest: claudeHook("PermissionRequest"),
-    PermissionDenied: claudeHook("PermissionDenied"),
-    SubagentStart: claudeHook("SubagentStart"),
-    SubagentStop: claudeHook("SubagentStop"),
-    TeammateIdle: claudeHook("TeammateIdle"),
-    TaskCreated: claudeHook("TaskCreated"),
-    TaskCompleted: claudeHook("TaskCompleted"),
-    FileChanged: claudeHook("FileChanged"),
-    CwdChanged: claudeHook("CwdChanged"),
     ConfigChange: claudeHook("ConfigChange"),
-    InstructionsLoaded: claudeHook("InstructionsLoaded"),
-    WorktreeCreate: claudeHook("WorktreeCreate"),
-    WorktreeRemove: claudeHook("WorktreeRemove"),
-    Notification: claudeHook("Notification"),
-    MessageDisplay: claudeHook("MessageDisplay"),
-    PreCompact: claudeHook("PreCompact"),
-    PostCompact: claudeHook("PostCompact"),
+    CwdChanged: claudeHook("CwdChanged"),
     Elicitation: claudeHook("Elicitation"),
     ElicitationResult: claudeHook("ElicitationResult"),
+    FileChanged: claudeHook("FileChanged"),
+    InstructionsLoaded: claudeHook("InstructionsLoaded"),
+    MessageDisplay: claudeHook("MessageDisplay"),
+    Notification: claudeHook("Notification"),
+    PermissionDenied: claudeHook("PermissionDenied"),
+    PermissionRequest: claudeHook("PermissionRequest"),
+    PostCompact: claudeHook("PostCompact"),
+    PostToolBatch: claudeHook("PostToolBatch"),
+    PostToolUse: claudeHook("PostToolUse"),
+    PostToolUseFailure: claudeHook("PostToolUseFailure"),
+    PreCompact: claudeHook("PreCompact"),
+    PreToolUse: claudeHook("PreToolUse"),
+    SessionEnd: claudeHook("SessionEnd"),
+    SessionStart: claudeHook("SessionStart"),
+    Setup: claudeHook("Setup"),
+    Stop: claudeHook("Stop"),
+    StopFailure: claudeHook("StopFailure"),
+    SubagentStart: claudeHook("SubagentStart"),
+    SubagentStop: claudeHook("SubagentStop"),
+    TaskCompleted: claudeHook("TaskCompleted"),
+    TaskCreated: claudeHook("TaskCreated"),
+    TeammateIdle: claudeHook("TeammateIdle"),
+    UserPromptExpansion: claudeHook("UserPromptExpansion"),
+    UserPromptSubmit: claudeHook("UserPromptSubmit"),
+    WorktreeCreate: claudeHook("WorktreeCreate"),
+    WorktreeRemove: claudeHook("WorktreeRemove"),
   },
 };
 
@@ -97,281 +95,285 @@ export const CLAUDE_COMPONENT_HOOK_EVENTS: readonly HookEvent[] = [
   "Stop",
 ];
 
-
 const codexHook = (nativeName: string): HookEventCapability => ({
-  nativeName,
-  tier: "support",
   flow: "blocking",
   handlerTypes: COMMAND_ONLY,
+  nativeName,
   note: "Codex executes only command-type handlers; prompt/agent handlers are parsed then skipped.",
+  tier: "support",
 });
 
 const CODEX: HarnessCapabilities = {
-  harness: "codex",
   displayName: "Codex CLI",
   features: {
-    instructions: { tier: "support" },
-    skill: {
-      tier: "degrade",
-      note: "No skill primitive; skill instructions folded into AGENTS.md / a prompt file.",
-    },
-    command: { tier: "support" },
     agent: {
-      tier: "degrade",
       note: "No subagent primitive; agent flattened into an instructions section.",
+      tier: "degrade",
     },
-    hook: { tier: "support" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted into .mcp.json." },
+    command: { tier: "support" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { note: "Emitted into .mcp.json.", tier: "support" },
+    skill: {
+      note: "No skill primitive; skill instructions folded into AGENTS.md / a prompt file.",
+      tier: "degrade",
+    },
     tool: {
-      tier: "support",
       note: "Emitted as a generated MCP stdio server registered in .mcp.json.",
+      tier: "support",
     },
   },
+  harness: "codex",
   hooks: {
-    SessionStart: codexHook("session_start"),
-    SessionEnd: codexHook("session_end"),
-    UserPromptSubmit: codexHook("user_prompt_submit"),
-    PreToolUse: codexHook("pre_tool_use"),
     PostToolUse: codexHook("post_tool_use"),
+    PreToolUse: codexHook("pre_tool_use"),
+    SessionEnd: codexHook("session_end"),
+    SessionStart: codexHook("session_start"),
     Stop: codexHook("stop"),
+    UserPromptSubmit: codexHook("user_prompt_submit"),
   },
 };
-
 
 const opencodeHook = (
   nativeName: string,
-  handlerTypes: HookHandlerType[] = ["command", "function"],
+  handlerTypes: HookHandlerType[] = ["command", "function"]
 ): HookEventCapability => ({
-  nativeName,
-  tier: "support",
   flow: "blocking",
   handlerTypes,
+  nativeName,
+  tier: "support",
 });
 
 const OPENCODE: HarnessCapabilities = {
-  harness: "opencode",
   displayName: "OpenCode",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "support" },
-    command: { tier: "support" },
     agent: { tier: "support" },
-    hook: { tier: "support" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted under the `mcp` key of opencode.json." },
-    tool: { tier: "support", note: "Codegen'd into the plugin module." },
+    command: { tier: "support" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: {
+      note: "Emitted under the `mcp` key of opencode.json.",
+      tier: "support",
+    },
+    skill: { tier: "support" },
+    tool: { note: "Codegen'd into the plugin module.", tier: "support" },
   },
+  harness: "opencode",
   hooks: {
-    PreToolUse: opencodeHook("tool.execute.before"),
-    PostToolUse: opencodeHook("tool.execute.after"),
-    SessionStart: opencodeHook("event:session.start"),
-    SessionEnd: opencodeHook("event:session.end"),
-    UserPromptSubmit: opencodeHook("event:message.submitted"),
-    Stop: opencodeHook("event:session.idle"),
     Notification: opencodeHook("event:notification"),
+    PostToolUse: opencodeHook("tool.execute.after"),
+    PreToolUse: opencodeHook("tool.execute.before"),
+    SessionEnd: opencodeHook("event:session.end"),
+    SessionStart: opencodeHook("event:session.start"),
+    Stop: opencodeHook("event:session.idle"),
+    UserPromptSubmit: opencodeHook("event:message.submitted"),
   },
 };
-
 
 const GEMINI: HarnessCapabilities = {
-  harness: "gemini",
   displayName: "Gemini CLI",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "degrade", note: "Folded into GEMINI.md context." },
-    command: { tier: "support" },
-    agent: { tier: "degrade", note: "Flattened into instructions." },
-    hook: { tier: "support" },
+    agent: { note: "Flattened into instructions.", tier: "degrade" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted into settings.json mcpServers." },
+    command: { tier: "support" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { note: "Emitted into settings.json mcpServers.", tier: "support" },
+    skill: { note: "Folded into GEMINI.md context.", tier: "degrade" },
     tool: {
-      tier: "support",
       note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
     },
   },
+  harness: "gemini",
   hooks: {
-    PreToolUse: {
-      nativeName: "BeforeTool",
-      tier: "support",
-      flow: "blocking",
+    PostToolBatch: {
+      flow: "observe-only",
       handlerTypes: COMMAND_ONLY,
+      nativeName: "AfterStreamChunk",
+      note: "Observability-only: continue/decision are ignored.",
+      tier: "degrade",
     },
     PostToolUse: {
-      nativeName: "AfterTool",
-      tier: "support",
       flow: "blocking",
       handlerTypes: COMMAND_ONLY,
+      nativeName: "AfterTool",
+      tier: "support",
     },
     PreCompact: {
+      flow: "observe-only",
+      handlerTypes: COMMAND_ONLY,
       nativeName: "BeforeCompaction",
-      tier: "degrade",
-      flow: "observe-only",
-      handlerTypes: COMMAND_ONLY,
       note: "Observability-only: continue/decision are ignored; can observe, not block.",
-    },
-    PostToolBatch: {
-      nativeName: "AfterStreamChunk",
       tier: "degrade",
-      flow: "observe-only",
+    },
+    PreToolUse: {
+      flow: "blocking",
       handlerTypes: COMMAND_ONLY,
-      note: "Observability-only: continue/decision are ignored.",
+      nativeName: "BeforeTool",
+      tier: "support",
     },
   },
 };
 
-
 const cursorHook = (nativeName: string): HookEventCapability => ({
-  nativeName,
-  tier: "support",
   flow: "blocking",
   handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
 });
 
 const CURSOR: HarnessCapabilities = {
-  harness: "cursor",
   displayName: "Cursor",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "degrade", note: "Emitted as a project rule (.mdc)." },
-    command: { tier: "degrade", note: "Emitted as a rule snippet." },
-    agent: { tier: "degrade", note: "Flattened into a rule." },
-    hook: { tier: "support" },
+    agent: { note: "Flattened into a rule.", tier: "degrade" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted into .cursor/mcp.json." },
+    command: { note: "Emitted as a rule snippet.", tier: "degrade" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { note: "Emitted into .cursor/mcp.json.", tier: "support" },
+    skill: { note: "Emitted as a project rule (.mdc).", tier: "degrade" },
     tool: { tier: "drop" },
   },
+  harness: "cursor",
   hooks: {
-    PreToolUse: cursorHook("onPreEdit"),
-    PostToolUse: cursorHook("onPostEdit"),
-    Stop: cursorHook("onStop"),
     PermissionRequest: cursorHook("onApprove"),
+    PostToolUse: cursorHook("onPostEdit"),
+    PreToolUse: cursorHook("onPreEdit"),
+    Stop: cursorHook("onStop"),
   },
 };
 
-
 const copilotHook = (nativeName: string): HookEventCapability => ({
-  nativeName,
-  tier: "support",
   flow: "blocking",
   handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
 });
 
 const COPILOT: HarnessCapabilities = {
-  harness: "copilot",
   displayName: "GitHub Copilot",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "degrade", note: "Folded into copilot-instructions." },
-    command: { tier: "degrade" },
     agent: { tier: "degrade" },
-    hook: { tier: "support" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted into the Copilot MCP config." },
+    command: { tier: "degrade" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { note: "Emitted into the Copilot MCP config.", tier: "support" },
+    skill: { note: "Folded into copilot-instructions.", tier: "degrade" },
     tool: { tier: "drop" },
   },
+  harness: "copilot",
   hooks: {
-    SessionStart: copilotHook("sessionStart"),
-    SessionEnd: copilotHook("sessionEnd"),
-    UserPromptSubmit: copilotHook("userPromptSubmitted"),
-    PreToolUse: copilotHook("preToolUse"),
     PostToolUse: copilotHook("postToolUse"),
+    PostToolUseFailure: copilotHook("errorOccurred"),
+    PreToolUse: copilotHook("preToolUse"),
+    SessionEnd: copilotHook("sessionEnd"),
+    SessionStart: copilotHook("sessionStart"),
     Stop: copilotHook("agentStop"),
     SubagentStop: copilotHook("subagentStop"),
-    PostToolUseFailure: copilotHook("errorOccurred"),
+    UserPromptSubmit: copilotHook("userPromptSubmitted"),
   },
 };
-
 
 const PI: HarnessCapabilities = {
-  harness: "pi",
   displayName: "Pi",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "degrade", note: "Folded into instructions." },
-    command: { tier: "degrade" },
     agent: {
-      tier: "unsupported-hard",
       note: "Pi has no subagent primitive; nothing meaningful to flatten to.",
+      tier: "unsupported-hard",
     },
-    hook: { tier: "support", note: "Codegen'd as a TypeScript extension." },
     asset: { tier: "support" },
+    command: { tier: "degrade" },
+    hook: { note: "Codegen'd as a TypeScript extension.", tier: "support" },
+    instructions: { tier: "support" },
     mcp: {
-      tier: "drop",
       note: "Pi has no MCP client surface; MCP servers are dropped.",
+      tier: "drop",
     },
-    tool: { tier: "support", note: "Codegen'd as a TypeScript extension." },
+    skill: { note: "Folded into instructions.", tier: "degrade" },
+    tool: { note: "Codegen'd as a TypeScript extension.", tier: "support" },
   },
+  harness: "pi",
   hooks: {
-    PreToolUse: {
-      nativeName: "extension:beforeTool",
-      tier: "support",
+    PostToolUse: {
       flow: "blocking",
       handlerTypes: ["command", "function"],
-    },
-    PostToolUse: {
       nativeName: "extension:afterTool",
       tier: "support",
+    },
+    PreToolUse: {
       flow: "blocking",
       handlerTypes: ["command", "function"],
+      nativeName: "extension:beforeTool",
+      tier: "support",
     },
   },
 };
-
 
 export const CAPABILITIES: Record<HarnessId, HarnessCapabilities> = {
   claude: CLAUDE,
   codex: CODEX,
-  opencode: OPENCODE,
-  gemini: GEMINI,
-  cursor: CURSOR,
   copilot: COPILOT,
+  cursor: CURSOR,
+  gemini: GEMINI,
+  opencode: OPENCODE,
   pi: PI,
 };
 
 const DROP_HOOK: HookEventCapability = {
-  tier: "drop",
   flow: "none",
   handlerTypes: [],
+  tier: "drop",
 };
 
-export function applyOverride(
+export const applyOverride = function applyOverride(
   base: FallbackTier,
-  override?: OnUnsupported,
+  override?: OnUnsupported
 ): FallbackTier {
-  if (!override) return base;
-  switch (override) {
-    case "fail":
-      return "unsupported-hard";
-    case "drop":
-      return "drop";
-    case "degrade":
-      return "degrade";
+  if (!override) {
+    return base;
   }
-}
+  switch (override) {
+    case "fail": {
+      return "unsupported-hard";
+    }
+    case "drop": {
+      return "drop";
+    }
+    case "degrade": {
+      return "degrade";
+    }
+    default: {
+      return base;
+    }
+  }
+};
 
-export function featureCapability(
+export const featureCapability = function featureCapability(
   harness: HarnessId,
-  feature: FeatureKind,
+  feature: FeatureKind
 ): FeatureCapability {
   return CAPABILITIES[harness].features[feature];
-}
+};
 
-export function hookCapability(
+export const hookCapability = function hookCapability(
   harness: HarnessId,
-  event: HookEvent,
+  event: HookEvent
 ): HookEventCapability {
   return CAPABILITIES[harness].hooks[event] ?? DROP_HOOK;
-}
+};
 
-export function resolveHookTier(
+export const resolveHookTier = function resolveHookTier(
   harness: HarnessId,
   event: HookEvent,
   handlerType: HookHandlerType,
-  override?: OnUnsupported,
+  override?: OnUnsupported
 ): { tier: FallbackTier; cap: HookEventCapability } {
   const cap = hookCapability(harness, event);
-  let tier = cap.tier;
+  let { tier } = cap;
   if (
     (tier === "support" || tier === "degrade") &&
     cap.handlerTypes.length > 0 &&
@@ -379,9 +381,8 @@ export function resolveHookTier(
   ) {
     tier = "degrade";
   }
-  return { tier: applyOverride(tier, override), cap };
-}
-
+  return { cap, tier: applyOverride(tier, override) };
+};
 
 export interface CapabilityRow {
   harness: HarnessId;
@@ -390,14 +391,14 @@ export interface CapabilityRow {
   note?: string;
 }
 
-export function capabilityMatrix(): CapabilityRow[] {
+export const capabilityMatrix = function capabilityMatrix(): CapabilityRow[] {
   const rows: CapabilityRow[] = [];
   for (const harness of Object.keys(CAPABILITIES) as HarnessId[]) {
     const caps = CAPABILITIES[harness];
     for (const feature of Object.keys(caps.features) as FeatureKind[]) {
       const cell = caps.features[feature];
-      rows.push({ harness, feature, tier: cell.tier, note: cell.note });
+      rows.push({ feature, harness, note: cell.note, tier: cell.tier });
     }
   }
   return rows;
-}
+};

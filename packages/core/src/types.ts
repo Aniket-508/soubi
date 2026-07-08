@@ -31,7 +31,6 @@ export type FallbackTier = "support" | "degrade" | "drop" | "unsupported-hard";
 
 export type OnUnsupported = "drop" | "degrade" | "fail";
 
-
 export type HookEvent =
   | "SessionStart"
   | "Setup"
@@ -79,14 +78,15 @@ export type HookHandler =
   | { type: "agent"; agent: string }
   | { type: "function"; jsSource: string };
 
-export function resolveHookCommand(
+export const resolveHookCommand = function resolveHookCommand(
   command: HookCommand,
-  platform: "unix" | "powershell" = "unix",
+  platform: "unix" | "powershell" = "unix"
 ): string {
-  if (typeof command === "string") return command;
+  if (typeof command === "string") {
+    return command;
+  }
   return command[platform] ?? command.unix ?? command.powershell ?? "";
-}
-
+};
 
 export interface CommandHarnessOptions {
   model?: string;
@@ -108,7 +108,6 @@ export interface HookHarnessOptions {
   [key: string]: unknown;
 }
 
-
 export interface FileRef {
   readonly __soubiFileRef: true;
   path: string;
@@ -122,7 +121,6 @@ export interface AssetFile {
   contents: Buffer;
   executable?: boolean;
 }
-
 
 export interface McpStdioServer {
   command: string;
@@ -147,9 +145,11 @@ export interface McpServerDefinition {
   generated?: boolean;
 }
 
-export function isHttpMcpServer(c: McpServerConfig): c is McpHttpServer {
+export const isHttpMcpServer = function isHttpMcpServer(
+  c: McpServerConfig
+): c is McpHttpServer {
   return (c as McpHttpServer).transport === "http";
-}
+};
 
 export interface InstructionsDoc {
   kind: "instructions";
@@ -229,7 +229,6 @@ export interface ToolsModule {
   contents: string;
 }
 
-
 export interface PluginConfig {
   id: string;
   description?: string;
@@ -268,7 +267,6 @@ export interface PortablePlugin {
   rootDir: string;
 }
 
-
 export interface OutputFile {
   path: string;
   contents: string | Buffer;
@@ -304,9 +302,8 @@ export interface EmitResult {
 export interface HarnessAdapter {
   id: HarnessId;
   displayName: string;
-  emit(plugin: PortablePlugin): EmitResult;
+  emit: (plugin: PortablePlugin) => EmitResult;
 }
-
 
 export interface CommandSpec {
   kind: "command";
@@ -368,18 +365,12 @@ export interface ToolSpec {
   onUnsupported?: OnUnsupported;
 }
 
-export type AnySpec =
-  | CommandSpec
-  | SkillSpec
-  | AgentSpec
-  | HookSpec
-  | ToolSpec;
+export type AnySpec = CommandSpec | SkillSpec | AgentSpec | HookSpec | ToolSpec;
 
-
-export function isFileRef(value: unknown): value is FileRef {
+export const isFileRef = function isFileRef(value: unknown): value is FileRef {
   return (
     typeof value === "object" &&
     value !== null &&
     (value as FileRef).__soubiFileRef === true
   );
-}
+};

@@ -11,20 +11,29 @@ export interface LoadedTool {
   execute?: (args: Record<string, unknown>, ctx?: unknown) => unknown;
 }
 
-export async function loadToolSpecs(rootDir: string): Promise<LoadedTool[]> {
-  let file: string | undefined;
-  for (const ext of MODULE_EXTS) {
-    const candidate = path.join(rootDir, `tools${ext}`);
-    try {
-      await fs.access(candidate);
-      file = candidate;
-      break;
-    } catch {
-    }
+export const loadToolSpecs = async (rootDir: string): Promise<LoadedTool[]> => {
+  const candidates = MODULE_EXTS.map((ext) =>
+    path.join(rootDir, `tools${ext}`)
+  );
+  const results = await Promise.allSettled(
+    candidates.map((c) => fs.access(c).then(() => c))
+  );
+  const file = results.find(
+    (r): r is PromiseFulfilledResult<string> => r.status === "fulfilled"
+  )?.value;
+  if (!file) {
+    return [];
   }
-  if (!file) return [];
-  const mod = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
-  const raw = (mod.default ?? mod.tools) as LoadedTool | LoadedTool[] | undefined;
-  if (!raw) return [];
+  const mod = (await import(pathToFileURL(file).href)) as Record<
+    string,
+    unknown
+  >;
+  const raw = (mod.default ?? mod.tools) as
+    | LoadedTool
+    | LoadedTool[]
+    | undefined;
+  if (!raw) {
+    return [];
+  }
   return Array.isArray(raw) ? raw : [raw];
-}
+};

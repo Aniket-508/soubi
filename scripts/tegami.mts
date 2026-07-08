@@ -29,7 +29,6 @@ const SOUBI_PACKAGES = [
 ] as const;
 
 const paper = tegami({
-  ignore: ["docs", "diff-river"],
   groups: {
     soubi: {
       // Bump every member by the same type when one is bumped (≈ Changesets `fixed`).
@@ -38,8 +37,9 @@ const paper = tegami({
       syncGitTag: true,
     },
   },
+  ignore: ["docs", "diff-river"],
   packages: Object.fromEntries(
-    SOUBI_PACKAGES.map((name) => [name, { group: "soubi" as const }]),
+    SOUBI_PACKAGES.map((name) => [name, { group: "soubi" as const }])
   ),
   plugins: [
     github({

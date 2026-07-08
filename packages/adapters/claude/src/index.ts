@@ -9,14 +9,16 @@ import {
   warnDegrade,
   warnDrop,
   withFrontmatter,
-  type BuildFailure,
-  type BuildWarning,
-  type EmitResult,
-  type HarnessAdapter,
-  type HookDefinition,
-  type OutputFile,
-  type PortablePlugin,
-  type SubagentDefinition,
+} from "@soubi/core";
+import type {
+  BuildFailure,
+  BuildWarning,
+  EmitResult,
+  HarnessAdapter,
+  HookDefinition,
+  OutputFile,
+  PortablePlugin,
+  SubagentDefinition,
 } from "@soubi/core";
 
 const HARNESS = "claude" as const;
@@ -28,112 +30,204 @@ interface Ctx {
   foldedGuidance: string[];
 }
 
-export const claudeAdapter: HarnessAdapter = {
-  id: HARNESS,
-  displayName: "Claude Code",
-  emit(plugin: PortablePlugin): EmitResult {
-    const ctx: Ctx = { files: [], warnings: [], failures: [], foldedGuidance: [] };
-
-    emitManifest(ctx, plugin);
-    emitSkills(ctx, plugin);
-    emitCommands(ctx, plugin);
-    emitAgents(ctx, plugin);
-    emitHooks(ctx, plugin);
-    emitMcpAndTools(ctx, plugin);
-    emitPluginAssets(ctx, plugin);
-    emitInstructions(ctx, plugin);
-
-    return { files: ctx.files, warnings: ctx.warnings, failures: ctx.failures };
-  },
+const truncate = (s: string, n = 120): string => {
+  const flat = s.replaceAll(/\s+/gu, " ").trim();
+  return flat.length > n ? `${flat.slice(0, n - 1)}…` : flat;
 };
 
-export default claudeAdapter;
+const describeHandler = (hook: HookDefinition): string => {
+  switch (hook.handler.type) {
+    case "command": {
+      return `run \`${resolveHookCommand(hook.handler.command, "unix")}\``;
+    }
+    case "prompt": {
+      return `inject the guidance: "${truncate(hook.handler.prompt)}"`;
+    }
+    case "agent": {
+      return `delegate to the "${hook.handler.agent}" subagent`;
+    }
+    case "function": {
+      return `run the codegen'd function handler`;
+    }
+    default: {
+      return `handle event`;
+    }
+  }
+};
 
-
-function emitManifest(ctx: Ctx, plugin: PortablePlugin): void {
-  const { config } = plugin;
-  const manifest: Record<string, unknown> = {
-    name: config.id,
-    description: config.description,
-    version: config.version ?? "0.0.0",
-    ...(config.author ? { author: config.author } : {}),
-    ...(config.marketplace ?? {}),
+const commandHookEntry = (hook: HookDefinition): Record<string, unknown> => {
+  if (hook.handler.type !== "command") {
+    return { command: "", type: "command" };
+  }
+  return {
+    command: resolveHookCommand(hook.handler.command, "unix"),
+    type: "command",
+    ...(hook.handler.timeoutMs
+      ? { timeout: Math.round(hook.handler.timeoutMs / 1000) }
+      : {}),
+    ...(hook.handler.async ? { async: true } : {}),
   };
-  ctx.files.push({
-    path: ".claude-plugin/plugin.json",
-    contents: JSON.stringify(manifest, null, 2) + "\n",
-  });
-}
+};
 
-function emitInstructions(ctx: Ctx, plugin: PortablePlugin): void {
-  const parts: string[] = [];
-  if (plugin.instructions) parts.push(plugin.instructions.text);
-  if (ctx.foldedGuidance.length > 0) {
-    parts.push(
-      [
-        "## Soubi fallbacks (auto-generated)",
-        "",
-        "The following behaviors could not be expressed natively on Claude Code",
-        "and were folded into these instructions as manual guidance:",
-        "",
-        ...ctx.foldedGuidance.map((g) => `- ${g}`),
-      ].join("\n"),
+const matcherGroup = (hook: HookDefinition): Record<string, unknown> => ({
+  ...(hook.matcher ? { matcher: hook.matcher } : {}),
+  hooks: [commandHookEntry(hook)],
+});
+
+const applyHookOverride = (hook: HookDefinition): HookDefinition => {
+  const override = hook.harness?.claude;
+  if (!override) {
+    return hook;
+  }
+  return {
+    ...hook,
+    event: override.event ?? hook.event,
+    matcher:
+      override.matcher === null
+        ? undefined
+        : (override.matcher ?? hook.matcher),
+  };
+};
+
+const collectAgentFrontmatterHooks = (
+  ctx: Ctx,
+  agent: SubagentDefinition
+): Record<string, unknown> | undefined => {
+  const hooks = agent.hooks ?? [];
+  if (hooks.length === 0) {
+    return undefined;
+  }
+  const grouped: Record<string, unknown[]> = {};
+
+  for (const hook of hooks) {
+    if (!CLAUDE_COMPONENT_HOOK_EVENTS.includes(hook.event)) {
+      ctx.warnings.push(
+        warnDegrade(
+          HARNESS,
+          "hook",
+          `${agent.name}:${hook.id}`,
+          `component-level hooks only support ${CLAUDE_COMPONENT_HOOK_EVENTS.join("/")}; "${hook.event}" folded into guidance.`
+        )
+      );
+      ctx.foldedGuidance.push(
+        `Subagent "${agent.name}": on ${hook.event}, ${describeHandler(hook)}.`
+      );
+      continue;
+    }
+    if (hook.handler.type !== "command") {
+      ctx.warnings.push(
+        warnDegrade(
+          HARNESS,
+          "hook",
+          `${agent.name}:${hook.id}`,
+          `only command handlers are native; "${hook.handler.type}" handler folded into guidance.`
+        )
+      );
+      ctx.foldedGuidance.push(
+        `Subagent "${agent.name}": on ${hook.event}, ${describeHandler(hook)}.`
+      );
+      continue;
+    }
+    const eventName = hook.event === "Stop" ? "SubagentStop" : hook.event;
+    const entries = grouped[eventName] ?? [];
+    entries.push(commandHookEntry(hook));
+    grouped[eventName] = entries;
+  }
+
+  return Object.keys(grouped).length > 0 ? grouped : undefined;
+};
+
+const emitPluginAssets = (ctx: Ctx, plugin: PortablePlugin): void => {
+  for (const asset of plugin.assets) {
+    ctx.files.push({
+      contents: asset.contents,
+      path: asset.relativePath,
+      ...(asset.executable ? { executable: true } : {}),
+    });
+  }
+};
+
+const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const servers = buildMcpServers(plugin, {
+    rootVar: `\${CLAUDE_PLUGIN_ROOT}`,
+  });
+  if (Object.keys(servers).length > 0) {
+    ctx.files.push({
+      contents: `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`,
+      path: ".mcp.json",
+    });
+  }
+  for (const file of toolGlueFiles(plugin)) {
+    ctx.files.push(file);
+  }
+};
+
+const emitHooks = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const topLevel = plugin.hooks.filter((h) => !h.scopeAgent);
+  const byEvent: Record<string, unknown[]> = {};
+
+  for (const raw of topLevel) {
+    const hook = applyHookOverride(raw);
+    const cap = hookCapability(HARNESS, hook.event);
+    const { tier } = resolveHookTier(
+      HARNESS,
+      hook.event,
+      hook.handler.type,
+      hook.onUnsupported
     );
-  }
-  if (parts.length === 0) return;
-  const fm = plugin.instructions?.frontmatter ?? {};
-  ctx.files.push({
-    path: "AGENTS.md",
-    contents: withFrontmatter(fm, parts.join("\n\n")),
-  });
-}
 
-function emitSkills(ctx: Ctx, plugin: PortablePlugin): void {
-  for (const skill of plugin.skills) {
-    const frontmatter: Record<string, unknown> = {
-      name: skill.name,
-      ...(skill.description ? { description: skill.description } : {}),
-      ...(skill.allowedTools ? { "allowed-tools": skill.allowedTools } : {}),
-      ...skill.frontmatter,
-    };
-    const dir = `skills/${skill.name}`;
-    ctx.files.push({
-      path: `${dir}/SKILL.md`,
-      contents: withFrontmatter(frontmatter, skill.instructions),
-    });
-    for (const asset of skill.assets) {
-      ctx.files.push({
-        path: `${dir}/${asset.relativePath}`,
-        contents: asset.contents,
-      });
+    if (tier === "unsupported-hard") {
+      ctx.failures.push(
+        failHard(
+          HARNESS,
+          "hook",
+          hook.id,
+          `hook "${hook.id}" (${hook.event}) marked load-bearing but unsupported on Claude Code.`
+        )
+      );
+      continue;
     }
-  }
-}
-
-function emitCommands(ctx: Ctx, plugin: PortablePlugin): void {
-  for (const cmd of plugin.commands) {
-    const override = cmd.harness?.claude;
-    const frontmatter: Record<string, unknown> = {
-      ...(cmd.description ? { description: cmd.description } : {}),
-      ...(cmd.argumentHint ? { "argument-hint": cmd.argumentHint } : {}),
-      ...(cmd.allowedTools ? { "allowed-tools": cmd.allowedTools } : {}),
-      ...(override?.model ? { model: override.model } : {}),
-      ...cmd.frontmatter,
-    };
-    ctx.files.push({
-      path: `commands/${cmd.name}.md`,
-      contents: withFrontmatter(frontmatter, cmd.instructions),
-    });
-    for (const asset of cmd.assets) {
-      ctx.files.push({
-        path: `commands/${cmd.name}.assets/${asset.relativePath}`,
-        contents: asset.contents,
-      });
+    if (tier === "drop") {
+      ctx.warnings.push(
+        warnDrop(
+          HARNESS,
+          "hook",
+          hook.id,
+          `event "${hook.event}" has no Claude Code representation; dropped.`
+        )
+      );
+      continue;
     }
-  }
-}
+    if (tier === "degrade") {
+      ctx.warnings.push(
+        warnDegrade(
+          HARNESS,
+          "hook",
+          hook.id,
+          `"${hook.event}" / "${hook.handler.type}" handler folded into instructions (not natively executable).`
+        )
+      );
+      ctx.foldedGuidance.push(
+        `On ${hook.event}${hook.matcher ? ` (matching ${hook.matcher})` : ""}, ${describeHandler(hook)}.`
+      );
+      continue;
+    }
 
-function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
+    const eventName = cap.nativeName ?? hook.event;
+    const entries = byEvent[eventName] ?? [];
+    entries.push(matcherGroup(hook));
+    byEvent[eventName] = entries;
+  }
+
+  if (Object.keys(byEvent).length > 0) {
+    ctx.files.push({
+      contents: `${JSON.stringify({ hooks: byEvent }, null, 2)}\n`,
+      path: "hooks/hooks.json",
+    });
+  }
+};
+
+const emitAgents = (ctx: Ctx, plugin: PortablePlugin): void => {
   for (const agent of plugin.agents) {
     let body = agent.instructions;
 
@@ -146,8 +240,8 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
           HARNESS,
           "agent",
           agent.name,
-          `file-pattern gating [${agent.filePatterns.join(", ")}] folded into instructions (no native subagent file-gating).`,
-        ),
+          `file-pattern gating [${agent.filePatterns.join(", ")}] folded into instructions (no native subagent file-gating).`
+        )
       );
     }
 
@@ -155,7 +249,7 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
     const frontmatter: Record<string, unknown> = {
       name: agent.name,
       ...(agent.description ? { description: agent.description } : {}),
-      ...(override?.model ?? agent.model
+      ...((override?.model ?? agent.model)
         ? { model: override?.model ?? agent.model }
         : {}),
       ...(agent.allowedTools ? { tools: agent.allowedTools } : {}),
@@ -163,190 +257,126 @@ function emitAgents(ctx: Ctx, plugin: PortablePlugin): void {
     };
 
     const componentHooks = collectAgentFrontmatterHooks(ctx, agent);
-    if (componentHooks) frontmatter.hooks = componentHooks;
+    if (componentHooks) {
+      frontmatter.hooks = componentHooks;
+    }
 
     ctx.files.push({
-      path: `agents/${agent.name}.md`,
       contents: withFrontmatter(frontmatter, body),
+      path: `agents/${agent.name}.md`,
     });
   }
-}
+};
 
-function collectAgentFrontmatterHooks(
-  ctx: Ctx,
-  agent: SubagentDefinition,
-): Record<string, unknown> | undefined {
-  const hooks = agent.hooks ?? [];
-  if (hooks.length === 0) return undefined;
-  const grouped: Record<string, unknown[]> = {};
-
-  for (const hook of hooks) {
-    if (!CLAUDE_COMPONENT_HOOK_EVENTS.includes(hook.event)) {
-      ctx.warnings.push(
-        warnDegrade(
-          HARNESS,
-          "hook",
-          `${agent.name}:${hook.id}`,
-          `component-level hooks only support ${CLAUDE_COMPONENT_HOOK_EVENTS.join("/")}; "${hook.event}" folded into guidance.`,
-        ),
-      );
-      ctx.foldedGuidance.push(
-        `Subagent "${agent.name}": on ${hook.event}, ${describeHandler(hook)}.`,
-      );
-      continue;
+const emitCommands = (ctx: Ctx, plugin: PortablePlugin): void => {
+  for (const cmd of plugin.commands) {
+    const override = cmd.harness?.claude;
+    const frontmatter: Record<string, unknown> = {
+      ...(cmd.description ? { description: cmd.description } : {}),
+      ...(cmd.argumentHint ? { "argument-hint": cmd.argumentHint } : {}),
+      ...(cmd.allowedTools ? { "allowed-tools": cmd.allowedTools } : {}),
+      ...(override?.model ? { model: override.model } : {}),
+      ...cmd.frontmatter,
+    };
+    ctx.files.push({
+      contents: withFrontmatter(frontmatter, cmd.instructions),
+      path: `commands/${cmd.name}.md`,
+    });
+    for (const asset of cmd.assets) {
+      ctx.files.push({
+        contents: asset.contents,
+        path: `commands/${cmd.name}.assets/${asset.relativePath}`,
+      });
     }
-    if (hook.handler.type !== "command") {
-      ctx.warnings.push(
-        warnDegrade(
-          HARNESS,
-          "hook",
-          `${agent.name}:${hook.id}`,
-          `only command handlers are native; "${hook.handler.type}" handler folded into guidance.`,
-        ),
-      );
-      ctx.foldedGuidance.push(
-        `Subagent "${agent.name}": on ${hook.event}, ${describeHandler(hook)}.`,
-      );
-      continue;
-    }
-    const eventName = hook.event === "Stop" ? "SubagentStop" : hook.event;
-    (grouped[eventName] ??= []).push(commandHookEntry(hook));
   }
+};
 
-  return Object.keys(grouped).length > 0 ? grouped : undefined;
-}
+const emitSkills = (ctx: Ctx, plugin: PortablePlugin): void => {
+  for (const skill of plugin.skills) {
+    const frontmatter: Record<string, unknown> = {
+      name: skill.name,
+      ...(skill.description ? { description: skill.description } : {}),
+      ...(skill.allowedTools ? { "allowed-tools": skill.allowedTools } : {}),
+      ...skill.frontmatter,
+    };
+    const dir = `skills/${skill.name}`;
+    ctx.files.push({
+      contents: withFrontmatter(frontmatter, skill.instructions),
+      path: `${dir}/SKILL.md`,
+    });
+    for (const asset of skill.assets) {
+      ctx.files.push({
+        contents: asset.contents,
+        path: `${dir}/${asset.relativePath}`,
+      });
+    }
+  }
+};
 
-function emitHooks(ctx: Ctx, plugin: PortablePlugin): void {
-  const topLevel = plugin.hooks.filter((h) => !h.scopeAgent);
-  const byEvent: Record<string, unknown[]> = {};
-
-  for (const raw of topLevel) {
-    const hook = applyHookOverride(raw);
-    const cap = hookCapability(HARNESS, hook.event);
-    const { tier } = resolveHookTier(
-      HARNESS,
-      hook.event,
-      hook.handler.type,
-      hook.onUnsupported,
+const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const parts: string[] = [];
+  if (plugin.instructions) {
+    parts.push(plugin.instructions.text);
+  }
+  if (ctx.foldedGuidance.length > 0) {
+    parts.push(
+      [
+        "## Soubi fallbacks (auto-generated)",
+        "",
+        "The following behaviors could not be expressed natively on Claude Code",
+        "and were folded into these instructions as manual guidance:",
+        "",
+        ...ctx.foldedGuidance.map((g) => `- ${g}`),
+      ].join("\n")
     );
-
-    if (tier === "unsupported-hard") {
-      ctx.failures.push(
-        failHard(
-          HARNESS,
-          "hook",
-          hook.id,
-          `hook "${hook.id}" (${hook.event}) marked load-bearing but unsupported on Claude Code.`,
-        ),
-      );
-      continue;
-    }
-    if (tier === "drop") {
-      ctx.warnings.push(
-        warnDrop(
-          HARNESS,
-          "hook",
-          hook.id,
-          `event "${hook.event}" has no Claude Code representation; dropped.`,
-        ),
-      );
-      continue;
-    }
-    if (tier === "degrade") {
-      ctx.warnings.push(
-        warnDegrade(
-          HARNESS,
-          "hook",
-          hook.id,
-          `"${hook.event}" / "${hook.handler.type}" handler folded into instructions (not natively executable).`,
-        ),
-      );
-      ctx.foldedGuidance.push(
-        `On ${hook.event}${hook.matcher ? ` (matching ${hook.matcher})` : ""}, ${describeHandler(hook)}.`,
-      );
-      continue;
-    }
-
-    const eventName = cap.nativeName ?? hook.event;
-    (byEvent[eventName] ??= []).push(matcherGroup(hook));
   }
-
-  if (Object.keys(byEvent).length > 0) {
-    ctx.files.push({
-      path: "hooks/hooks.json",
-      contents: JSON.stringify({ hooks: byEvent }, null, 2) + "\n",
-    });
+  if (parts.length === 0) {
+    return;
   }
-}
+  const fm = plugin.instructions?.frontmatter ?? {};
+  ctx.files.push({
+    contents: withFrontmatter(fm, parts.join("\n\n")),
+    path: "AGENTS.md",
+  });
+};
 
-function emitMcpAndTools(ctx: Ctx, plugin: PortablePlugin): void {
-  const servers = buildMcpServers(plugin, { rootVar: "${CLAUDE_PLUGIN_ROOT}" });
-  if (Object.keys(servers).length > 0) {
-    ctx.files.push({
-      path: ".mcp.json",
-      contents: JSON.stringify({ mcpServers: servers }, null, 2) + "\n",
-    });
-  }
-  for (const file of toolGlueFiles(plugin)) {
-    ctx.files.push(file);
-  }
-}
-
-function emitPluginAssets(ctx: Ctx, plugin: PortablePlugin): void {
-  for (const asset of plugin.assets) {
-    ctx.files.push({
-      path: asset.relativePath,
-      contents: asset.contents,
-      ...(asset.executable ? { executable: true } : {}),
-    });
-  }
-}
-
-
-function applyHookOverride(hook: HookDefinition): HookDefinition {
-  const override = hook.harness?.claude;
-  if (!override) return hook;
-  return {
-    ...hook,
-    event: override.event ?? hook.event,
-    matcher:
-      override.matcher === null
-        ? undefined
-        : (override.matcher ?? hook.matcher),
+const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const { config } = plugin;
+  const manifest: Record<string, unknown> = {
+    description: config.description,
+    name: config.id,
+    version: config.version ?? "0.0.0",
+    ...(config.author ? { author: config.author } : {}),
+    ...config.marketplace,
   };
-}
+  ctx.files.push({
+    contents: `${JSON.stringify(manifest, null, 2)}\n`,
+    path: ".claude-plugin/plugin.json",
+  });
+};
 
-function matcherGroup(hook: HookDefinition): Record<string, unknown> {
-  return {
-    ...(hook.matcher ? { matcher: hook.matcher } : {}),
-    hooks: [commandHookEntry(hook)],
-  };
-}
+export const claudeAdapter: HarnessAdapter = {
+  displayName: "Claude Code",
+  emit(plugin: PortablePlugin): EmitResult {
+    const ctx: Ctx = {
+      failures: [],
+      files: [],
+      foldedGuidance: [],
+      warnings: [],
+    };
 
-function commandHookEntry(hook: HookDefinition): Record<string, unknown> {
-  if (hook.handler.type !== "command") return { type: "command", command: "" };
-  return {
-    type: "command",
-    command: resolveHookCommand(hook.handler.command, "unix"),
-    ...(hook.handler.timeoutMs ? { timeout: Math.round(hook.handler.timeoutMs / 1000) } : {}),
-    ...(hook.handler.async ? { async: true } : {}),
-  };
-}
+    emitManifest(ctx, plugin);
+    emitSkills(ctx, plugin);
+    emitCommands(ctx, plugin);
+    emitAgents(ctx, plugin);
+    emitHooks(ctx, plugin);
+    emitMcpAndTools(ctx, plugin);
+    emitPluginAssets(ctx, plugin);
+    emitInstructions(ctx, plugin);
 
-function describeHandler(hook: HookDefinition): string {
-  switch (hook.handler.type) {
-    case "command":
-      return `run \`${resolveHookCommand(hook.handler.command, "unix")}\``;
-    case "prompt":
-      return `inject the guidance: "${truncate(hook.handler.prompt)}"`;
-    case "agent":
-      return `delegate to the "${hook.handler.agent}" subagent`;
-    case "function":
-      return `run the codegen'd function handler`;
-  }
-}
+    return { failures: ctx.failures, files: ctx.files, warnings: ctx.warnings };
+  },
+  id: HARNESS,
+};
 
-function truncate(s: string, n = 120): string {
-  const flat = s.replace(/\s+/g, " ").trim();
-  return flat.length > n ? flat.slice(0, n - 1) + "…" : flat;
-}
+export default claudeAdapter;

@@ -3,44 +3,37 @@ title: Capability map
 description: The structured, data-driven description of what every harness can and can't represent — the single source of truth Soubi compiles against.
 ---
 
-The **capability map** is the heart of Soubi. It declares, as structured data,
-what each harness can represent. Adapters consult it instead of hard-coding
-assumptions, and teaching Soubi about a harness change is usually a one-line edit
-to a cell rather than an adapter rewrite.
+The **capability map** is the heart of Soubi. It declares, as structured data, what each harness can represent. Adapters consult it instead of hard-coding assumptions, and teaching Soubi about a harness change is usually a one-line edit to a cell rather than an adapter rewrite.
 
 It lives in `packages/core/src/capabilities.ts`.
 
 ## Feature capabilities
 
-For every portable feature × harness pair, the map declares a
-[fallback tier](/docs/fallback-tiers):
+For every portable feature × harness pair, the map declares a [fallback tier](/docs/fallback-tiers):
 
 ```ts
 const CLAUDE: HarnessCapabilities = {
-  harness: 'claude',
-  displayName: 'Claude Code',
+  harness: "claude",
+  displayName: "Claude Code",
   features: {
-    instructions: { tier: 'support' },
-    skill:        { tier: 'support' },
-    command:      { tier: 'support' },
-    agent:        { tier: 'support' },
-    hook:         { tier: 'support' },
-    asset:        { tier: 'support' },
-    mcp:          { tier: 'support', note: 'Emitted into .mcp.json.' },
-    tool:         { tier: 'support', note: 'Generated MCP stdio server in .mcp.json.' },
+    instructions: { tier: "support" },
+    skill: { tier: "support" },
+    command: { tier: "support" },
+    agent: { tier: "support" },
+    hook: { tier: "support" },
+    asset: { tier: "support" },
+    mcp: { tier: "support", note: "Emitted into .mcp.json." },
+    tool: { tier: "support", note: "Generated MCP stdio server in .mcp.json." },
   },
-  hooks: { /* per-event map, below */ },
+  hooks: {/* per-event map, below */},
 };
 ```
 
-Portable feature kinds are: `instructions`, `skill`, `command`, `agent`, `hook`,
-`tool`, `mcp`, and `asset`.
+Portable feature kinds are: `instructions`, `skill`, `command`, `agent`, `hook`, `tool`, `mcp`, and `asset`.
 
 ## Hook capabilities
 
-Hooks need finer granularity, so each harness maps the **canonical event
-vocabulary** (a superset modeled on Claude Code's surface) onto its own native
-event names, with three extra dimensions:
+Hooks need finer granularity, so each harness maps the **canonical event vocabulary** (a superset modeled on Claude Code's surface) onto its own native event names, with three extra dimensions:
 
 ```ts
 PreToolUse: {
@@ -53,10 +46,7 @@ PreToolUse: {
 
 ### The "third state": `observe-only`
 
-Some events fire but ignore flow-control fields (`continue` / `decision`) — they
-can observe, but not block or modify. Gemini CLI's pre-compaction and
-post-stream-chunk hooks are the documented examples. This is modeled explicitly
-rather than collapsed into supported/unsupported:
+Some events fire but ignore flow-control fields (`continue` / `decision`) — they can observe, but not block or modify. Gemini CLI's pre-compaction and post-stream-chunk hooks are the documented examples. This is modeled explicitly rather than collapsed into supported/unsupported:
 
 ```ts
 PreCompact: {
@@ -70,17 +60,11 @@ PreCompact: {
 
 ### Handler-type granularity
 
-Event support is not the same as handler support. Codex CLI runs `command`
-handlers but parses-then-skips `prompt`- and `agent`-type handlers. The map
-encodes `handlerTypes` per event, and `resolveHookTier()` demotes a supported
-event to `degrade` when the specific handler type isn't executable there — so a
-prompt handler on Codex folds into instructions and warns, instead of appearing
-to work.
+Event support is not the same as handler support. Codex CLI runs `command` handlers but parses-then-skips `prompt`- and `agent`-type handlers. The map encodes `handlerTypes` per event, and `resolveHookTier()` demotes a supported event to `degrade` when the specific handler type isn't executable there — so a prompt handler on Codex folds into instructions and warns, instead of appearing to work.
 
 ## Inspecting the matrix
 
-`capabilityMatrix()` returns a flat, inspectable view — one row per
-`(feature × harness × tier)` — useful for tooling and audits.
+`capabilityMatrix()` returns a flat, inspectable view — one row per `(feature × harness × tier)` — useful for tooling and audits.
 
 <Callout type="warn" title="Capability data is a snapshot">
   Harness surfaces — especially hooks — change frequently. The shipped values

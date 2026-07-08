@@ -3,20 +3,19 @@ title: Authoring plugins
 description: The define* helpers and conventions for instructions, skills, commands, agents, hooks, tools, assets, and frontmatter.
 ---
 
-Authors import a small set of helpers from `@soubi/runtime`. Each `define*`
-returns a tagged spec the [router](/docs/folder-conventions) normalizes.
+Authors import a small set of helpers from `@soubi/runtime`. Each `define*` returns a tagged spec the [router](/docs/folder-conventions) normalizes.
 
 ## Plugin config
 
 ```ts title="plugin.config.ts"
-import { defineConfig } from '@soubi/runtime';
+import { defineConfig } from "@soubi/runtime";
 
 export default defineConfig({
-  id: 'diff-river',
-  description: 'A multi-subagent diff-review pipeline.',
-  version: '0.1.0',
-  author: 'You',
-  marketplace: { category: 'code-review', keywords: ['diff', 'review'] },
+  id: "diff-river",
+  description: "A multi-subagent diff-review pipeline.",
+  version: "0.1.0",
+  author: "You",
+  marketplace: { category: "code-review", keywords: ["diff", "review"] },
   // Omit `harnesses` to build every registered adapter.
   // harnesses: ['claude', 'codex', 'opencode'],
 });
@@ -24,9 +23,7 @@ export default defineConfig({
 
 ## Instructions
 
-The top-level `AGENTS.md` (or `CLAUDE.md` / `GEMINI.md`) is read by convention —
-no wiring. This is your doctrine file; harnesses with a session-start hook can
-re-inject it to survive context compaction.
+The top-level `AGENTS.md` (or `CLAUDE.md` / `GEMINI.md`) is read by convention — no wiring. This is your doctrine file; harnesses with a session-start hook can re-inject it to survive context compaction.
 
 ## Skills
 
@@ -37,11 +34,12 @@ The preferred form needs zero wiring — just create the file:
 name: diff-review
 description: Systematically review a unified diff.
 allowed-tools: [Read, Grep, Bash]
-risk-tier: high           # custom field — passed through untouched
+risk-tier: high # custom field — passed through untouched
 review-rubric: ./reference.json
 ---
 
 # Diff review
+
 Use this skill whenever you are handed a unified diff…
 ```
 
@@ -49,116 +47,108 @@ Any sibling file (like `reference.json`) becomes an [asset](#assets).
 
 ### File-based instructions
 
-Closing an ap-sdk gap, instructions can be inline strings **or** file
-references:
+Closing an ap-sdk gap, instructions can be inline strings **or** file references:
 
 ```ts
-import { defineSkill, file } from '@soubi/runtime';
+import { defineSkill, file } from "@soubi/runtime";
 
 export default defineSkill({
-  name: 'diff-review',
-  instructions: file('./diff-review.md'),
+  name: "diff-review",
+  instructions: file("./diff-review.md"),
 });
 ```
 
 ## Commands
 
 ```ts title="commands/commit.ts"
-import { defineCommand } from '@soubi/runtime';
+import { defineCommand } from "@soubi/runtime";
 
 export default defineCommand({
-  description: 'Draft a Conventional Commit for the staged diff.',
-  argumentHint: '[--amend]',
-  allowedTools: ['Bash', 'Read'],
-  instructions: 'Inspect `git diff --cached` and draft a message…',
+  description: "Draft a Conventional Commit for the staged diff.",
+  argumentHint: "[--amend]",
+  allowedTools: ["Bash", "Read"],
+  instructions: "Inspect `git diff --cached` and draft a message…",
 });
 ```
 
 ## Agents (subagents)
 
 ```ts title="agents/pr-reviewer.ts"
-import { defineAgent } from '@soubi/runtime';
+import { defineAgent } from "@soubi/runtime";
 
 export default defineAgent({
-  name: 'pr-reviewer',
-  description: 'Reviews application source for correctness and style.',
-  model: 'sonnet',
-  allowedTools: ['Read', 'Grep', 'Bash'],
-  filePatterns: ['src/**/*.ts', 'app/**/*'],  // file-pattern-gated specialist
-  instructions: 'You review non-security application code…',
+  name: "pr-reviewer",
+  description: "Reviews application source for correctness and style.",
+  model: "sonnet",
+  allowedTools: ["Read", "Grep", "Bash"],
+  filePatterns: ["src/**/*.ts", "app/**/*"], // file-pattern-gated specialist
+  instructions: "You review non-security application code…",
 });
 ```
 
-Agents can also be authored as markdown with frontmatter (`agents/x.md`), which
-maps closely to Claude Code's native subagent format.
+Agents can also be authored as markdown with frontmatter (`agents/x.md`), which maps closely to Claude Code's native subagent format.
 
 ## Hooks
 
 ```ts title="hooks/pre-tool-use.ts"
-import { defineHook } from '@soubi/runtime';
+import { defineHook } from "@soubi/runtime";
 
 export default defineHook({
-  event: 'PreToolUse',
-  matcher: 'Edit|Write',
-  handler: { type: 'command', command: 'node ./guard.mjs' },
-  description: 'Block edits to lockfiles and CI config.',
+  event: "PreToolUse",
+  matcher: "Edit|Write",
+  handler: { type: "command", command: "node ./guard.mjs" },
+  description: "Block edits to lockfiles and CI config.",
 });
 ```
 
-Handler types are `command`, `prompt`, `agent`, and `function`. Support varies
-by harness and event — see the [capability map](/docs/capability-map). A handler
-type a target can't execute [degrades](/docs/fallback-tiers) into instructions
-with a warning.
+Handler types are `command`, `prompt`, `agent`, and `function`. Support varies by harness and event — see the [capability map](/docs/capability-map). A handler type a target can't execute [degrades](/docs/fallback-tiers) into instructions with a warning.
 
 ## Tools
 
 Tools carry a real `execute` function and a JSON `inputSchema`:
 
 ```ts title="tools.ts"
-import { execFileSync } from 'node:child_process';
-import { defineTools } from '@soubi/runtime';
+import { execFileSync } from "node:child_process";
+import { defineTools } from "@soubi/runtime";
 
 export default defineTools([
   {
-    name: 'diff-stats',
-    description: 'Compute additions/deletions for the current diff.',
-    inputSchema: { type: 'object', properties: { base: { type: 'string' } } },
+    name: "diff-stats",
+    description: "Compute additions/deletions for the current diff.",
+    inputSchema: { type: "object", properties: { base: { type: "string" } } },
     execute(args) {
-      const base = typeof args.base === 'string' ? args.base : 'HEAD';
-      return execFileSync('git', ['diff', '--shortstat', base], { encoding: 'utf8' }).trim();
+      const base = typeof args.base === "string" ? args.base : "HEAD";
+      return execFileSync("git", ["diff", "--shortstat", base], {
+        encoding: "utf8",
+      }).trim();
     },
   },
 ]);
 ```
 
-Soubi copies this module and generates a small MCP stdio server that imports it,
-so `execute` runs unchanged on every MCP-capable harness (Claude, Codex, and
-OpenCode via its `mcp` key). Keep `execute` dependency-light (Node built-ins) so
-the generated server runs standalone under `tsx`. See
-[MCP servers & tools](/docs/mcp-and-tools) for the full picture.
+Soubi copies this module and generates a small MCP stdio server that imports it, so `execute` runs unchanged on every MCP-capable harness (Claude, Codex, and OpenCode via its `mcp` key). Keep `execute` dependency-light (Node built-ins) so the generated server runs standalone under `tsx`. See [MCP servers & tools](/docs/mcp-and-tools) for the full picture.
 
 ## Per-harness overrides
 
-Commands, agents, and hooks accept a `harness` map for native knobs that only
-apply to one target — without forking the definition:
+Commands, agents, and hooks accept a `harness` map for native knobs that only apply to one target — without forking the definition:
 
 ```ts
 defineCommand({
-  description: 'Draft a Conventional Commit.',
-  instructions: '…',
-  harness: { claude: { model: 'haiku' } },        // cheaper model on Claude
+  description: "Draft a Conventional Commit.",
+  instructions: "…",
+  harness: { claude: { model: "haiku" } }, // cheaper model on Claude
 });
 
 defineAgent({
-  name: 'pr-reviewer',
-  instructions: '…',
-  harness: { opencode: { mode: 'subagent', temperature: 0.1 } },
+  name: "pr-reviewer",
+  instructions: "…",
+  harness: { opencode: { mode: "subagent", temperature: 0.1 } },
 });
 
 defineHook({
-  event: 'Stop',
-  handler: { type: 'command', command: './done.sh' },
-  harness: { codex: { event: 'SessionEnd' } },     // remap the event on Codex
+  event: "Stop",
+  handler: { type: "command", command: "./done.sh" },
+  harness: { codex: { event: "SessionEnd" } }, // remap the event on Codex
 });
 ```
 
@@ -174,26 +164,24 @@ handler: {
 
 ## Shipping extra files
 
-Ship arbitrary files (preserving the executable bit) with every target via the
-`readDir` / `readText` helpers:
+Ship arbitrary files (preserving the executable bit) with every target via the `readDir` / `readText` helpers:
 
 ```ts title="plugin.config.ts"
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { defineConfig, readDir } from '@soubi/runtime';
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig, readDir } from "@soubi/runtime";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  id: 'diff-river',
-  files: readDir(path.join(here, 'scripts'), { prefix: 'scripts' }),
+  id: "diff-river",
+  files: readDir(path.join(here, "scripts"), { prefix: "scripts" }),
 });
 ```
 
 ## Assets
 
-Pass-through files ship alongside instructions to any harness that supports
-skill-adjacent resources:
+Pass-through files ship alongside instructions to any harness that supports skill-adjacent resources:
 
 - **Per-skill**: any non-`SKILL.md` file in the skill folder.
 - **Per-feature**: an `assets: ['./x.json']` array on a spec.
@@ -201,7 +189,4 @@ skill-adjacent resources:
 
 ## Open frontmatter
 
-Both `SKILL.md` frontmatter and `defineSkill({ frontmatter })` accept arbitrary
-fields. They're merged into each target's emitted frontmatter. OpenCode's docs
-confirm unknown `SKILL.md` fields are silently ignored by the harness, so
-passthrough is safe — not just convenient.
+Both `SKILL.md` frontmatter and `defineSkill({ frontmatter })` accept arbitrary fields. They're merged into each target's emitted frontmatter. OpenCode's docs confirm unknown `SKILL.md` fields are silently ignored by the harness, so passthrough is safe — not just convenient.

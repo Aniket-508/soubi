@@ -3,24 +3,15 @@ title: Introduction
 description: Soubi is a file-based framework for authoring an agent-harness plugin once and compiling it to every harness's native artifact format.
 ---
 
-**Soubi** is a TypeScript framework for authoring an agent-harness plugin
-**once**, as a folder of files, then compiling it to the native, installable
-artifact format each target coding-agent harness expects — Claude Code,
-Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot, and Pi.
+**Soubi** is a TypeScript framework for authoring an agent-harness plugin **once**, as a folder of files, then compiling it to the native, installable artifact format each target coding-agent harness expects — Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot, and Pi.
 
-Think *"Next.js for agent plugins"*: file-based conventions, an
-optional-as-you-grow folder structure, a dev/watch loop, and a compiler that
-knows each harness's quirks.
+Think _"Next.js for agent plugins"_: file-based conventions, an optional-as-you-grow folder structure, a dev/watch loop, and a compiler that knows each harness's quirks.
 
 ## Why Soubi
 
-Authoring the same plugin by hand for every harness is repetitive and
-error-prone — each one has its own file layout, frontmatter schema, hook
-vocabulary, and constraints. Soubi lets you write the plugin once and emits a
-correct artifact tree per harness.
+Authoring the same plugin by hand for every harness is repetitive and error-prone — each one has its own file layout, frontmatter schema, hook vocabulary, and constraints. Soubi lets you write the plugin once and emits a correct artifact tree per harness.
 
-It is the spiritual successor to [`agent-plugin-sdk`](https://github.com/jal-co/agent-plugin-sdk)
-and closes that tool's documented gaps as first-class design goals:
+It is the spiritual successor to [`agent-plugin-sdk`](https://github.com/jal-co/agent-plugin-sdk) and closes that tool's documented gaps as first-class design goals:
 
 <Cards>
   <Card title="File-based instructions" href="/docs/folder-conventions">
@@ -32,8 +23,8 @@ and closes that tool's documented gaps as first-class design goals:
     harness that supports skill-adjacent files.
   </Card>
   <Card title="Open frontmatter" href="/docs/authoring">
-    Unknown frontmatter fields pass through, so harness-specific or
-    newly-added fields aren't blocked by a lagging schema.
+    Unknown frontmatter fields pass through, so harness-specific or newly-added
+    fields aren't blocked by a lagging schema.
   </Card>
   <Card title="Explicit fallback tiers" href="/docs/fallback-tiers">
     Every feature × harness pair declares `support`, `degrade`, `drop`, or
@@ -48,9 +39,7 @@ plugin folder ─► router ─► PortablePlugin ─► compiler ─► adapter
   (on disk)     (scan)      (one object)    (per target)  (per harness)      (native artifacts)
 ```
 
-A plugin folder is scanned by convention into a single `PortablePlugin` object.
-The compiler runs that object through each requested harness adapter, collecting
-warnings and exclusions along the way.
+A plugin folder is scanned by convention into a single `PortablePlugin` object. The compiler runs that object through each requested harness adapter, collecting warnings and exclusions along the way.
 
 ## Next steps
 

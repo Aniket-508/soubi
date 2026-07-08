@@ -10,8 +10,7 @@ file-patterns:
 severity-floor: major
 ---
 
-You are the security specialist for the diff-river pipeline. You only engage for
-security-sensitive files (see `file-patterns`).
+You are the security specialist for the diff-river pipeline. You only engage for security-sensitive files (see `file-patterns`).
 
 For every hunk:
 
