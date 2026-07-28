@@ -10,5 +10,6 @@ export default defineConfig({
     ".tegami/**",
     ".claude/**",
     ".codex/**",
+    "packages/soubi/CHANGELOG.md",
   ],
 });
