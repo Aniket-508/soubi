@@ -155,16 +155,24 @@ export const rewriteArgsToZeroBased = function rewriteArgsToZeroBased(
   );
 };
 
+export const managedInstructionMarkers = function managedInstructionMarkers(
+  pluginId: string
+): {
+  start: string;
+  end: string;
+} {
+  return {
+    end: `<!-- soubi:${pluginId} END -->`,
+    start: `<!-- soubi:${pluginId} START (managed — edit the plugin source, not this file) -->`,
+  };
+};
+
 export const managedInstructions = function managedInstructions(
   pluginId: string,
   instructions: string
 ): string {
-  return [
-    `<!-- soubi:${pluginId} START (managed — edit the plugin source, not this file) -->`,
-    instructions.trim(),
-    `<!-- soubi:${pluginId} END -->`,
-    "",
-  ].join("\n");
+  const markers = managedInstructionMarkers(pluginId);
+  return [markers.start, instructions.trim(), markers.end, ""].join("\n");
 };
 
 export const applyHookOverride = function applyHookOverride(
