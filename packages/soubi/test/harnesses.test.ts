@@ -37,19 +37,19 @@ const contents = (
   return file.contents.toString();
 };
 
-test("the built-in registry and capability map cover all twelve harnesses", () => {
+test("the built-in registry and capability map cover all twenty-two harnesses", () => {
   assert.deepEqual(
     ADAPTERS.map((adapter) => adapter.id),
     [...ALL_HARNESSES]
   );
   assert.deepEqual(new Set(Object.keys(CAPABILITIES)), new Set(ALL_HARNESSES));
-  assert.equal(ALL_HARNESSES.length, 12);
+  assert.equal(ALL_HARNESSES.length, 22);
   assert.equal(applyOverride("support", "fail"), "support");
   assert.equal(applyOverride("drop", "fail"), "unsupported-hard");
 });
 
 test("the canonical plugin builds for every harness without exclusions", () => {
-  assert.equal(result.outputs.length, 12);
+  assert.equal(result.outputs.length, 22);
   assert.deepEqual(
     result.outputs.filter((item) => item.excluded).map((item) => item.harness),
     []
@@ -223,6 +223,122 @@ test("Amp and Factory Droid emit their current extension surfaces", () => {
     JSON.parse(contents("droid", "mcp.json")).mcpServers.github.url,
     "https://api.githubcopilot.com/mcp/"
   );
+});
+
+test("OMP, Devin, Kimi, Qoder, and Kilo emit documented extension surfaces", () => {
+  const ompManifest = JSON.parse(contents("omp", "package.json"));
+  assert.deepEqual(ompManifest.keywords, ["omp-package"]);
+  assert.deepEqual(ompManifest.omp.extensions, ["./extension.ts"]);
+  assert.match(contents("omp", "extension.ts"), /soubiOmpExtension/u);
+
+  assert.ok(paths("devin").has(".devin-plugin/plugin.json"));
+  assert.ok(paths("devin").has("AGENTS.md"));
+  assert.ok(paths("devin").has("skills/diff-review/SKILL.md"));
+  assert.ok(paths("devin").has("agents/pr-reviewer/AGENT.md"));
+  assert.ok(paths("devin").has("hooks.json"));
+  assert.ok(paths("devin").has("mcp_config.json"));
+
+  const kimiManifest = JSON.parse(contents("kimi", "kimi.plugin.json"));
+  assert.equal(kimiManifest.skills, "./skills/");
+  assert.equal(kimiManifest.commands, "./commands/");
+  assert.equal(
+    kimiManifest.mcpServers.github.url,
+    "https://api.githubcopilot.com/mcp/"
+  );
+  assert.ok(Array.isArray(kimiManifest.hooks));
+  assert.ok(paths("kimi").has("skills/agent-pr-reviewer/SKILL.md"));
+  assert.ok(paths("kimi").has("commands/commit.md"));
+
+  assert.ok(paths("qoder").has("AGENTS.md"));
+  assert.ok(paths("qoder").has(".qoder/skills/diff-review/SKILL.md"));
+  assert.ok(paths("qoder").has(".qoder/commands/commit.md"));
+  assert.ok(paths("qoder").has(".qoder/agents/pr-reviewer.md"));
+  assert.ok(paths("qoder").has(".qoder/settings.json"));
+  assert.equal(
+    JSON.parse(contents("qoder", ".mcp.json")).mcpServers.github.url,
+    "https://api.githubcopilot.com/mcp/"
+  );
+
+  assert.ok(paths("kilo").has(".kilo/skills/diff-review/SKILL.md"));
+  assert.ok(paths("kilo").has(".kilo/commands/commit.md"));
+  assert.ok(paths("kilo").has(".kilo/agents/pr-reviewer.md"));
+  assert.ok(paths("kilo").has(".kilo/plugin/diff-river.ts"));
+  assert.match(
+    contents("kilo", ".kilo/plugin/diff-river.ts"),
+    /@kilocode\/plugin/u
+  );
+  assert.equal(
+    JSON.parse(contents("kilo", "kilo.json")).$schema,
+    "https://app.kilo.ai/config.json"
+  );
+});
+
+test("MastraCode, Grok, Antigravity, Maki, and Herdr emit documented plugin surfaces", () => {
+  assert.ok(paths("mastracode").has("AGENTS.md"));
+  assert.ok(paths("mastracode").has(".mastracode/skills/diff-review/SKILL.md"));
+  assert.ok(
+    paths("mastracode").has(".mastracode/skills/agent-pr-reviewer/SKILL.md")
+  );
+  assert.ok(paths("mastracode").has(".mastracode/commands/commit.md"));
+  assert.ok(paths("mastracode").has(".mastracode/hooks.json"));
+  assert.ok(paths("mastracode").has(".mastracode/mcp.json"));
+
+  const grokRoot = ".grok/plugins/diff-river";
+  assert.ok(paths("grok").has(`${grokRoot}/plugin.json`));
+  assert.ok(paths("grok").has(`${grokRoot}/skills/diff-review/SKILL.md`));
+  assert.ok(paths("grok").has(`${grokRoot}/skills/command-commit/SKILL.md`));
+  assert.ok(paths("grok").has(`${grokRoot}/agents/pr-reviewer.md`));
+  assert.ok(paths("grok").has(`${grokRoot}/hooks.json`));
+  assert.ok(paths("grok").has(`${grokRoot}/.mcp.json`));
+
+  const antigravityRoot = ".agents/plugins/diff-river";
+  assert.ok(paths("antigravity").has(`${antigravityRoot}/plugin.json`));
+  assert.ok(
+    paths("antigravity").has(`${antigravityRoot}/skills/diff-review/SKILL.md`)
+  );
+  assert.ok(paths("antigravity").has(`${antigravityRoot}/hooks.json`));
+  assert.ok(paths("antigravity").has(`${antigravityRoot}/mcp_config.json`));
+  assert.ok(paths("antigravity").has(".agents/agents/pr-reviewer.md"));
+
+  assert.ok(paths("maki").has("plugins/diff-river.lua"));
+  assert.ok(paths("maki").has("mcp.toml"));
+  assert.ok(paths("maki").has("soubi/diff-river/tool-runner.mjs"));
+  const makiPlugin = contents("maki", "plugins/diff-river.lua");
+  assert.match(makiPlugin, /maki\.api\.register_prompt_hint/u);
+  assert.match(makiPlugin, /maki\.api\.register_tool/u);
+  assert.match(makiPlugin, /Soubi fallbacks/u);
+
+  const makiHookResult = compile(
+    {
+      ...plugin,
+      agents: [],
+      hooks: [
+        {
+          event: "StopFailure",
+          handler: { command: "echo failed", type: "command" },
+          id: "report-failure",
+          kind: "hook",
+        },
+      ],
+    },
+    ADAPTERS,
+    { only: ["maki"] }
+  );
+  const makiHookFile = makiHookResult.outputs[0]?.files.find(
+    (file) => file.path === "plugins/diff-river.lua"
+  );
+  assert.ok(makiHookFile);
+  assert.match(
+    makiHookFile.contents.toString(),
+    /maki\.api\.create_autocmd\("TurnError"/u
+  );
+
+  const herdrRoot = ".herdr/plugins/diff-river";
+  assert.ok(paths("herdr").has(`${herdrRoot}/herdr-plugin.toml`));
+  assert.ok(paths("herdr").has(`${herdrRoot}/index.js`));
+  const herdrManifest = contents("herdr", `${herdrRoot}/herdr-plugin.toml`);
+  assert.match(herdrManifest, /min_herdr_version = "0\.7\.0"/u);
+  assert.match(herdrManifest, /\[\[actions\]\]/u);
 });
 
 test("degraded harness features honor strict fallback policy", () => {

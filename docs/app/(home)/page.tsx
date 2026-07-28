@@ -17,7 +17,7 @@ import {
 
 export const metadata: Metadata = {
   description:
-    "Author one agent plugin as a folder of files, then compile it into native artifacts for twelve coding-agent harnesses.",
+    "Author one agent plugin as a folder of files, then compile it into native artifacts for twenty-two coding-agent harnesses.",
   title: "Soubi — The framework for agent plugins",
 };
 
@@ -34,6 +34,16 @@ const harnesses = [
   { name: "Kiro CLI", output: ".kiro/" },
   { name: "Amp", output: ".amp/plugins/" },
   { name: "Factory Droid", output: ".factory-plugin/" },
+  { name: "OMP", output: "extension.ts" },
+  { name: "Devin CLI", output: ".devin-plugin/" },
+  { name: "Kimi Code CLI", output: "kimi.plugin.json" },
+  { name: "Qoder CLI", output: ".qoder/" },
+  { name: "Kilo Code CLI", output: ".kilo/" },
+  { name: "MastraCode", output: ".mastracode/" },
+  { name: "Grok CLI", output: ".grok/plugins/" },
+  { name: "Antigravity CLI", output: ".agents/plugins/" },
+  { name: "Maki", output: "plugins/*.lua" },
+  { name: "Herdr", output: "herdr-plugin.toml" },
 ] as const;
 
 const features = [
@@ -183,7 +193,17 @@ pi/extension.ts
 hermes/.hermes/plugins/
 kiro/.kiro/
 amp/.amp/plugins/
-droid/.factory-plugin/`}</code>
+droid/.factory-plugin/
+omp/extension.ts
+devin/.devin-plugin/
+kimi/kimi.plugin.json
+qoder/.qoder/
+kilo/.kilo/
+mastracode/.mastracode/
+grok/.grok/plugins/
+antigravity/.agents/plugins/
+maki/plugins/
+herdr/.herdr/plugins/`}</code>
             </pre>
           </article>
         </div>
@@ -191,7 +211,7 @@ droid/.factory-plugin/`}</code>
 
       <section className="soubi-architecture-section">
         <div className="soubi-section-heading">
-          <p className="soubi-eyebrow">One source, twelve targets</p>
+          <p className="soubi-eyebrow">One source, twenty-two targets</p>
           <h2>Native artifacts, yours to inspect.</h2>
           <p>
             The capability map makes support explicit. Every adapter emits
@@ -244,7 +264,7 @@ droid/.factory-plugin/`}</code>
           width={42}
         />
         <h2>Build your first portable plugin today.</h2>
-        <p>One package. One folder. Twelve native harnesses.</p>
+        <p>One package. One folder. Twenty-two native harnesses.</p>
         <div>
           <Link className="soubi-primary-button" href="/docs">
             Read the docs

@@ -8,7 +8,7 @@
   </p>
 </div>
 
-Soubi turns one file-based plugin into the native artifacts used by Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Windsurf, Pi, Hermes Agent, Kiro CLI, Amp, and Factory Droid.
+Soubi turns one file-based plugin into the native artifacts used by twenty-two coding-agent harnesses: Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Windsurf, Pi, Hermes Agent, Kiro CLI, Amp, Factory Droid, OMP, Devin CLI, Kimi Code CLI, Qoder CLI, Kilo Code CLI, MastraCode, Grok CLI, Antigravity CLI, Maki, and Herdr.
 
 Skills, commands, subagents, hooks, MCP servers, tools, instructions, and companion files stay together in a conventional project tree. Each harness receives files it can load directly—there is no runtime wrapper between the harness and your plugin.
 
@@ -115,7 +115,7 @@ Install `soubi` once. The common authoring API lives at the package root, with a
 | `soubi/runtime` | Explicit authoring-runtime entry point |
 | `soubi/core` | Portable types, capability data, routing, and emission helpers |
 | `soubi/compiler` | Programmatic compilation and diagnostics |
-| `soubi/adapters` | The twelve built-in harness adapters |
+| `soubi/adapters` | The twenty-two built-in harness adapters |
 
 ## Documentation
 

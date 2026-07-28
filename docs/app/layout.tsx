@@ -32,7 +32,7 @@ export const generateMetadata =
       (host.startsWith("localhost") ? "http" : "https");
     const metadataBase = new URL(`${protocol}://${host}`);
     const description =
-      "Author one agent plugin as a folder of files, then compile it into native artifacts for twelve coding-agent harnesses.";
+      "Author one agent plugin as a folder of files, then compile it into native artifacts for twenty-two coding-agent harnesses.";
 
     return {
       description,

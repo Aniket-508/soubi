@@ -44,7 +44,9 @@ const MERGEABLE: Record<string, string> = {
   ".amp/settings.json": "amp.mcpServers",
   ".cursor/mcp.json": "mcpServers",
   ".kiro/settings/mcp.json": "mcpServers",
+  ".mastracode/mcp.json": "mcpServers",
   ".mcp.json": "mcpServers",
+  "kilo.json": "mcp",
   "mcp.json": "mcpServers",
   "opencode.json": "mcp",
 };

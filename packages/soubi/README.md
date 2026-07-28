@@ -10,7 +10,7 @@ cd my-plugin
 npm run build
 ```
 
-The initializer creates a plugin, installs its dependencies, and initializes Git when appropriate. The generated project builds native artifacts for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Windsurf, Pi, Hermes Agent, Kiro CLI, Amp, and Factory Droid.
+The initializer creates a plugin, installs its dependencies, and initializes Git when appropriate. The generated project builds native artifacts for twenty-two coding-agent harnesses, including Claude Code, Codex, OpenCode, Copilot CLI, Pi, OMP, Hermes, Kimi, Kilo, Maki, and Herdr.
 
 The CLI and authoring helpers are included in this one package:
 

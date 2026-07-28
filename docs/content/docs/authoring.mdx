@@ -126,7 +126,7 @@ export default defineTools([
 ]);
 ```
 
-Soubi copies this module and either generates a small MCP stdio server or registers it through the target's plugin API, so `execute` runs unchanged across all twelve adapters. Keep `execute` dependency-light (Node built-ins) so the copied module runs standalone under `tsx`. See [MCP servers & tools](/docs/mcp-and-tools) for the full picture.
+Soubi copies this module and either generates a small MCP stdio server or registers it through the target's plugin API, so `execute` runs unchanged across all twenty-two adapters that support tools. Keep `execute` dependency-light (Node built-ins) so the copied module runs standalone under `tsx`. See [MCP servers & tools](/docs/mcp-and-tools) for the full picture.
 
 ## Per-harness overrides
 

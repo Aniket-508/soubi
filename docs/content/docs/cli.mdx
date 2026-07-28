@@ -71,7 +71,7 @@ pnpm soubi check ./my-plugin
 
 ## `install`
 
-Merges compiled artifacts beneath the selected repository/install base and records hashes and provenance, never values, in its ownership manifest. Each adapter supplies its complete native path relative to that base: some use a harness directory (for example `.claude` or `.opencode`), while root-oriented adapters can span several top-level directories. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged by key: identical plugin entries are shared, while differing entries stop the whole install before anything is written. Existing user content is never silently replaced.
+Merges compiled artifacts beneath the selected repository/install base and records hashes and provenance, never values, in its ownership manifest. Each adapter supplies its complete native path relative to that base: some use a harness directory (for example `.claude` or `.opencode`), while root-oriented adapters can span several top-level directories. Id-keyed JSON config (`.mcp.json`, `opencode.json`, `kilo.json`, MastraCode/Amp/Kiro settings, and Droid `mcp.json`) is merged by key: identical plugin entries are shared, while differing entries stop the whole install before anything is written. Existing user content is never silently replaced.
 
 Root `AGENTS.md` instructions use Soubi-managed blocks, so blocks from multiple plugins and arbitrary surrounding text can coexist. A changed managed block, ordinary file, or JSON key is treated as a conflict on reinstall. Malformed manifest/config/markers also abort without rewrite. Older installs must be reinstalled for the same harnesses before they can be safely uninstalled.
 
