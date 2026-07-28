@@ -92,115 +92,20 @@ importers:
     devDependencies:
       soubi:
         specifier: workspace:*
-        version: link:../../packages/cli
+        version: link:../../packages/soubi
 
-  packages/adapters/claude:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/codex:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/copilot:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/cursor:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/gemini:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/opencode:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/pi:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/adapters/windsurf:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../../core
-
-  packages/cli:
+  packages/soubi:
     dependencies:
       tsx:
         specifier: ^4.19.2
         version: 4.22.4
     devDependencies:
-      '@soubi/adapter-claude':
-        specifier: workspace:*
-        version: link:../adapters/claude
-      '@soubi/adapter-codex':
-        specifier: workspace:*
-        version: link:../adapters/codex
-      '@soubi/adapter-copilot':
-        specifier: workspace:*
-        version: link:../adapters/copilot
-      '@soubi/adapter-cursor':
-        specifier: workspace:*
-        version: link:../adapters/cursor
-      '@soubi/adapter-gemini':
-        specifier: workspace:*
-        version: link:../adapters/gemini
-      '@soubi/adapter-opencode':
-        specifier: workspace:*
-        version: link:../adapters/opencode
-      '@soubi/adapter-pi':
-        specifier: workspace:*
-        version: link:../adapters/pi
-      '@soubi/adapter-windsurf':
-        specifier: workspace:*
-        version: link:../adapters/windsurf
-      '@soubi/compiler':
-        specifier: workspace:*
-        version: link:../compiler
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../core
-      '@soubi/runtime':
-        specifier: workspace:*
-        version: link:../runtime
       tsup:
         specifier: ^8.5.0
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.16)(tsx@4.22.4)(typescript@5.9.3)(yaml@2.9.0)
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
-
-  packages/compiler:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../core
-
-  packages/core: {}
-
-  packages/runtime:
-    dependencies:
-      '@soubi/core':
-        specifier: workspace:*
-        version: link:../core
 
 packages:
 

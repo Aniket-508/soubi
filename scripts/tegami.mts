@@ -11,7 +11,7 @@ import { github } from "tegami/plugins/github";
  * from GitHub Actions on `main`.
  *
  * `soubi` is the only publishable package. Core, compiler, runtime, and
- * adapters remain private workspaces bundled into its public entry points.
+ * adapters are source folders bundled into its public entry points.
  */
 const paper = tegami({
   groups: {

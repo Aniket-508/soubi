@@ -17,7 +17,7 @@ import {
 
 export const metadata: Metadata = {
   description:
-    "Author one agent plugin as a folder of files, then compile it into native artifacts for eight coding-agent harnesses.",
+    "Author one agent plugin as a folder of files, then compile it into native artifacts for twelve coding-agent harnesses.",
   title: "Soubi — The framework for agent plugins",
 };
 
@@ -30,6 +30,10 @@ const harnesses = [
   { name: "GitHub Copilot", output: ".github/" },
   { name: "Windsurf", output: ".windsurf/" },
   { name: "Pi", output: "extension.ts" },
+  { name: "Hermes Agent", output: ".hermes/plugins/" },
+  { name: "Kiro CLI", output: ".kiro/" },
+  { name: "Amp", output: ".amp/plugins/" },
+  { name: "Factory Droid", output: ".factory-plugin/" },
 ] as const;
 
 const features = [
@@ -175,7 +179,11 @@ opencode/opencode.json
 cursor/.cursor/
 copilot/.github/
 windsurf/.windsurf/
-pi/extension.ts`}</code>
+pi/extension.ts
+hermes/.hermes/plugins/
+kiro/.kiro/
+amp/.amp/plugins/
+droid/.factory-plugin/`}</code>
             </pre>
           </article>
         </div>
@@ -183,7 +191,7 @@ pi/extension.ts`}</code>
 
       <section className="soubi-architecture-section">
         <div className="soubi-section-heading">
-          <p className="soubi-eyebrow">One source, eight targets</p>
+          <p className="soubi-eyebrow">One source, twelve targets</p>
           <h2>Native artifacts, yours to inspect.</h2>
           <p>
             The capability map makes support explicit. Every adapter emits
@@ -236,7 +244,7 @@ pi/extension.ts`}</code>
           width={42}
         />
         <h2>Build your first portable plugin today.</h2>
-        <p>One package. One folder. Eight native harnesses.</p>
+        <p>One package. One folder. Twelve native harnesses.</p>
         <div>
           <Link className="soubi-primary-button" href="/docs">
             Read the docs

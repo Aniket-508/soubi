@@ -12,7 +12,7 @@ plugin folder ─► core/router ─► PortablePlugin ─► compiler ─► ad
 
 ## One public package
 
-Install only `soubi`. The repository keeps private workspaces for maintainability, then bundles them into one versioned package with explicit public subpaths.
+Install only `soubi`. Core, compiler, runtime, adapters, and the CLI all live beneath the package's single `src/` root, with explicit public subpaths.
 
 | Public import | Role |
 | --- | --- |
@@ -20,7 +20,7 @@ Install only `soubi`. The repository keeps private workspaces for maintainabilit
 | `soubi/core` | Zero-dependency portable types, the [capability map](/docs/capability-map), the [file-system router](/docs/folder-conventions), and frontmatter helpers. |
 | `soubi/compiler` | Adapter orchestration, warnings/failures, and target exclusion. |
 | `soubi/runtime` | An explicit alias for the root authoring API. |
-| `soubi/adapters` | Named exports for the eight production adapters. |
+| `soubi/adapters` | Named exports for the twelve production adapters. |
 
 ## The adapter contract
 
@@ -42,6 +42,6 @@ interface HarnessAdapter {
 
 ## Codegen vs. static files
 
-Most adapters emit static files. **OpenCode** and **Pi** instead register hooks as TypeScript _functions_, so their adapters **codegen plugin/extension modules** from portable hook definitions rather than translating field names. A portable `PreToolUse` command hook becomes `tool.execute.before` on OpenCode and a `tool_call` listener on Pi. This structural difference is a first-class emission model.
+Most adapters emit static files. **OpenCode**, **Pi**, and **Amp** codegen TypeScript plugin or extension modules, while **Hermes** codegens a Python plugin. A portable `PreToolUse` command hook becomes `tool.execute.before`, `tool_call`, `tool.call`, or `pre_tool_call` on those targets. This structural difference is a first-class emission model.
 
 See [Extending Soubi](/docs/extending) for how to add a new adapter.

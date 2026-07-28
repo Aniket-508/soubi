@@ -7,17 +7,17 @@ Adding a target is **additive** and touches two places: capability data and emis
 
 ## Scaffold it in one command
 
-`add-harness` writes the adapter package for you and prints the remaining wiring:
+`add-harness` writes the adapter source folder for you and prints the remaining wiring:
 
 ```bash
 pnpm soubi add-harness myharness --name "My Harness"
 ```
 
-That emits `packages/adapters/myharness/` as a stub adapter. Then follow the two steps below to make it real.
+That emits `packages/soubi/src/adapters/myharness/` as a stub adapter. Then follow the two steps below to make it real.
 
 ## 1. Declare its capabilities (data, in core)
 
-Add a `HarnessCapabilities` entry to `packages/core/src/capabilities.ts`:
+Add a `HarnessCapabilities` entry to `packages/soubi/src/core/capabilities.ts`:
 
 ```ts
 const MY_HARNESS: HarnessCapabilities = {
@@ -51,9 +51,9 @@ const MY_HARNESS: HarnessCapabilities = {
 
 Register it in `CAPABILITIES`, then add `'myharness'` to the `HarnessId` union and `ALL_HARNESSES` in `types.ts`.
 
-## 2. Implement `emit()` (logic, in a new package)
+## 2. Implement `emit()` (logic, in a source folder)
 
-Create `packages/adapters/myharness/` mirroring an existing adapter:
+Create `packages/soubi/src/adapters/myharness/` mirroring an existing adapter:
 
 ```ts
 import {
@@ -64,7 +64,7 @@ import {
   failHard,
   withFrontmatter,
   type HarnessAdapter,
-} from "soubi/core";
+} from "../../core/index.js";
 
 export const myHarnessAdapter: HarnessAdapter = {
   id: "myharness",
@@ -90,7 +90,7 @@ Core ships the helpers that keep adapters uniform: `featureCapability`, `hookCap
 
 ## 3. Wire it into the CLI
 
-Add the import to `packages/cli/src/adapters.ts` (the `ADAPTERS` array and `INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up automatically.
+Add the import to `packages/soubi/src/adapters.ts` (the `ADAPTERS` array and `INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up automatically.
 
 ## Runtime registration (no core edits)
 

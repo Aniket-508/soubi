@@ -3,30 +3,14 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "soubi": ["packages/cli/src/public.ts"],
-      "soubi/runtime": ["packages/cli/src/public-runtime.ts"],
-      "soubi/core": ["packages/cli/src/public-core.ts"],
-      "soubi/compiler": ["packages/cli/src/public-compiler.ts"],
-      "soubi/adapters": ["packages/cli/src/public-adapters.ts"],
-      "@soubi/core": ["packages/core/src/index.ts"],
-      "@soubi/runtime": ["packages/runtime/src/index.ts"],
-      "@soubi/compiler": ["packages/compiler/src/index.ts"],
-      "@soubi/adapter-claude": ["packages/adapters/claude/src/index.ts"],
-      "@soubi/adapter-codex": ["packages/adapters/codex/src/index.ts"],
-      "@soubi/adapter-gemini": ["packages/adapters/gemini/src/index.ts"],
-      "@soubi/adapter-opencode": ["packages/adapters/opencode/src/index.ts"],
-      "@soubi/adapter-cursor": ["packages/adapters/cursor/src/index.ts"],
-      "@soubi/adapter-copilot": ["packages/adapters/copilot/src/index.ts"],
-      "@soubi/adapter-pi": ["packages/adapters/pi/src/index.ts"],
-      "@soubi/adapter-windsurf": ["packages/adapters/windsurf/src/index.ts"]
+      "soubi": ["packages/soubi/src/public.ts"],
+      "soubi/runtime": ["packages/soubi/src/public-runtime.ts"],
+      "soubi/core": ["packages/soubi/src/public-core.ts"],
+      "soubi/compiler": ["packages/soubi/src/public-compiler.ts"],
+      "soubi/adapters": ["packages/soubi/src/public-adapters.ts"]
     },
     "strictNullChecks": true
   },
   "files": [],
-  "references": [
-    { "path": "packages/core" },
-    { "path": "packages/runtime" },
-    { "path": "packages/compiler" },
-    { "path": "packages/cli" }
-  ]
+  "references": [{ "path": "packages/soubi" }]
 }
