@@ -17,6 +17,8 @@ const TRANSACTIONS_NAME = "transactions";
 const PRIVATE_DIRECTORY_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
 const MANIFEST_MODE = 0o644;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 type Operation = "install" | "uninstall";
 type JournalState = "prepared" | "applying" | "manifest-committed";
@@ -36,6 +38,8 @@ type Snapshot = AbsentSnapshot | PresentSnapshot;
 type SnapshotState =
   | { exists: false }
   | { exists: true; hash: string; mode: number };
+
+export type ExpectedFileState = SnapshotState;
 
 interface JournalMutation {
   logicalPath: string;
@@ -73,6 +77,7 @@ interface LockRecord {
 export interface TransactionMutation {
   logicalPath: string;
   absolutePath: string;
+  expected: ExpectedFileState;
   after: { contents: Buffer; mode: number } | null;
 }
 
@@ -108,6 +113,27 @@ const isOpaqueFile = (value: unknown): value is string =>
 
 const hash = (contents: Buffer): string =>
   createHash("sha256").update(contents).digest("hex");
+
+export const expectedFileState = (
+  contents: Buffer | null,
+  mode?: number
+): ExpectedFileState => {
+  if (contents === null) {
+    if (mode !== undefined) {
+      throw new Error("an absent expected file cannot have a mode");
+    }
+    return { exists: false };
+  }
+  if (
+    mode === undefined ||
+    !Number.isInteger(mode) ||
+    mode < 0 ||
+    mode > 0o777
+  ) {
+    throw new Error("an expected file mode must contain permission bits");
+  }
+  return { exists: true, hash: hash(contents), mode };
+};
 
 const transactionError = (
   phase: string,
@@ -269,6 +295,16 @@ const currentSnapshot = async (
 const snapshotMatches = (
   actual: Awaited<ReturnType<typeof currentSnapshot>>,
   expected: Snapshot
+): boolean =>
+  actual.exists === expected.exists &&
+  (!actual.exists ||
+    (expected.exists &&
+      actual.hash === expected.hash &&
+      actual.mode === expected.mode));
+
+const snapshotMetadataMatches = (
+  actual: Snapshot,
+  expected: ExpectedFileState
 ): boolean =>
   actual.exists === expected.exists &&
   (!actual.exists ||
@@ -495,7 +531,7 @@ const validateJournal = (
       ]) ||
       value.version !== JOURNAL_VERSION ||
       value.id !== expectedId ||
-      !/^[a-f0-9-]{36}$/u.test(value.id as string) ||
+      !UUID_PATTERN.test(value.id as string) ||
       (value.operation !== "install" && value.operation !== "uninstall") ||
       typeof value.pluginId !== "string" ||
       typeof value.createdAt !== "string" ||
@@ -817,14 +853,12 @@ const applySnapshot = async (
     }
     return;
   }
-  const contents = await fs.readFile(path.join(sourceDirectory, snapshot.file));
-  if (hash(contents) !== snapshot.hash) {
-    throw transactionError(
-      phaseName,
-      logicalPath,
-      "transaction payload hash does not match its journal"
-    );
-  }
+  const contents = await readStoredSnapshot(
+    sourceDirectory,
+    snapshot,
+    logicalPath,
+    phaseName
+  );
   try {
     await atomicWrite(
       target,
@@ -854,12 +888,27 @@ const inspectTransactionDirectory = async (
     "before",
     "after",
   ]);
-  for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+  const transactionReal = await fs.realpath(directory);
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
     if (!allowedRoot.has(entry.name)) {
       throw transactionError(
         "recover-validate",
         directory,
         `unknown transaction entry ${entry.name}`
+      );
+    }
+    const entryPath = path.join(directory, entry.name);
+    await (entry.name === "before" || entry.name === "after"
+      ? assertRealDirectory(entryPath, transactionReal, "recover-validate")
+      : assertRegularFile(entryPath, transactionReal, "recover-validate"));
+  }
+  for (const name of ["journal.json", "before", "after"]) {
+    if (!entries.some((entry) => entry.name === name)) {
+      throw transactionError(
+        "recover-validate",
+        path.join(directory, name),
+        "required transaction entry is missing"
       );
     }
   }
@@ -878,20 +927,32 @@ const inspectTransactionDirectory = async (
     ["after", expectedAfter],
   ] as const) {
     const child = path.join(directory, name);
-    let entries: string[] = [];
-    try {
-      entries = await fs.readdir(child);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-        throw error;
-      }
-    }
-    for (const entry of entries) {
-      if (!expected.has(entry)) {
+    const childReal = await assertRealDirectory(
+      child,
+      transactionReal,
+      "recover-validate"
+    );
+    const payloads = await fs.readdir(child, { withFileTypes: true });
+    for (const entry of payloads) {
+      if (!expected.has(entry.name)) {
         throw transactionError(
           "recover-validate",
           child,
-          `unknown transaction entry ${entry}`
+          `unknown transaction entry ${entry.name}`
+        );
+      }
+      await assertRegularFile(
+        path.join(child, entry.name),
+        childReal,
+        "recover-validate"
+      );
+    }
+    for (const entry of expected) {
+      if (!payloads.some((payload) => payload.name === entry)) {
+        throw transactionError(
+          "recover-validate",
+          path.join(child, entry),
+          "referenced transaction payload is missing"
         );
       }
     }
@@ -900,16 +961,93 @@ const inspectTransactionDirectory = async (
 
 type RecoveryDecision = "committed" | "rolled-back";
 
-const verifyStoredSnapshot = async (
+const assertRealDirectory = async (
+  directory: string,
+  parentReal: string,
+  phaseName: string
+): Promise<string> => {
+  let state: Awaited<ReturnType<typeof fs.lstat>>;
+  try {
+    state = await fs.lstat(directory);
+  } catch (error) {
+    throw transactionError(
+      phaseName,
+      directory,
+      "required directory is missing or unreadable",
+      error
+    );
+  }
+  if (state.isSymbolicLink() || !state.isDirectory()) {
+    throw transactionError(
+      phaseName,
+      directory,
+      "expected a real directory, not a symlink or special file"
+    );
+  }
+  const resolved = await fs.realpath(directory);
+  if (!isPathInside(parentReal, resolved)) {
+    throw transactionError(
+      phaseName,
+      directory,
+      "directory escapes its transaction parent"
+    );
+  }
+  return resolved;
+};
+
+const assertRegularFile = async (
+  file: string,
+  parentReal: string,
+  phaseName: string
+): Promise<void> => {
+  let state: Awaited<ReturnType<typeof fs.lstat>>;
+  try {
+    state = await fs.lstat(file);
+  } catch (error) {
+    throw transactionError(
+      phaseName,
+      file,
+      "required file is missing or unreadable",
+      error
+    );
+  }
+  if (state.isSymbolicLink() || !state.isFile()) {
+    throw transactionError(
+      phaseName,
+      file,
+      "expected a regular non-symlink file"
+    );
+  }
+  const resolved = await fs.realpath(file);
+  if (!isPathInside(parentReal, resolved)) {
+    throw transactionError(
+      phaseName,
+      file,
+      "file escapes its transaction directory"
+    );
+  }
+};
+
+const readStoredSnapshot = async (
   directory: string,
   snapshot: Snapshot,
   logicalPath: string,
   phaseName: string
-): Promise<void> => {
+): Promise<Buffer> => {
   if (!snapshot.exists) {
-    return;
+    throw transactionError(
+      phaseName,
+      logicalPath,
+      "cannot read an absent transaction payload"
+    );
   }
   const file = path.join(directory, snapshot.file);
+  const directoryReal = await assertRealDirectory(
+    directory,
+    await fs.realpath(path.dirname(directory)),
+    phaseName
+  );
+  await assertRegularFile(file, directoryReal, phaseName);
   let contents: Buffer;
   try {
     contents = await fs.readFile(file);
@@ -928,6 +1066,18 @@ const verifyStoredSnapshot = async (
       `transaction payload ${snapshot.file} does not match its hash`
     );
   }
+  return contents;
+};
+
+const verifyStoredSnapshot = async (
+  directory: string,
+  snapshot: Snapshot,
+  logicalPath: string,
+  phaseName: string
+): Promise<void> => {
+  if (snapshot.exists) {
+    await readStoredSnapshot(directory, snapshot, logicalPath, phaseName);
+  }
 };
 
 const removeTemporary = async (target: string, name: string): Promise<void> => {
@@ -942,29 +1092,90 @@ const removeTemporary = async (target: string, name: string): Promise<void> => {
   }
 };
 
+const inspectInterruptedPrepare = async (
+  directory: string,
+  transactionReal: string
+): Promise<void> => {
+  const allowed = new Set(["journal.json.tmp", "before", "after"]);
+  for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+    if (!allowed.has(entry.name)) {
+      throw transactionError(
+        "recover-validate",
+        directory,
+        `unknown transaction entry ${entry.name}`
+      );
+    }
+    const entryPath = path.join(directory, entry.name);
+    if (entry.name === "before" || entry.name === "after") {
+      const childReal = await assertRealDirectory(
+        entryPath,
+        transactionReal,
+        "recover-validate"
+      );
+      for (const payload of await fs.readdir(entryPath, {
+        withFileTypes: true,
+      })) {
+        if (!isOpaqueFile(payload.name)) {
+          throw transactionError(
+            "recover-validate",
+            entryPath,
+            `unknown transaction entry ${payload.name}`
+          );
+        }
+        await assertRegularFile(
+          path.join(entryPath, payload.name),
+          childReal,
+          "recover-validate"
+        );
+      }
+    } else {
+      await assertRegularFile(entryPath, transactionReal, "recover-validate");
+    }
+  }
+};
+
 const recoverOne = async (
   base: string,
   directory: string,
   options?: TransactionOptions
 ): Promise<RecoveryDecision> => {
   const id = path.basename(directory);
+  if (!UUID_PATTERN.test(id)) {
+    throw transactionError(
+      "recover-validate",
+      directory,
+      "transaction directory name is not a UUID"
+    );
+  }
+  const transactionRootReal = await fs.realpath(path.dirname(directory));
+  const transactionReal = await assertRealDirectory(
+    directory,
+    transactionRootReal,
+    "recover-validate"
+  );
   const journalPath = path.join(directory, "journal.json");
-  const journalRaw = await readBuffer(journalPath);
-  if (journalRaw === null) {
-    const allowed = new Set(["journal.json.tmp", "before", "after"]);
-    const entries = await fs.readdir(directory);
-    const unknown = entries.find((entry) => !allowed.has(entry));
-    if (unknown) {
+  let journalState: Awaited<ReturnType<typeof fs.lstat>> | null;
+  try {
+    journalState = await fs.lstat(journalPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       throw transactionError(
         "recover-validate",
-        directory,
-        `unknown transaction entry ${unknown}`
+        journalPath,
+        "cannot inspect transaction journal",
+        error
       );
     }
+    journalState = null;
+  }
+  if (journalState === null) {
+    await inspectInterruptedPrepare(directory, transactionReal);
     await fs.rm(directory, { recursive: true });
     await fsyncDirectory(path.dirname(directory));
     return "rolled-back";
   }
+  await assertRegularFile(journalPath, transactionReal, "recover-validate");
+  const journalRaw = await fs.readFile(journalPath);
   let journalValue: unknown;
   try {
     journalValue = JSON.parse(journalRaw.toString()) as unknown;
@@ -977,8 +1188,8 @@ const recoverOne = async (
     );
   }
   const journal = validateJournal(journalPath, journalValue, id);
-  await fs.rm(path.join(directory, "journal.json.tmp"), { force: true });
   await inspectTransactionDirectory(directory, journal);
+  await fs.rm(path.join(directory, "journal.json.tmp"), { force: true });
   const manifestTarget = await targetFromJournal(base, journal.manifest);
   await removeTemporary(manifestTarget, `.soubi-tmp-${journal.id}-manifest`);
   const manifestActual = await currentSnapshot(
@@ -1121,6 +1332,14 @@ export const recoverInstallTransactions = async (
       "more than one unfinished transaction exists"
     );
   }
+  const invalid = entries.find((entry) => !UUID_PATTERN.test(entry.name));
+  if (invalid) {
+    throw transactionError(
+      "recover-validate",
+      path.join(root, invalid.name),
+      "transaction directory name is not a UUID"
+    );
+  }
   if (entries.length === 1) {
     await recoverOne(base, path.join(root, entries[0]!.name), options);
   }
@@ -1146,6 +1365,7 @@ const prepareJournal = async (
   pluginId: string,
   mutations: TransactionMutation[],
   manifestContents: Buffer,
+  manifestExpected: ExpectedFileState,
   transactionDirectory: string,
   options?: TransactionOptions
 ): Promise<TransactionJournal> => {
@@ -1207,6 +1427,13 @@ const prepareJournal = async (
       );
     }
     const targetPath = await relativeTarget(base, target, logicalPath);
+    if (targetPath === INTERNAL_DIRECTORY || targetPath.startsWith(".soubi/")) {
+      throw transactionError(
+        "prepare",
+        logicalPath,
+        "destination resolves inside Soubi's reserved internal namespace"
+      );
+    }
     if (seenTargets.has(targetPath)) {
       throw transactionError(
         "prepare",
@@ -1223,6 +1450,13 @@ const prepareJournal = async (
       beforeDirectory,
       beforeFile
     );
+    if (!snapshotMetadataMatches(before, mutation.expected)) {
+      throw transactionError(
+        "preflight",
+        logicalPath,
+        `expected ${stateName(mutation.expected)}, found ${stateName(before)}`
+      );
+    }
     const after =
       mutation.after === null
         ? ({ exists: false } as const)
@@ -1263,6 +1497,13 @@ const prepareJournal = async (
     beforeDirectory,
     "b-manifest"
   );
+  if (!snapshotMetadataMatches(manifestBefore, manifestExpected)) {
+    throw transactionError(
+      "preflight",
+      `${INTERNAL_DIRECTORY}/${MANIFEST_NAME}`,
+      `expected ${stateName(manifestExpected)}, found ${stateName(manifestBefore)}`
+    );
+  }
   const manifestAfter = await stagedSnapshot(
     manifestContents,
     MANIFEST_MODE,
@@ -1305,6 +1546,7 @@ export const runInstallTransaction = async (
   pluginId: string,
   mutations: TransactionMutation[],
   manifestContents: Buffer,
+  manifestExpected: ExpectedFileState,
   options?: TransactionOptions
 ): Promise<void> => {
   const root = await internalPath(base, TRANSACTIONS_NAME);
@@ -1332,6 +1574,7 @@ export const runInstallTransaction = async (
       pluginId,
       mutations,
       manifestContents,
+      manifestExpected,
       directory,
       options
     );

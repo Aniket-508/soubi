@@ -28,10 +28,14 @@ import type {
   OwnedTargetV2,
 } from "./install-ownership.js";
 import {
+  expectedFileState,
   runInstallTransaction,
   withInstallLock,
 } from "./install-transaction.js";
-import type { TransactionMutation } from "./install-transaction.js";
+import type {
+  ExpectedFileState,
+  TransactionMutation,
+} from "./install-transaction.js";
 import { resolveSafeDirectory, resolveSafePath } from "./path-safety.js";
 
 const MANIFEST_REL = ".soubi/manifest.json";
@@ -84,14 +88,39 @@ const readFile = async (file: string): Promise<Buffer | null> => {
 
 type ReadCurrent = (file: string) => Promise<Buffer | null>;
 
-const readManifest = async (base: string): Promise<ManifestV2> => {
+interface ReadManifestState {
+  contents: Buffer | null;
+  expected: ExpectedFileState;
+  manifest: ManifestV2;
+}
+
+const readManifestState = async (base: string): Promise<ReadManifestState> => {
   const file = await resolveSafePath(base, MANIFEST_REL);
   const raw = await readFile(file);
   if (raw === null) {
-    return { version: 2, plugins: {} };
+    return {
+      contents: null,
+      expected: expectedFileState(null),
+      manifest: { version: 2, plugins: {} },
+    };
   }
-  return validateManifest(file, parseJsonObject(file, raw));
+  let mode: number;
+  try {
+    mode = (await fs.stat(file)).mode % 0o1000;
+  } catch (error) {
+    throw new Error(`cannot inspect ${file}: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
+  return {
+    contents: raw,
+    expected: expectedFileState(raw, mode),
+    manifest: validateManifest(file, parseJsonObject(file, raw)),
+  };
 };
+
+const readManifest = async (base: string): Promise<ManifestV2> =>
+  (await readManifestState(base)).manifest;
 
 const manifestBytes = (manifest: ManifestV2): Buffer =>
   Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
@@ -1528,7 +1557,12 @@ const virtualMutations = (
       .join("/");
     if (current === null) {
       if (initial !== null) {
-        mutations.push({ absolutePath: file, after: null, logicalPath });
+        mutations.push({
+          absolutePath: file,
+          after: null,
+          expected: expectedFileState(initial, initialMode),
+          logicalPath,
+        });
       }
       continue;
     }
@@ -1540,6 +1574,7 @@ const virtualMutations = (
       mutations.push({
         absolutePath: file,
         after: { contents: current, mode: finalMode },
+        expected: expectedFileState(initial, initialMode),
         logicalPath,
       });
     }
@@ -1588,7 +1623,8 @@ const installPluginUnlocked = async (
   pluginId: string,
   targets: InstallTargetInput[]
 ): Promise<InstallSummary[]> => {
-  const manifest = await readManifest(base);
+  const manifestState = await readManifestState(base);
+  const { manifest } = manifestState;
   const prior = manifest.plugins[pluginId]?.targets ?? [];
   await Promise.all(prior.map((target) => validateStoredTarget(base, target)));
   const selected = new Set(targets.map((target) => target.harness));
@@ -1656,20 +1692,18 @@ const installPluginUnlocked = async (
   };
   const mutations = virtualMutations(base, virtualFiles);
   const nextManifest = manifestBytes(manifest);
-  const currentManifest = await readFile(
-    await resolveSafePath(base, MANIFEST_REL)
-  );
   if (
     mutations.length > 0 ||
-    currentManifest === null ||
-    !currentManifest.equals(nextManifest)
+    manifestState.contents === null ||
+    !manifestState.contents.equals(nextManifest)
   ) {
     await runInstallTransaction(
       base,
       "install",
       pluginId,
       mutations,
-      nextManifest
+      nextManifest,
+      manifestState.expected
     );
   }
   return plans.map((plan) => plan.summary);
@@ -1859,7 +1893,8 @@ const uninstallPluginUnlocked = async (
   base: string,
   pluginId: string
 ): Promise<UninstallSummary[]> => {
-  const manifest = await readManifest(base);
+  const manifestState = await readManifestState(base);
+  const { manifest } = manifestState;
   const entry = manifest.plugins[pluginId];
   if (!entry) {
     return [];
@@ -1895,7 +1930,8 @@ const uninstallPluginUnlocked = async (
     "uninstall",
     pluginId,
     mutations,
-    manifestBytes(manifest)
+    manifestBytes(manifest),
+    manifestState.expected
   );
   return plans.map((plan) => plan.summary);
 };
