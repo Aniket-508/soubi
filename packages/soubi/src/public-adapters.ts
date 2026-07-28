@@ -1,0 +1,12 @@
+export { ampAdapter } from "./adapters/amp/index.js";
+export { claudeAdapter } from "./adapters/claude/index.js";
+export { codexAdapter } from "./adapters/codex/index.js";
+export { copilotAdapter } from "./adapters/copilot/index.js";
+export { cursorAdapter } from "./adapters/cursor/index.js";
+export { droidAdapter } from "./adapters/droid/index.js";
+export { geminiAdapter } from "./adapters/gemini/index.js";
+export { hermesAdapter } from "./adapters/hermes/index.js";
+export { kiroAdapter } from "./adapters/kiro/index.js";
+export { opencodeAdapter } from "./adapters/opencode/index.js";
+export { piAdapter } from "./adapters/pi/index.js";
+export { windsurfAdapter } from "./adapters/windsurf/index.js";

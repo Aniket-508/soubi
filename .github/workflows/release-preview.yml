@@ -4,13 +4,18 @@ on:
   pull_request:
     branches:
       - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
 
 jobs:
   preview:
+    name: Generate release preview
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,12 +30,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Compute the release preview, then comment it on the PR with a link to
-      # create a .tegami changelog entry and contributor guidance.
-      - run: pnpm tegami pr preview
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Generate preview
+        run: pnpm tegami pr preview --artifact tegami-pr-preview.md
 
-      - run: pnpm tegami pr comment
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Upload preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: tegami-pr-preview
+          path: tegami-pr-preview.md

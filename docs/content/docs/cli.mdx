@@ -71,7 +71,7 @@ pnpm soubi check ./my-plugin
 
 ## `install`
 
-Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`) **non-destructively** and records a manifest so `uninstall` can undo exactly what it wrote. Id-keyed JSON config (`.mcp.json` `mcpServers`, `opencode.json` `mcp`) is merged into whatever is already there — your own MCP servers are never clobbered. On reinstall, artifacts the plugin previously owned but no longer emits are pruned; files it doesn't own are left alone.
+Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`, `.kiro`, `.amp`) **non-destructively** and records a manifest so `uninstall` can undo exactly what it wrote. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged into whatever is already there — your own MCP servers are never clobbered. On reinstall, artifacts the plugin previously owned but no longer emits are pruned; files it doesn't own are left alone.
 
 ```bash
 pnpm soubi install ./my-plugin            # into ./
@@ -114,7 +114,7 @@ pnpm soubi port ./some-claude-plugin --out ./ported
 
 ## `add-harness`
 
-Scaffold a new adapter package under `packages/adapters/<id>` and print the two remaining wiring steps.
+Scaffold a new adapter source folder under `packages/soubi/src/adapters/<id>` and print the remaining wiring steps.
 
 ```bash
 pnpm soubi add-harness windsurf --name "Windsurf"

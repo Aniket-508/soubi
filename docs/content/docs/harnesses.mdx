@@ -1,26 +1,28 @@
 ---
 title: Harnesses
-description: The eight built-in targets, their native output formats, and the constraints Soubi models explicitly.
+description: The twelve built-in targets, their native output formats, and the constraints Soubi models explicitly.
 ---
 
-Soubi ships eight production adapters. Every adapter emits a real artifact tree; none of the built-in targets is a placeholder or stub.
+Soubi ships twelve production adapters. Every adapter emits a real artifact tree; none of the built-in targets is a placeholder or stub.
 
 ## Feature support at a glance
 
-| Feature | Claude | Codex | Gemini | OpenCode | Cursor | Copilot | Windsurf | Pi |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| instructions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| skill | ✅ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ |
-| command | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| agent | ✅ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ | ⚠️ |
-| hook | ✅ | ✅ | ✅ | ✅¹ | ⚠️ | ✅ | ⚠️ | ✅¹ |
-| MCP | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
-| tool | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| asset | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Feature | Claude | Codex | Gemini | OpenCode | Cursor | Copilot | Windsurf | Pi | Hermes | Kiro | Amp | Droid |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| instructions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ |
+| skill | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| command | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| agent | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | — | ◐ | ✅ | ◐ | ✅ |
+| hook | ✅ | ✅ | ✅ | ✅¹ | — | ✅ | — | ✅¹ | ✅² | ✅ | ✅¹ | ✅ |
+| MCP | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ | ✅ | ✅ | ✅ |
+| tool | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| asset | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-✅ native or lossless generated support · ⚠️ dropped with a structured warning
+✅ native or lossless generated support · ◐ functional degradation with a structured warning · — dropped with a structured warning
 
-¹ OpenCode and Pi use generated TypeScript callbacks instead of declarative hook files.
+¹ OpenCode, Pi, and Amp use generated TypeScript callbacks instead of declarative hook files.
+
+² Hermes uses a generated Python plugin. Its MCP servers are emitted as an explicit global-config merge fragment rather than overwriting `~/.hermes/config.yaml`.
 
 ## Native formats
 
@@ -34,9 +36,15 @@ Soubi ships eight production adapters. Every adapter emits a real artifact tree;
 | **GitHub Copilot** | `.github/skills/`, `.github/prompts/`, `.github/agents/`, `.github/copilot/hooks.json`, `.vscode/mcp.json` | Hook events are PascalCase and have no matcher slot. |
 | **Windsurf** | `AGENTS.md`, `.windsurf/skills/`, `.windsurf/workflows/`, `mcp_config.json` | No subagent or declarative lifecycle-hook primitive; MCP installation is global-only. |
 | **Pi** | `package.json` (`pi-package`), `AGENTS.md`, `skills/`, `prompts/`, generated `extension.ts` | No subagents or native MCP; pre/post tool hooks and tools are generated as an extension. |
+| **Hermes Agent** | `.hermes/plugins/<id>/plugin.yaml`, generated `__init__.py`, bundled `skills/`, command and delegation handlers, native plugin tools | Project plugins require `HERMES_ENABLE_PROJECT_PLUGINS=true`; enable the installed plugin with `hermes plugins enable <id>`; external MCP servers are a manual `config.yaml` merge fragment. |
+| **Kiro CLI** | `.kiro/steering/`, `.kiro/skills/`, `.kiro/prompts/`, JSON `agents/`, v1 `hooks/`, `.kiro/settings/mcp.json` | Prompt/agent hook handlers fold into steering; unsupported events are reported and dropped. |
+| **Amp** | `AGENTS.md`, `.agents/skills/`, generated `.amp/plugins/<id>.ts`, `.amp/settings.json` | Agent definitions become built-in-agent delegation tools; workspace MCP servers require one-time approval in Amp. |
+| **Factory Droid** | `.factory-plugin/plugin.json`, `skills/`, `commands/`, `droids/`, `hooks/hooks.json`, `mcp.json` | Always-on instructions become a plugin skill; the build output is a valid Droid plugin bundle. |
+
+The four newest adapters follow the current official extension surfaces documented by [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins), [Kiro CLI](https://kiro.dev/docs/cli/), [Amp](https://ampcode.com/manual), and [Factory Droid](https://docs.factory.ai/cli/configuration/plugins).
 
 ## Feature gaps do not become broken files
 
 Every feature × harness pair resolves through the [fallback-tier model](/docs/fallback-tiers). A target that lacks a feature gets an explicit `drop` or `degrade` diagnostic, while all other targets continue to build. Authors can promote a feature to `fail` when it is load-bearing.
 
-For example, a plugin with subagents still produces valid Cursor, Windsurf, and Pi outputs; those three builds name the omitted agents in warnings. Setting `onUnsupported: "fail"` on an agent excludes only those targets instead.
+For example, a plugin with subagents still produces valid Cursor, Windsurf, Pi, Hermes, and Amp outputs. The first three name the omitted agents; Hermes and Amp name the functional delegation fallback. Setting `onUnsupported: "fail"` on an agent excludes only targets whose capability tier is not native support.

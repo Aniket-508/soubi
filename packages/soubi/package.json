@@ -1,0 +1,86 @@
+{
+  "name": "soubi",
+  "version": "0.1.0",
+  "description": "The file-based framework for portable agent plugins.",
+  "keywords": [
+    "agent",
+    "agent-plugin",
+    "amp",
+    "claude",
+    "codex",
+    "copilot",
+    "cursor",
+    "droid",
+    "gemini",
+    "hermes",
+    "kiro",
+    "opencode"
+  ],
+  "homepage": "https://github.com/tarkaworks/soubi#readme",
+  "bugs": {
+    "url": "https://github.com/tarkaworks/soubi/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarkaworks/soubi.git",
+    "directory": "packages/soubi"
+  },
+  "bin": {
+    "soubi": "./bin/soubi.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js",
+      "default": "./dist/runtime.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js",
+      "default": "./dist/core.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler.d.ts",
+      "import": "./dist/compiler.js",
+      "default": "./dist/compiler.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters.d.ts",
+      "import": "./dist/adapters.js",
+      "default": "./dist/adapters.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "prepack": "pnpm run build",
+    "test": "tsx --test test/**/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

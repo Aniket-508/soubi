@@ -29,16 +29,20 @@ export default defineConfig({
 
 These are emitted natively per target:
 
-| Harness        | Emitted to                                    |
-| -------------- | --------------------------------------------- |
-| Claude Code    | `.mcp.json` (`mcpServers`)                    |
-| Codex CLI      | `.mcp.json` (direct server map)               |
-| Gemini CLI     | `gemini-extension.json` (`mcpServers`)        |
-| OpenCode       | `opencode.json` (`mcp`, as `local`/`remote`)  |
-| Cursor         | `.cursor/mcp.json` (`mcpServers`)             |
-| GitHub Copilot | `.vscode/mcp.json` (`servers`)                |
-| Windsurf       | `mcp_config.json` (`mcpServers`)              |
-| Pi             | dropped with a warning — no native MCP client |
+| Harness        | Emitted to                                          |
+| -------------- | --------------------------------------------------- |
+| Claude Code    | `.mcp.json` (`mcpServers`)                          |
+| Codex CLI      | `.mcp.json` (direct server map)                     |
+| Gemini CLI     | `gemini-extension.json` (`mcpServers`)              |
+| OpenCode       | `opencode.json` (`mcp`, as `local`/`remote`)        |
+| Cursor         | `.cursor/mcp.json` (`mcpServers`)                   |
+| GitHub Copilot | `.vscode/mcp.json` (`servers`)                      |
+| Windsurf       | `mcp_config.json` (`mcpServers`)                    |
+| Pi             | dropped with a warning — no native MCP client       |
+| Hermes Agent   | `mcp-servers.yaml` merge fragment for global config |
+| Kiro CLI       | `.kiro/settings/mcp.json` (`mcpServers`)            |
+| Amp            | `.amp/settings.json` (`amp.mcpServers`)             |
+| Factory Droid  | plugin-root `mcp.json` (`mcpServers`)               |
 
 ## Tools become a generated MCP server
 
@@ -48,7 +52,7 @@ Custom tools (`tools.ts`) carry a real `execute` function. Because a live functi
 2. generates `mcp/tools-server.mjs` — a minimal MCP stdio server (newline- delimited JSON-RPC 2.0) that imports the module and dispatches `tools/call` to your `execute`,
 3. registers that server in the target's MCP config as `<plugin-id>-tools`.
 
-MCP-capable harnesses launch that generated server. Pi instead gets a generated `extension.ts` that calls `pi.registerTool(...)` directly, so custom tools work there without native MCP. Run a tool locally to test:
+MCP-capable harnesses launch that generated server. Pi and Amp register tools through generated TypeScript extensions/plugins; Hermes registers native Python plugin tools backed by a generated Node runner. Run a tool locally to test:
 
 ```bash
 pnpm soubi tools ./my-plugin --call diff-stats --args '{"base":"main"}'
@@ -60,4 +64,4 @@ The generated server runs under `npx tsx`, so restrict `execute` to Node built-i
 
 ## Install-time merge
 
-`soubi install` merges these id-keyed configs into any existing file rather than overwriting it, so your hand-added MCP servers survive installs and upgrades. `soubi uninstall` removes only the keys the plugin owns. See the [CLI reference](/docs/cli#install).
+`soubi install` merges id-keyed MCP config for Claude, OpenCode, Cursor, Amp, Kiro, and Droid rather than overwriting it, so hand-added servers survive installs and upgrades. `soubi uninstall` removes only the keys the plugin owns. Hermes is the exception: because its MCP configuration is global YAML, Soubi emits an explicit merge fragment and never overwrites `~/.hermes/config.yaml`. See the [CLI reference](/docs/cli#install).
