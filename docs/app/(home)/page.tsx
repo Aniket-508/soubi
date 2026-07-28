@@ -1,8 +1,19 @@
+import {
+  Braces,
+  FileText,
+  FolderTree,
+  GitFork,
+  PackageCheck,
+  ShieldCheck,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import { CommandPill, LandingExplorer } from "@/components/landing-explorer";
+import {
+  AudienceInstall,
+  LandingExplorer,
+} from "@/components/landing-explorer";
 
 export const metadata: Metadata = {
   description:
@@ -11,177 +22,208 @@ export const metadata: Metadata = {
 };
 
 const harnesses = [
+  { name: "Claude Code", output: ".claude-plugin/" },
+  { name: "Codex", output: ".codex-plugin/" },
+  { name: "Gemini CLI", output: "gemini-extension.json" },
+  { name: "OpenCode", output: "opencode.json" },
+  { name: "Cursor", output: ".cursor/" },
+  { name: "GitHub Copilot", output: ".github/" },
+  { name: "Windsurf", output: ".windsurf/" },
+  { name: "Pi", output: "extension.ts" },
+] as const;
+
+const features = [
   {
-    name: "Claude Code",
-    output: ".claude-plugin/",
-    surface: "skills · agents · hooks",
+    copy: "Markdown playbooks stay focused, portable, and close to their supporting files.",
+    icon: FileText,
+    title: "Skills",
   },
   {
-    name: "Codex",
-    output: ".codex-plugin/",
-    surface: "skills · prompts · TOML agents",
+    copy: "Every target receives the manifests, directories, and configuration it loads directly.",
+    icon: PackageCheck,
+    title: "Native output",
   },
   {
-    name: "Gemini CLI",
-    output: "gemini-extension.json",
-    surface: "commands · agents · hooks",
+    copy: "Commands and specialist agents map to each harness's first-class interaction model.",
+    icon: GitFork,
+    title: "Commands & agents",
   },
   {
-    name: "OpenCode",
-    output: "opencode.json",
-    surface: "plugin callbacks · tools",
+    copy: "Hooks and tools become native configuration, callbacks, extensions, or MCP servers.",
+    icon: Braces,
+    title: "Hooks & tools",
   },
   {
-    name: "Cursor",
-    output: ".cursor/",
-    surface: "commands · MCP · rules",
+    copy: "Adjacent references, scripts, and configuration files ship with the features that use them.",
+    icon: FolderTree,
+    title: "Companion assets",
   },
   {
-    name: "GitHub Copilot",
-    output: ".github/",
-    surface: "prompts · agents · hooks",
-  },
-  {
-    name: "Windsurf",
-    output: ".windsurf/",
-    surface: "skills · workflows · MCP",
-  },
-  {
-    name: "Pi",
-    output: "extension.ts",
-    surface: "prompts · tools · callbacks",
+    copy: "Explicit fallback tiers reveal every lossy mapping and isolate incompatible targets.",
+    icon: ShieldCheck,
+    title: "Honest fallbacks",
   },
 ] as const;
 
 export default function HomePage() {
   return (
     <div className="soubi-landing">
-      <section className="soubi-hero">
-        <div aria-hidden="true" className="soubi-hero-grid" />
-        <div className="soubi-hero-content">
-          <div className="soubi-kicker">
-            <Image
-              alt=""
-              aria-hidden="true"
-              height={16}
-              src="/soubi.svg"
-              width={16}
-            />
-            <span>Open source · Harness native</span>
+      <section className="soubi-hero-stage">
+        <div className="soubi-hero">
+          <div aria-hidden="true" className="soubi-hero-emblem">
+            <Image alt="" fill priority sizes="600px" src="/soubi.svg" />
           </div>
-          <h1>
-            The framework for
-            <br />
-            building agent plugins
-          </h1>
-          <p className="soubi-hero-copy">
-            Like Next.js for agent plugins. Author one folder, then compile it
-            into the native artifact every coding harness expects.
-          </p>
-          <div aria-hidden="true" className="soubi-hero-switch">
-            <span>Author once</span>
-            <i />
-            <span>Ship eight</span>
+          <div className="soubi-hero-content">
+            <h1>
+              The framework for
+              <br />
+              building agent plugins
+            </h1>
+            <p>
+              Build one portable plugin with a folder. Ship it natively to every
+              coding-agent harness.
+            </p>
+            <AudienceInstall />
           </div>
-          <CommandPill />
         </div>
       </section>
 
       <section className="soubi-directory-section">
         <div className="soubi-section-heading">
-          <p className="soubi-section-index">01 / File based</p>
           <h2>
             Your <span className="soubi-inline-file">plugin/</span> is a
             directory
           </h2>
           <p>
             An <code>AGENTS.md</code> file is enough to begin. Skills, commands,
-            subagents, hooks, tools, and assets are optional building blocks you
-            add as the plugin grows.
+            subagents, hooks, tools, and companion files are optional building
+            blocks you add as the plugin grows.
           </p>
         </div>
         <LandingExplorer />
       </section>
 
-      <section className="soubi-output-section">
-        <div className="soubi-output-heading">
-          <div>
-            <p className="soubi-section-index">02 / Native output</p>
-            <h2>
-              One source.
-              <br />
-              Eight native outputs.
-            </h2>
-          </div>
+      <section className="soubi-skills-section">
+        <div className="soubi-section-heading">
+          <p className="soubi-eyebrow">Soubi Skills</p>
+          <h2>Portable playbooks, loaded when they matter.</h2>
           <p>
-            Soubi does not place a compatibility runtime between your plugin and
-            the harness. Each adapter emits the manifests, folders, and
-            configuration that target loads directly.
+            Put a <code>SKILL.md</code> inside <code>skills/</code>. Soubi keeps
+            its instructions, open frontmatter, and adjacent resources together
+            across every supported harness.
+          </p>
+        </div>
+
+        <div className="soubi-code-pair">
+          <article className="soubi-code-card">
+            <header>skills/review/SKILL.md</header>
+            <pre>
+              <code>{`---
+name: review
+description: Review a change
+---
+
+Inspect the relevant diff.
+Run focused verification.
+Report concrete findings.`}</code>
+            </pre>
+          </article>
+          <article className="soubi-code-card">
+            <header>skills/review/</header>
+            <pre>
+              <code>{`review/
+├── SKILL.md
+├── checklist.md
+├── severity.json
+└── scripts/
+    └── inspect.sh
+
+# Everything travels together.`}</code>
+            </pre>
+          </article>
+        </div>
+      </section>
+
+      <section className="soubi-native-section">
+        <div className="soubi-section-heading">
+          <h2>Works natively with every harness.</h2>
+          <p>
+            Soubi compiles your source into each target’s own files. There is no
+            compatibility runtime between the harness and your plugin.
+          </p>
+        </div>
+
+        <div className="soubi-code-pair">
+          <article className="soubi-code-card">
+            <header>plugin.config.ts</header>
+            <pre>
+              <code>{`import { defineConfig } from "soubi";
+
+export default defineConfig({
+  id: "reviewer",
+  version: "1.0.0",
+});`}</code>
+            </pre>
+          </article>
+          <article className="soubi-code-card">
+            <header>.soubi-out/</header>
+            <pre>
+              <code>{`claude/.claude-plugin/
+codex/.codex-plugin/
+gemini/gemini-extension.json
+opencode/opencode.json
+cursor/.cursor/
+copilot/.github/
+windsurf/.windsurf/
+pi/extension.ts`}</code>
+            </pre>
+          </article>
+        </div>
+      </section>
+
+      <section className="soubi-architecture-section">
+        <div className="soubi-section-heading">
+          <p className="soubi-eyebrow">One source, eight targets</p>
+          <h2>Native artifacts, yours to inspect.</h2>
+          <p>
+            The capability map makes support explicit. Every adapter emits
+            ordinary files you can review, version, install, and remove.
           </p>
         </div>
 
         <div className="soubi-harness-grid">
           {harnesses.map((harness, index) => (
             <article className="soubi-harness-card" key={harness.name}>
-              <div className="soubi-harness-card-top">
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <i>native</i>
-              </div>
+              <span>{String(index + 1).padStart(2, "0")}</span>
               <h3>{harness.name}</h3>
               <code>{harness.output}</code>
-              <p>{harness.surface}</p>
             </article>
           ))}
         </div>
+
+        <p className="soubi-architecture-link">
+          One harness opting out never blocks the rest.{" "}
+          <Link href="/docs/architecture">See the architecture ↗</Link>
+        </p>
       </section>
 
-      <section className="soubi-fallback-section">
-        <div className="soubi-fallback-copy">
-          <p className="soubi-section-index">03 / Honest compilation</p>
-          <h2>Nothing gets lost in translation.</h2>
+      <section className="soubi-features-section">
+        <div className="soubi-section-heading">
+          <h2>Everything you need for production agent plugins.</h2>
           <p>
-            Every feature-to-harness pair resolves through an explicit support
-            tier. Soubi emits a native representation, applies a named fallback,
-            drops the feature with a warning, or excludes only that target.
+            Start with one instruction file, then add capabilities only when the
+            plugin needs them.
           </p>
-          <Link className="soubi-text-link" href="/docs/fallback-tiers">
-            Explore fallback tiers <span aria-hidden="true">↗</span>
-          </Link>
         </div>
 
-        <div className="soubi-terminal" aria-label="Soubi check output">
-          <div className="soubi-terminal-bar">
-            <span>soubi check</span>
-            <span>diff-river</span>
-          </div>
-          <div className="soubi-terminal-body">
-            <p>
-              <span className="soubi-terminal-target">Claude Code</span>
-              <span>14 files</span>
-            </p>
-            <p className="soubi-terminal-degrade">
-              ↓ degrade [agent] file gating folded into instructions
-            </p>
-            <p>
-              <span className="soubi-terminal-target">Cursor</span>
-              <span>7 files</span>
-            </p>
-            <p className="soubi-terminal-drop">
-              ⚠ drop [hook] no safe native lifecycle mapping
-            </p>
-            <p>
-              <span className="soubi-terminal-target">Pi</span>
-              <span>9 files</span>
-            </p>
-            <p className="soubi-terminal-drop">
-              ⚠ drop [mcp] use a Pi MCP bridge extension
-            </p>
-            <div className="soubi-terminal-summary">
-              <span>8 built</span>
-              <span>0 excluded</span>
-              <span>46 explicit fallbacks</span>
-            </div>
-          </div>
+        <div className="soubi-feature-grid">
+          {features.map(({ copy, icon: Icon, title }) => (
+            <article key={title}>
+              <Icon aria-hidden="true" />
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -189,24 +231,27 @@ export default function HomePage() {
         <Image
           alt=""
           aria-hidden="true"
-          height={44}
+          height={42}
           src="/soubi.svg"
-          width={44}
+          width={42}
         />
-        <p className="soubi-section-index">Build once. Meet agents anywhere.</p>
-        <h2>Ship your first portable plugin today.</h2>
-        <div className="soubi-cta-actions">
-          <Link className="soubi-primary-button" href="/docs/getting-started">
-            Get started
-          </Link>
-          <Link className="soubi-secondary-button" href="/docs">
+        <h2>Build your first portable plugin today.</h2>
+        <p>One package. One folder. Eight native harnesses.</p>
+        <div>
+          <Link className="soubi-primary-button" href="/docs">
             Read the docs
+          </Link>
+          <Link
+            className="soubi-secondary-button"
+            href="https://github.com/tarkaworks/soubi"
+          >
+            View on GitHub
           </Link>
         </div>
       </section>
 
       <footer className="soubi-footer">
-        <div className="soubi-footer-brand">
+        <div>
           <Image
             alt=""
             aria-hidden="true"
@@ -217,10 +262,12 @@ export default function HomePage() {
           <strong>Soubi</strong>
         </div>
         <p>One plugin definition. Every native harness.</p>
-        <div>
+        <nav aria-label="Footer">
           <Link href="/docs">Docs</Link>
+          <Link href="/docs/architecture">Architecture</Link>
+          <Link href="/docs/harnesses">Harnesses</Link>
           <Link href="https://github.com/tarkaworks/soubi">GitHub</Link>
-        </div>
+        </nav>
       </footer>
     </div>
   );

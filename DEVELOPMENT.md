@@ -70,6 +70,8 @@ pnpm build
 
 The harness check should report `3 built` with no failures. Warnings are expected because the canonical example intentionally exercises documented fallback behavior.
 
+Pull requests and pushes to `main` run the same checks through separate CI and typecheck workflows in `.github/workflows/`.
+
 For public package changes, also inspect the packed artifact:
 
 ```bash

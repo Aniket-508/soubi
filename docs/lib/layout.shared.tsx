@@ -8,21 +8,19 @@ export const baseOptions = (): BaseLayoutProps => ({
   links: [
     {
       active: "nested-url",
+      on: "nav",
       text: "Docs",
       url: "/docs",
     },
     {
-      text: "Harnesses",
-      url: "/docs/harnesses",
-    },
-    {
+      on: "nav",
       text: "Architecture",
       url: "/docs/architecture",
     },
     {
-      text: "Get started",
-      type: "button",
-      url: "/docs/getting-started",
+      on: "nav",
+      text: "Harnesses",
+      url: "/docs/harnesses",
     },
   ],
   nav: {

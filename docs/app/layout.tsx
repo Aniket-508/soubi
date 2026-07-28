@@ -41,9 +41,9 @@ export const generateMetadata =
         description,
         images: [
           {
-            alt: "Soubi — one plugin, eight native outputs",
+            alt: "Soubi — the framework for agent plugins",
             height: 1024,
-            url: "/og.png",
+            url: "/soubi-og.png",
             width: 1536,
           },
         ],
@@ -57,7 +57,7 @@ export const generateMetadata =
       twitter: {
         card: "summary_large_image",
         description,
-        images: ["/og.png"],
+        images: ["/soubi-og.png"],
         title: "Soubi — The framework for agent plugins",
       },
     };

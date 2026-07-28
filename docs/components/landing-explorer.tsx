@@ -1,26 +1,43 @@
 "use client";
 
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 
-const command = "npx soubi@latest init my-plugin";
+const humanCommand = "npx soubi@latest init my-plugin";
+const agentCommand = "Read /llms.txt and add Soubi to this project.";
 
 const files = [
   {
     code: [
-      "# Plugin doctrine",
+      "# Plugin instructions",
       "",
       "Review every change for correctness,",
       "security, and maintainability.",
     ],
     description:
-      "Always-on instructions stay in Markdown and become each harness's native instruction file.",
+      "Always-on instructions compile into each harness's native instruction file.",
     label: "AGENTS.md",
     optional: false,
   },
   {
     code: [
+      'import { defineConfig } from "soubi";',
+      "",
+      "export default defineConfig({",
+      '  id: "my-plugin",',
+      '  description: "Review changes",',
+      '  version: "0.1.0",',
+      "});",
+    ],
+    description:
+      "Plugin identity and harness-specific defaults live in one typed config.",
+    label: "plugin.config.ts",
+    optional: true,
+  },
+  {
+    code: [
       "---",
-      "name: diff-review",
+      "name: review",
       "description: Review a patch",
       "---",
       "",
@@ -28,8 +45,8 @@ const files = [
       "and report findings by severity.",
     ],
     description:
-      "Skills are focused playbooks with open frontmatter and adjacent resources.",
-    label: "skills/",
+      "Skills are focused Markdown playbooks with open frontmatter and adjacent assets.",
+    label: "skills/review/",
     optional: true,
   },
   {
@@ -43,7 +60,7 @@ const files = [
       "});",
     ],
     description:
-      "Typed commands become native prompts, workflows, or slash commands for each target.",
+      "Typed commands become native prompts, workflows, or slash commands.",
     label: "commands/",
     optional: true,
   },
@@ -52,13 +69,13 @@ const files = [
       'import { defineAgent } from "soubi";',
       "",
       "export default defineAgent({",
-      '  name: "pr-reviewer",',
+      '  name: "reviewer",',
       '  description: "Review pull requests",',
-      '  instructions: "Find actionable defects.",',
+      '  instructions: "Find real defects.",',
       "});",
     ],
     description:
-      "Specialist agents compile to native subagent formats when the harness supports them.",
+      "Specialist agents compile to native subagent formats where available.",
     label: "agents/",
     optional: true,
   },
@@ -73,7 +90,7 @@ const files = [
       "});",
     ],
     description:
-      "Lifecycle hooks become declarative config or generated callbacks, depending on the harness.",
+      "Lifecycle hooks become declarative configuration or generated callbacks.",
     label: "hooks/",
     optional: true,
   },
@@ -85,32 +102,63 @@ const files = [
       '  name: "inspect_diff",',
       '  description: "Read the current diff",',
       '  inputSchema: { type: "object" },',
-      '  execute: () => "...",',
+      '  execute: () => "ready",',
       "}]);",
     ],
     description:
-      "One tool handler becomes MCP glue or a native code-first extension automatically.",
+      "Executable tools become native extensions or dependency-light MCP servers.",
     label: "tools.ts",
     optional: true,
   },
 ] as const;
 
-export const CommandPill = function CommandPill() {
+export const AudienceInstall = function AudienceInstall() {
+  const [audience, setAudience] = useState<"agent" | "human">("human");
   const [copied, setCopied] = useState(false);
+  const command = audience === "human" ? humanCommand : agentCommand;
 
   const copy = async () => {
-    await navigator.clipboard.writeText(command);
+    const copyText =
+      audience === "agent"
+        ? `Read ${window.location.origin}/llms.txt and add Soubi to this project.`
+        : humanCommand;
+
+    await navigator.clipboard.writeText(copyText);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
 
   return (
-    <div className="soubi-command-pill">
-      <span aria-hidden="true">$</span>
-      <code>{command}</code>
-      <button aria-label="Copy install command" onClick={copy} type="button">
-        {copied ? "Copied" : "Copy"}
-      </button>
+    <div className="soubi-audience">
+      <div aria-label="Installation audience" className="soubi-audience-tabs">
+        <button
+          aria-pressed={audience === "human"}
+          onClick={() => setAudience("human")}
+          type="button"
+        >
+          For humans
+        </button>
+        <i aria-hidden="true" />
+        <button
+          aria-pressed={audience === "agent"}
+          onClick={() => setAudience("agent")}
+          type="button"
+        >
+          For agents
+        </button>
+      </div>
+
+      <div className="soubi-command-pill">
+        <span aria-hidden="true">{audience === "human" ? "$" : "›"}</span>
+        <code>{command}</code>
+        <button
+          aria-label={copied ? "Copied" : "Copy command"}
+          onClick={copy}
+          type="button"
+        >
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        </button>
+      </div>
     </div>
   );
 };
