@@ -6,6 +6,7 @@ import type {
   OutputFile,
   PortablePlugin,
 } from "../core/index.js";
+import { normalizeArtifactPath } from "../core/paths.js";
 
 export interface HarnessOutput {
   harness: HarnessId;
@@ -59,6 +60,13 @@ export const compile = (
     let result: ReturnType<HarnessAdapter["emit"]>;
     try {
       result = adapter.emit(plugin);
+      result = {
+        ...result,
+        files: result.files.map((file) => ({
+          ...file,
+          path: normalizeArtifactPath(file.path),
+        })),
+      };
     } catch (error) {
       const failure: BuildFailure = {
         feature: "instructions",

@@ -87,7 +87,7 @@ pnpm soubi install ./my-plugin --dry-run  # preview only
 
 ## `uninstall`
 
-Removes exactly what `install` wrote for a plugin, using the manifest — including pruning just the plugin's own keys out of shared JSON config. Missing shared config is left alone; malformed or unreadable existing install state aborts without auto-repair.
+Removes exactly what `install` wrote for a plugin, using the manifest — including pruning just the plugin's own keys out of shared JSON config. Before uninstalling, Soubi revalidates manifest targets against the selected destination or global base; an invalid path aborts without deletion. Missing shared config is left alone; malformed or unreadable existing install state aborts without auto-repair.
 
 ```bash
 pnpm soubi uninstall --id my-plugin          # by id

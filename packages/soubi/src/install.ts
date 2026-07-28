@@ -2,13 +2,15 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import type { HarnessId, OutputFile } from "./core/index.js";
+import { normalizeArtifactPath } from "./core/paths.js";
+import { resolveSafeDirectory, resolveSafePath } from "./path-safety.js";
 
-const MANIFEST_REL = path.join(".soubi", "manifest.json");
+const MANIFEST_REL = ".soubi/manifest.json";
 
 const MERGEABLE: Record<string, string> = {
-  [path.join(".amp", "settings.json")]: "amp.mcpServers",
-  [path.join(".cursor", "mcp.json")]: "mcpServers",
-  [path.join(".kiro", "settings", "mcp.json")]: "mcpServers",
+  ".amp/settings.json": "amp.mcpServers",
+  ".cursor/mcp.json": "mcpServers",
+  ".kiro/settings/mcp.json": "mcpServers",
   ".mcp.json": "mcpServers",
   "mcp.json": "mcpServers",
   "opencode.json": "mcp",
@@ -32,7 +34,7 @@ interface Manifest {
   plugins: Record<string, { targets: InstalledTarget[] }>;
 }
 
-const normalize = (p: string): string => p.split("/").join(path.sep);
+const normalize = normalizeArtifactPath;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -182,14 +184,14 @@ const validateManifest = (
         }
         return {
           container: ownership.container,
-          file: ownership.file,
+          file: normalizeArtifactPath(ownership.file),
           keys: ownership.keys,
         };
       });
 
       return {
         dir: target.dir,
-        files: target.files,
+        files: target.files.map(normalizeArtifactPath),
         harness: target.harness as HarnessId,
         json,
       };
@@ -201,7 +203,7 @@ const validateManifest = (
 };
 
 const readManifest = async (base: string): Promise<Manifest> => {
-  const file = path.join(base, MANIFEST_REL);
+  const file = await resolveSafePath(base, MANIFEST_REL);
   const parsed = await readJsonObject(file, null);
   if (parsed === null) {
     return { plugins: {}, version: 1 };
@@ -213,7 +215,7 @@ const writeManifest = async (
   base: string,
   manifest: Manifest
 ): Promise<void> => {
-  const file = path.join(base, MANIFEST_REL);
+  const file = await resolveSafePath(base, MANIFEST_REL);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
 };
@@ -223,7 +225,7 @@ const writePlain = async (
   rel: string,
   file: OutputFile
 ): Promise<void> => {
-  const full = path.join(dir, rel);
+  const full = await resolveSafePath(dir, rel);
   await fs.mkdir(path.dirname(full), { recursive: true });
   await fs.writeFile(full, file.contents);
   if (file.executable) {
@@ -239,7 +241,7 @@ const mergeJson = async (
   container: string,
   contents: string | Buffer
 ): Promise<string[]> => {
-  const full = path.join(dir, rel);
+  const full = await resolveSafePath(dir, rel);
   const ours = parseJsonObject(full, contents);
   const ourContainer = readContainer(full, ours, container);
   const ownedKeys = Object.keys(ourContainer);
@@ -267,7 +269,7 @@ const removeJsonKeys = async (
   container: string,
   keys: string[]
 ): Promise<void> => {
-  const full = path.join(dir, rel);
+  const full = await resolveSafePath(dir, rel);
   const target = await readJsonObject(full, null);
   if (target === null) {
     return;
@@ -294,9 +296,27 @@ const removeJsonKeys = async (
 };
 
 const preflightInstallTarget = async (
+  base: string,
   target: InstallTargetInput,
   priorTarget: InstalledTarget | undefined
 ): Promise<void> => {
+  await resolveSafeDirectory(base, target.dir);
+  await Promise.all(
+    target.files.map((file) =>
+      resolveSafePath(target.dir, normalize(file.path))
+    )
+  );
+  if (priorTarget) {
+    await Promise.all([
+      ...priorTarget.files.map((file) =>
+        resolveSafePath(target.dir, normalize(file))
+      ),
+      ...priorTarget.json.map((json) =>
+        resolveSafePath(target.dir, normalize(json.file))
+      ),
+    ]);
+  }
+
   const emittedJsonEntries = await Promise.all(
     target.files.map(async (file): Promise<[string, string[]] | undefined> => {
       const rel = normalize(file.path);
@@ -304,7 +324,7 @@ const preflightInstallTarget = async (
       if (!container) {
         return undefined;
       }
-      const full = path.join(target.dir, rel);
+      const full = await resolveSafePath(target.dir, rel);
       const ours = parseJsonObject(full, file.contents);
       const keys = Object.keys(readContainer(full, ours, container));
       const existing = await readJsonObject(full, {});
@@ -326,7 +346,7 @@ const preflightInstallTarget = async (
       if (stale.length === 0) {
         return;
       }
-      const full = path.join(target.dir, oldJson.file);
+      const full = await resolveSafePath(target.dir, oldJson.file);
       const existing = await readJsonObject(full, null);
       if (existing !== null) {
         readContainer(full, existing, oldJson.container);
@@ -335,19 +355,36 @@ const preflightInstallTarget = async (
   );
 };
 
+const validateStoredTarget = async (
+  base: string,
+  target: InstalledTarget
+): Promise<void> => {
+  await resolveSafeDirectory(base, target.dir);
+  await Promise.all([
+    ...target.files.map((file) => resolveSafePath(target.dir, normalize(file))),
+    ...target.json.map((json) =>
+      resolveSafePath(target.dir, normalize(json.file))
+    ),
+  ]);
+};
+
 const preflightUninstall = async (
+  base: string,
   targets: InstalledTarget[]
 ): Promise<void> => {
   await Promise.all(
-    targets.flatMap((target) =>
-      target.json.map(async (json) => {
-        const full = path.join(target.dir, json.file);
-        const existing = await readJsonObject(full, null);
-        if (existing !== null) {
-          readContainer(full, existing, json.container);
-        }
-      })
-    )
+    targets.map(async (target) => {
+      await validateStoredTarget(base, target);
+      await Promise.all(
+        target.json.map(async (json) => {
+          const safeFile = await resolveSafePath(target.dir, json.file);
+          const existing = await readJsonObject(safeFile, null);
+          if (existing !== null) {
+            readContainer(safeFile, existing, json.container);
+          }
+        })
+      );
+    })
   );
 };
 
@@ -413,7 +450,9 @@ const processTarget = async (
     const removals = priorTarget.files
       .filter((oldFile) => !emittedPaths.has(oldFile))
       .map(async (oldFile) => {
-        await fs.rm(path.join(target.dir, oldFile), { force: true });
+        await fs.rm(await resolveSafePath(target.dir, oldFile), {
+          force: true,
+        });
         return 1;
       });
     const removedCount = await Promise.all(removals);
@@ -459,10 +498,11 @@ export const installPlugin = async (
   const manifest = await readManifest(base);
   const prior = manifest.plugins[pluginId]?.targets ?? [];
 
+  await Promise.all(prior.map((target) => validateStoredTarget(base, target)));
   await Promise.all(
     targets.map((target) => {
       const priorTarget = prior.find((t) => t.harness === target.harness);
-      return preflightInstallTarget(target, priorTarget);
+      return preflightInstallTarget(base, target, priorTarget);
     })
   );
 
@@ -499,12 +539,12 @@ export const uninstallPlugin = async (
     return [];
   }
 
-  await preflightUninstall(entry.targets);
+  await preflightUninstall(base, entry.targets);
 
   const summaries = await Promise.all(
     entry.targets.map(async (target) => {
-      const fileRms = target.files.map((rel) =>
-        fs.rm(path.join(target.dir, rel), { force: true })
+      const fileRms = target.files.map(async (rel) =>
+        fs.rm(await resolveSafePath(target.dir, rel), { force: true })
       );
       const jsonRms = target.json.map((json) =>
         removeJsonKeys(target.dir, json.file, json.container, json.keys)
