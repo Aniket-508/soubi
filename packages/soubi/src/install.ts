@@ -703,13 +703,13 @@ const planTarget = async (
           "managed block conflicts with plain-file owner"
         );
       }
-      const managedOrigins = managedOwners
+      const managedFileOrigins = managedOwners
         .filter(
           (owner): owner is Extract<OwnedArtifact, { kind: "managed-block" }> =>
             owner.kind === "managed-block"
         )
-        .map((owner) => owner.origin);
-      if (new Set(managedOrigins).size > 1) {
+        .map((owner) => owner.fileOrigin);
+      if (new Set(managedFileOrigins).size > 1) {
         issue(
           issues,
           input,
@@ -719,7 +719,7 @@ const planTarget = async (
       }
       if (
         old?.kind === "managed-block" &&
-        managedOrigins.some((origin) => origin !== old.origin)
+        managedFileOrigins.some((origin) => origin !== old.fileOrigin)
       ) {
         issue(
           issues,
@@ -750,6 +750,7 @@ const planTarget = async (
         }
         artifacts.push({
           blockHash: sha256(managedContents!),
+          fileOrigin: old.fileOrigin,
           insertedLeadingNewline: old.insertedLeadingNewline,
           kind: "managed-block",
           origin: old.origin,
@@ -766,10 +767,14 @@ const planTarget = async (
         }
         artifacts.push({
           blockHash: sha256(managedContents!),
+          fileOrigin:
+            managedFileOrigins[0] ?? (raw === null ? "plugin" : "preexisting"),
           insertedLeadingNewline: replaced.insertedLeadingNewline,
           kind: "managed-block",
           origin:
-            managedOrigins[0] ?? (raw === null ? "plugin" : "preexisting"),
+            parsed && sha256(parsed.block) === sha256(managedContents!)
+              ? "preexisting"
+              : "plugin",
           path: rel,
         });
       }
@@ -938,7 +943,7 @@ const planTarget = async (
           pluginId,
           old.insertedLeadingNewline
         );
-        if (next === "") {
+        if (next === "" && old.fileOrigin === "plugin" && others.length === 0) {
           deletes.push(full);
         } else if (next !== null) {
           writes.push({ file: full, contents: next });
@@ -991,7 +996,7 @@ export const installPlugin = async (
       await fs.mkdir(path.dirname(write.file), { recursive: true });
       await fs.writeFile(write.file, write.contents);
       if (write.mode !== undefined) {
-        await fs.chmod(write.file, write.mode).catch(() => undefined);
+        await fs.chmod(write.file, write.mode);
       }
     }
     for (const file of plan.deletes) {
@@ -1084,7 +1089,11 @@ const planUninstallTarget = async (
         summary.preserved += 1;
         continue;
       }
-      if (next === "" && others.length === 0) {
+      if (
+        next === "" &&
+        others.length === 0 &&
+        artifact.fileOrigin === "plugin"
+      ) {
         deletes.push(full);
       } else {
         writes.push({ file: full, contents: next });
