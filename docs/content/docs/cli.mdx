@@ -71,7 +71,7 @@ pnpm soubi check ./my-plugin
 
 ## `install`
 
-Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`, `.kiro`, `.amp`) and records hashes and provenance, never values, in its ownership manifest. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged by key: identical plugin entries are shared, while differing entries stop the whole install before anything is written. Existing user content is never silently replaced.
+Merges compiled artifacts beneath the selected repository/install base and records hashes and provenance, never values, in its ownership manifest. Each adapter supplies its complete native path relative to that base: some use a harness directory (for example `.claude` or `.opencode`), while root-oriented adapters can span several top-level directories. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged by key: identical plugin entries are shared, while differing entries stop the whole install before anything is written. Existing user content is never silently replaced.
 
 Root `AGENTS.md` instructions use Soubi-managed blocks, so blocks from multiple plugins and arbitrary surrounding text can coexist. A changed managed block, ordinary file, or JSON key is treated as a conflict on reinstall. Malformed manifest/config/markers also abort without rewrite. Soubi makes no crash-rollback promise. Older installs must be reinstalled for the same harnesses before they can be safely uninstalled.
 
@@ -79,13 +79,18 @@ Root `AGENTS.md` instructions use Soubi-managed blocks, so blocks from multiple 
 pnpm soubi install ./my-plugin            # into ./
 pnpm soubi install ./my-plugin --global   # into ~/
 pnpm soubi install ./my-plugin --dry-run  # preview only
+
+# Final paths are relative to the selected base:
+pnpm soubi install ./my-plugin --dest ./repo --harness cursor    # AGENTS.md, .cursor/commands/, .cursor/mcp.json
+pnpm soubi install ./my-plugin --dest ./repo --harness copilot   # .github/..., .vscode/mcp.json
+pnpm soubi install ./my-plugin --dest ./repo --harness windsurf  # AGENTS.md, .windsurf/..., mcp_config.json
 ```
 
-| Flag           | Description                                  |
-| -------------- | -------------------------------------------- |
-| `--dest <dir>` | Install base dir (default `.`).              |
-| `--global`     | Install into the home directory.             |
-| `--dry-run`    | Print what would be written without writing. |
+| Flag           | Description                                     |
+| -------------- | ----------------------------------------------- |
+| `--dest <dir>` | Selected repository/install base (default `.`). |
+| `--global`     | Install into the home directory.                |
+| `--dry-run`    | Print what would be written without writing.    |
 
 ## `uninstall`
 

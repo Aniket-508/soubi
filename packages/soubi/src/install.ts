@@ -77,6 +77,8 @@ const readFile = async (file: string): Promise<Buffer | null> => {
   }
 };
 
+type ReadCurrent = (file: string) => Promise<Buffer | null>;
+
 const readManifest = async (base: string): Promise<ManifestV2> => {
   const file = await resolveSafePath(base, MANIFEST_REL);
   const raw = await readFile(file);
@@ -220,6 +222,31 @@ interface TargetPlan {
   deletes: string[];
 }
 
+interface BatchClaims {
+  artifacts: Map<string, Set<number>>;
+  files: Map<string, Set<number>>;
+  jsonTopLevel: Map<string, Set<number>>;
+  jsonValues: Map<string, Set<number>>;
+}
+
+interface BatchContext {
+  claims: BatchClaims;
+  targetIndex: number;
+}
+
+const claimKey = (...parts: string[]): string => parts.join("\0");
+
+const claimedByAnother = (
+  claims: Map<string, Set<number>>,
+  key: string,
+  targetIndex: number
+): boolean => {
+  const owners = claims.get(key);
+  return (
+    owners !== undefined && [...owners].some((owner) => owner !== targetIndex)
+  );
+};
+
 const issue = (
   issues: string[],
   target: InstallTargetInput,
@@ -234,7 +261,8 @@ const verifyLegacyMigration = async (
   target: InstallTargetInput,
   prior: LegacyTargetV1,
   pluginId: string,
-  issues: string[]
+  issues: string[],
+  readCurrent: ReadCurrent = readFile
 ): Promise<void> => {
   if (path.resolve(prior.dir) !== path.resolve(target.dir)) {
     issue(
@@ -251,7 +279,7 @@ const verifyLegacyMigration = async (
   for (const rel of prior.files) {
     const file = emitted.get(rel);
     const full = await resolveSafePath(target.dir, rel);
-    const current = await readFile(full);
+    const current = await readCurrent(full);
     if (!file || !current || !current.equals(Buffer.from(file.contents))) {
       issue(
         issues,
@@ -273,7 +301,7 @@ const verifyLegacyMigration = async (
       continue;
     }
     const full = await resolveSafePath(target.dir, oldJson.file);
-    const current = await readFile(full);
+    const current = await readCurrent(full);
     if (!current) {
       issue(
         issues,
@@ -320,14 +348,15 @@ const planJson = async (
   rel: string,
   container: string,
   emitted: OutputFile,
-  issues: string[]
+  issues: string[],
+  readCurrent: ReadCurrent
 ): Promise<{
   ownership: OwnedJsonContainer;
   write?: Write;
   removed: number;
 }> => {
   const full = await resolveSafePath(input.dir, rel);
-  const raw = await readFile(full);
+  const raw = await readCurrent(full);
   const target = raw === null ? {} : parseJsonObject(full, raw);
   const original = cloneObject(target);
   const ours = parseJsonObject(full, emitted.contents);
@@ -548,11 +577,19 @@ const planStaleJson = async (
   manifest: ManifestV2,
   pluginId: string,
   input: InstallTargetInput,
-  ownership: OwnedJsonContainer
+  ownership: OwnedJsonContainer,
+  readCurrent: ReadCurrent,
+  batch?: BatchContext
 ): Promise<{ delete?: string; removed: number; write?: Write }> => {
   const full = await resolveSafePath(input.dir, ownership.file);
-  const raw = await readFile(full);
+  const raw = await readCurrent(full);
   if (raw === null) {
+    return { removed: 0 };
+  }
+  if (
+    batch &&
+    claimedByAnother(batch.claims.artifacts, full, batch.targetIndex)
+  ) {
     return { removed: 0 };
   }
   const object = parseJsonObject(full, raw);
@@ -560,6 +597,16 @@ const planStaleJson = async (
   let removed = 0;
   let changed = false;
   for (const value of ownership.values) {
+    if (
+      batch &&
+      claimedByAnother(
+        batch.claims.jsonValues,
+        claimKey(full, ownership.container, value.key),
+        batch.targetIndex
+      )
+    ) {
+      continue;
+    }
     const others = findOtherJsonOwners(
       manifest,
       pluginId,
@@ -586,6 +633,16 @@ const planStaleJson = async (
   }
   setContainer(object, ownership.container, container);
   for (const value of ownership.topLevel) {
+    if (
+      batch &&
+      claimedByAnother(
+        batch.claims.jsonTopLevel,
+        claimKey(full, value.key),
+        batch.targetIndex
+      )
+    ) {
+      continue;
+    }
     const others = findOtherJsonOwners(
       manifest,
       pluginId,
@@ -629,7 +686,9 @@ const planTarget = async (
   pluginId: string,
   input: InstallTargetInput,
   priorTarget: InstalledTargetV2 | undefined,
-  issues: string[]
+  issues: string[],
+  readCurrent: ReadCurrent = readFile,
+  batch?: BatchContext
 ): Promise<TargetPlan> => {
   await ensureTargetPaths(
     base,
@@ -640,7 +699,13 @@ const planTarget = async (
     await validateStoredTarget(base, priorTarget);
   }
   if (priorTarget?.format === "legacy-v1") {
-    await verifyLegacyMigration(input, priorTarget, pluginId, issues);
+    await verifyLegacyMigration(
+      input,
+      priorTarget,
+      pluginId,
+      issues,
+      readCurrent
+    );
   }
   const prior = priorTarget?.format === "owned-v2" ? priorTarget : undefined;
   const summary: InstallSummary = {
@@ -669,7 +734,8 @@ const planTarget = async (
         rel,
         container,
         file,
-        issues
+        issues,
+        readCurrent
       );
       json.push(planned.ownership);
       if (planned.write) {
@@ -680,7 +746,7 @@ const planTarget = async (
       continue;
     }
     const full = await resolveSafePath(input.dir, rel);
-    const raw = await readFile(full);
+    const raw = await readCurrent(full);
     const desired = Buffer.from(file.contents);
     const old = artifactFor(prior, rel);
     const managedContents =
@@ -758,6 +824,11 @@ const planTarget = async (
         });
       } else {
         const desiredBlockHash = sha256(managedContents!);
+        const sharedManagedOwner = managedOwners.find(
+          (owner): owner is Extract<OwnedArtifact, { kind: "managed-block" }> =>
+            owner.kind === "managed-block" &&
+            owner.blockHash === desiredBlockHash
+        );
         if (parsed && sha256(parsed.block) !== desiredBlockHash) {
           issue(
             issues,
@@ -779,9 +850,12 @@ const planTarget = async (
           blockHash: sha256(managedContents!),
           fileOrigin:
             managedFileOrigins[0] ?? (raw === null ? "plugin" : "preexisting"),
-          insertedLeadingNewline: replaced.insertedLeadingNewline,
+          insertedLeadingNewline:
+            sharedManagedOwner?.insertedLeadingNewline ??
+            replaced.insertedLeadingNewline,
           kind: "managed-block",
-          origin: parsed ? "preexisting" : "plugin",
+          origin:
+            sharedManagedOwner?.origin ?? (parsed ? "preexisting" : "plugin"),
           path: rel,
         });
       }
@@ -907,7 +981,14 @@ const planTarget = async (
     if (emittedPaths.has(oldJson.file)) {
       continue;
     }
-    const stale = await planStaleJson(manifest, pluginId, input, oldJson);
+    const stale = await planStaleJson(
+      manifest,
+      pluginId,
+      input,
+      oldJson,
+      readCurrent,
+      batch
+    );
     if (stale.write) {
       writes.push(stale.write);
     }
@@ -921,7 +1002,13 @@ const planTarget = async (
       continue;
     }
     const full = await resolveSafePath(input.dir, old.path);
-    const raw = await readFile(full);
+    if (
+      batch &&
+      claimedByAnother(batch.claims.files, full, batch.targetIndex)
+    ) {
+      continue;
+    }
+    const raw = await readCurrent(full);
     const others = findOtherArtifactOwners(
       manifest,
       pluginId,
@@ -940,10 +1027,15 @@ const planTarget = async (
     }
     if (old.kind === "managed-block" && raw) {
       const parsed = parseManagedBlock(raw.toString(), pluginId);
+      const sharedBlock = others.some(
+        (owner) =>
+          owner.kind === "managed-block" && owner.blockHash === old.blockHash
+      );
       if (
         parsed &&
         sha256(parsed.block) === old.blockHash &&
-        old.origin === "plugin"
+        old.origin === "plugin" &&
+        !sharedBlock
       ) {
         const next = removeManagedBlock(
           raw.toString(),
@@ -973,6 +1065,503 @@ const planTarget = async (
   };
 };
 
+type BatchIntent =
+  | {
+      contents: Buffer;
+      executable: boolean;
+      full: string;
+      kind: "file";
+      targetIndex: number;
+    }
+  | {
+      blockHash: string;
+      full: string;
+      kind: "managed-block";
+      targetIndex: number;
+    }
+  | {
+      container: string;
+      full: string;
+      kind: "json";
+      object: Record<string, unknown>;
+      targetIndex: number;
+    };
+
+const addClaim = (
+  claims: Map<string, Set<number>>,
+  key: string,
+  targetIndex: number
+): void => {
+  const owners = claims.get(key) ?? new Set<number>();
+  owners.add(targetIndex);
+  claims.set(key, owners);
+};
+
+const validateBatch = async (
+  base: string,
+  pluginId: string,
+  targets: InstallTargetInput[],
+  siblingTargets: OwnedTargetV2[]
+): Promise<BatchClaims> => {
+  const claims: BatchClaims = {
+    artifacts: new Map(),
+    files: new Map(),
+    jsonTopLevel: new Map(),
+    jsonValues: new Map(),
+  };
+  const grouped = new Map<string, BatchIntent[]>();
+  const issues: string[] = [];
+  const harnesses = new Set<HarnessId>();
+
+  for (const [targetIndex, target] of targets.entries()) {
+    if (harnesses.has(target.harness)) {
+      issue(issues, target, ".", "harness is selected more than once");
+    }
+    harnesses.add(target.harness);
+    await resolveSafeDirectory(base, target.dir);
+    const targetFiles = new Set<string>();
+    for (const file of target.files) {
+      const rel = normalize(file.path);
+      const full = await resolveSafePath(target.dir, rel);
+      if (targetFiles.has(full)) {
+        issue(issues, target, rel, "artifact destination is duplicated");
+      }
+      targetFiles.add(full);
+      addClaim(claims.files, full, targetIndex);
+      const container = MERGEABLE[rel];
+      let intent: BatchIntent;
+      if (
+        typeof file.contents === "string" &&
+        isManagedDestination(file.contents, pluginId)
+      ) {
+        addClaim(claims.artifacts, full, targetIndex);
+        intent = {
+          blockHash: sha256(file.contents),
+          full,
+          kind: "managed-block",
+          targetIndex,
+        };
+      } else if (container) {
+        const object = parseJsonObject(full, file.contents);
+        const values = containerOf(full, object, container);
+        for (const key of Object.keys(values)) {
+          addClaim(
+            claims.jsonValues,
+            claimKey(full, container, key),
+            targetIndex
+          );
+        }
+        for (const key of Object.keys(object)) {
+          if (key !== container) {
+            addClaim(claims.jsonTopLevel, claimKey(full, key), targetIndex);
+          }
+        }
+        intent = {
+          container,
+          full,
+          kind: "json",
+          object,
+          targetIndex,
+        };
+      } else {
+        addClaim(claims.artifacts, full, targetIndex);
+        intent = {
+          contents: Buffer.from(file.contents),
+          executable: Boolean(file.executable),
+          full,
+          kind: "file",
+          targetIndex,
+        };
+      }
+      const intents = grouped.get(full) ?? [];
+      intents.push(intent);
+      grouped.set(full, intents);
+    }
+  }
+
+  for (const [full, intents] of grouped) {
+    if (intents.length < 2) {
+      continue;
+    }
+    const kinds = new Set(intents.map((intent) => intent.kind));
+    if (kinds.size !== 1) {
+      for (const intent of intents) {
+        issue(
+          issues,
+          targets[intent.targetIndex]!,
+          path.relative(targets[intent.targetIndex]!.dir, full),
+          "batch destination has incompatible output kinds"
+        );
+      }
+      continue;
+    }
+    const first = intents[0]!;
+    if (first.kind === "file") {
+      for (const intent of intents.slice(1)) {
+        if (
+          intent.kind !== "file" ||
+          !intent.contents.equals(first.contents) ||
+          intent.executable !== first.executable
+        ) {
+          issue(
+            issues,
+            targets[intent.targetIndex]!,
+            path.relative(targets[intent.targetIndex]!.dir, full),
+            "batch destination has differing bytes or executable intent"
+          );
+        }
+      }
+      continue;
+    }
+    if (first.kind === "managed-block") {
+      for (const intent of intents.slice(1)) {
+        if (
+          intent.kind !== "managed-block" ||
+          intent.blockHash !== first.blockHash
+        ) {
+          issue(
+            issues,
+            targets[intent.targetIndex]!,
+            path.relative(targets[intent.targetIndex]!.dir, full),
+            "batch destination has divergent managed blocks for this plugin"
+          );
+        }
+      }
+      continue;
+    }
+    const values = new Map<string, string>();
+    const topLevel = new Map<string, string>();
+    for (const intent of intents) {
+      if (intent.kind !== "json" || intent.container !== first.container) {
+        issue(
+          issues,
+          targets[intent.targetIndex]!,
+          path.relative(targets[intent.targetIndex]!.dir, full),
+          "batch destination has incompatible JSON containers"
+        );
+        continue;
+      }
+      for (const [key, value] of Object.entries(
+        containerOf(full, intent.object, intent.container)
+      )) {
+        const hash = jsonHash(value);
+        const previous = values.get(key);
+        if (previous !== undefined && previous !== hash) {
+          issue(
+            issues,
+            targets[intent.targetIndex]!,
+            path.relative(targets[intent.targetIndex]!.dir, full),
+            `batch destination has differing JSON value ${key}`
+          );
+        }
+        values.set(key, hash);
+      }
+      for (const [key, value] of Object.entries(intent.object)) {
+        if (key === intent.container) {
+          continue;
+        }
+        const hash = jsonHash(value);
+        const previous = topLevel.get(key);
+        if (previous !== undefined && previous !== hash) {
+          issue(
+            issues,
+            targets[intent.targetIndex]!,
+            path.relative(targets[intent.targetIndex]!.dir, full),
+            `batch destination has differing JSON property ${key}`
+          );
+        }
+        topLevel.set(key, hash);
+      }
+    }
+  }
+
+  const siblingArtifacts = new Map<string, OwnedArtifact[]>();
+  const siblingJson = new Map<string, OwnedJsonContainer[]>();
+  for (const sibling of siblingTargets) {
+    for (const artifact of sibling.artifacts) {
+      const full = await resolveSafePath(sibling.dir, artifact.path);
+      const owners = siblingArtifacts.get(full) ?? [];
+      owners.push(artifact);
+      siblingArtifacts.set(full, owners);
+    }
+    for (const ownership of sibling.json) {
+      const full = await resolveSafePath(sibling.dir, ownership.file);
+      const owners = siblingJson.get(full) ?? [];
+      owners.push(ownership);
+      siblingJson.set(full, owners);
+    }
+  }
+  for (const [full, intents] of grouped) {
+    const artifactOwners = siblingArtifacts.get(full) ?? [];
+    const jsonOwners = siblingJson.get(full) ?? [];
+    for (const intent of intents) {
+      const target = targets[intent.targetIndex]!;
+      const rel = path.relative(target.dir, full);
+      if (intent.kind === "file") {
+        if (
+          jsonOwners.length > 0 ||
+          artifactOwners.some(
+            (owner) =>
+              owner.kind !== "file" ||
+              owner.contentHash !== sha256(intent.contents) ||
+              owner.executable !== intent.executable
+          )
+        ) {
+          issue(
+            issues,
+            target,
+            rel,
+            "output conflicts with an unselected sibling harness"
+          );
+        }
+        continue;
+      }
+      if (intent.kind === "managed-block") {
+        if (
+          jsonOwners.length > 0 ||
+          artifactOwners.some(
+            (owner) =>
+              owner.kind !== "managed-block" ||
+              owner.blockHash !== intent.blockHash
+          )
+        ) {
+          issue(
+            issues,
+            target,
+            rel,
+            "managed block conflicts with an unselected sibling harness"
+          );
+        }
+        continue;
+      }
+      if (artifactOwners.length > 0) {
+        issue(
+          issues,
+          target,
+          rel,
+          "JSON output conflicts with an unselected sibling harness"
+        );
+        continue;
+      }
+      for (const owner of jsonOwners) {
+        if (owner.container !== intent.container) {
+          issue(
+            issues,
+            target,
+            rel,
+            "JSON container conflicts with an unselected sibling harness"
+          );
+          continue;
+        }
+        const desired = containerOf(full, intent.object, intent.container);
+        for (const value of owner.values) {
+          if (
+            desired[value.key] !== undefined &&
+            jsonHash(desired[value.key]) !== value.valueHash
+          ) {
+            issue(
+              issues,
+              target,
+              rel,
+              `JSON value ${value.key} conflicts with an unselected sibling harness`
+            );
+          }
+        }
+        for (const value of owner.topLevel) {
+          if (
+            intent.object[value.key] !== undefined &&
+            jsonHash(intent.object[value.key]) !== value.valueHash
+          ) {
+            issue(
+              issues,
+              target,
+              rel,
+              `JSON property ${value.key} conflicts with an unselected sibling harness`
+            );
+          }
+        }
+      }
+    }
+  }
+  if (issues.length > 0) {
+    throw new Error(`install conflicts:\n${issues.sort().join("\n")}`);
+  }
+  return claims;
+};
+
+interface ClaimedOwnership {
+  artifacts: Set<string>;
+  files: Set<string>;
+  jsonTopLevel: Set<string>;
+  jsonValues: Set<string>;
+}
+
+const emptyClaimedOwnership = (): ClaimedOwnership => ({
+  artifacts: new Set(),
+  files: new Set(),
+  jsonTopLevel: new Set(),
+  jsonValues: new Set(),
+});
+
+const addTargetOwnership = async (
+  claimed: ClaimedOwnership,
+  target: OwnedTargetV2
+): Promise<void> => {
+  for (const artifact of target.artifacts) {
+    const full = await resolveSafePath(target.dir, artifact.path);
+    claimed.artifacts.add(full);
+    claimed.files.add(full);
+  }
+  for (const entry of target.json) {
+    const full = await resolveSafePath(target.dir, entry.file);
+    claimed.files.add(full);
+    for (const value of entry.values) {
+      claimed.jsonValues.add(claimKey(full, entry.container, value.key));
+    }
+    for (const value of entry.topLevel) {
+      claimed.jsonTopLevel.add(claimKey(full, value.key));
+    }
+  }
+};
+
+const maskPriorOwnership = async (
+  prior: InstalledTargetV2 | undefined,
+  claimed: ClaimedOwnership
+): Promise<InstalledTargetV2 | undefined> => {
+  if (!prior || prior.format === "legacy-v1") {
+    return prior;
+  }
+  const artifacts: OwnedArtifact[] = [];
+  for (const artifact of prior.artifacts) {
+    const full = await resolveSafePath(prior.dir, artifact.path);
+    if (!claimed.files.has(full)) {
+      artifacts.push(artifact);
+    }
+  }
+  const json: OwnedJsonContainer[] = [];
+  for (const entry of prior.json) {
+    const full = await resolveSafePath(prior.dir, entry.file);
+    if (claimed.artifacts.has(full)) {
+      continue;
+    }
+    json.push({
+      ...entry,
+      topLevel: entry.topLevel.filter(
+        (value) => !claimed.jsonTopLevel.has(claimKey(full, value.key))
+      ),
+      values: entry.values.filter(
+        (value) =>
+          !claimed.jsonValues.has(claimKey(full, entry.container, value.key))
+      ),
+    });
+  }
+  return { ...prior, artifacts, json };
+};
+
+interface VirtualFiles {
+  current: Map<string, Buffer | null>;
+  initial: Map<string, Buffer | null>;
+  modes: Map<string, 0o644 | 0o755>;
+  touched: Set<string>;
+}
+
+const createVirtualFiles = (): {
+  files: VirtualFiles;
+  readCurrent: ReadCurrent;
+} => {
+  const files: VirtualFiles = {
+    current: new Map(),
+    initial: new Map(),
+    modes: new Map(),
+    touched: new Set(),
+  };
+  const readCurrent: ReadCurrent = async (file) => {
+    if (!files.current.has(file)) {
+      const contents = await readFile(file);
+      files.initial.set(file, contents);
+      files.current.set(file, contents);
+    }
+    return files.current.get(file) ?? null;
+  };
+  return { files, readCurrent };
+};
+
+const applyPlanVirtually = async (
+  plan: { deletes: string[]; writes: Write[] },
+  files: VirtualFiles,
+  readCurrent: ReadCurrent
+): Promise<void> => {
+  for (const write of plan.writes) {
+    await readCurrent(write.file);
+    files.current.set(write.file, Buffer.from(write.contents));
+    files.touched.add(write.file);
+    if (write.mode !== undefined) {
+      files.modes.set(write.file, write.mode);
+    }
+  }
+  for (const file of plan.deletes) {
+    await readCurrent(file);
+    files.current.set(file, null);
+    files.touched.add(file);
+    files.modes.delete(file);
+  }
+};
+
+const applyVirtualFiles = async (files: VirtualFiles): Promise<void> => {
+  for (const file of [...files.touched].sort()) {
+    const initial = files.initial.get(file) ?? null;
+    const current = files.current.get(file) ?? null;
+    if (current === null) {
+      if (initial !== null) {
+        await fs.rm(file, { force: true });
+      }
+      continue;
+    }
+    const mode = files.modes.get(file);
+    if (initial === null || !initial.equals(current) || mode !== undefined) {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, current);
+      if (mode !== undefined) {
+        await fs.chmod(file, mode);
+      }
+    }
+  }
+};
+
+const planningManifestFor = (
+  manifest: ManifestV2,
+  pluginId: string,
+  selected: Set<HarnessId>
+): ManifestV2 => {
+  const plugins = Object.fromEntries(
+    Object.entries(manifest.plugins).filter(([id]) => id !== pluginId)
+  );
+  const siblings =
+    manifest.plugins[pluginId]?.targets.filter(
+      (target) => !selected.has(target.harness)
+    ) ?? [];
+  if (siblings.length > 0) {
+    let alias = `${pluginId}#soubi-siblings`;
+    while (plugins[alias] !== undefined) {
+      alias = `${alias}#`;
+    }
+    plugins[alias] = { targets: siblings };
+  }
+  return { plugins, version: 2 };
+};
+
+const addPlanningOwner = (
+  manifest: ManifestV2,
+  target: OwnedTargetV2,
+  index: number
+): void => {
+  let alias = `#soubi-batch-${index}`;
+  while (manifest.plugins[alias] !== undefined) {
+    alias = `${alias}#`;
+  }
+  manifest.plugins[alias] = { targets: [target] };
+};
+
 export const installPlugin = async (
   base: string,
   pluginId: string,
@@ -981,35 +1570,63 @@ export const installPlugin = async (
   const manifest = await readManifest(base);
   const prior = manifest.plugins[pluginId]?.targets ?? [];
   await Promise.all(prior.map((target) => validateStoredTarget(base, target)));
+  const selected = new Set(targets.map((target) => target.harness));
+  const siblings = prior.filter(
+    (target): target is OwnedTargetV2 =>
+      target.format === "owned-v2" && !selected.has(target.harness)
+  );
+  const claims = await validateBatch(base, pluginId, targets, siblings);
+  const planningManifest = planningManifestFor(manifest, pluginId, selected);
+  const { files: virtualFiles, readCurrent } = createVirtualFiles();
+  const claimed = emptyClaimedOwnership();
   const issues: string[] = [];
   const plans: TargetPlan[] = [];
-  for (const target of targets) {
-    plans.push(
-      await planTarget(
+  for (const [targetIndex, target] of targets.entries()) {
+    const originalPrior = targetFor(prior, target.harness);
+    let effectivePrior = await maskPriorOwnership(originalPrior, claimed);
+    let migratedRemoved = 0;
+    if (
+      effectivePrior?.format === "owned-v2" &&
+      path.resolve(effectivePrior.dir) !== path.resolve(target.dir)
+    ) {
+      const cleanup = await planTarget(
         base,
-        manifest,
+        planningManifest,
         pluginId,
-        target,
-        targetFor(prior, target.harness),
-        issues
-      )
+        {
+          ...target,
+          dir: effectivePrior.dir,
+          files: [],
+        },
+        effectivePrior,
+        issues,
+        readCurrent,
+        { claims, targetIndex: -1 }
+      );
+      await applyPlanVirtually(cleanup, virtualFiles, readCurrent);
+      migratedRemoved = cleanup.summary.removed;
+      effectivePrior = undefined;
+    }
+    const plan = await planTarget(
+      base,
+      planningManifest,
+      pluginId,
+      target,
+      effectivePrior,
+      issues,
+      readCurrent,
+      { claims, targetIndex }
     );
+    plan.summary.removed += migratedRemoved;
+    await applyPlanVirtually(plan, virtualFiles, readCurrent);
+    await addTargetOwnership(claimed, plan.target);
+    addPlanningOwner(planningManifest, plan.target, targetIndex);
+    plans.push(plan);
   }
   if (issues.length) {
     throw new Error(`install conflicts:\n${issues.sort().join("\n")}`);
   }
-  for (const plan of plans) {
-    for (const write of plan.writes) {
-      await fs.mkdir(path.dirname(write.file), { recursive: true });
-      await fs.writeFile(write.file, write.contents);
-      if (write.mode !== undefined) {
-        await fs.chmod(write.file, write.mode);
-      }
-    }
-    for (const file of plan.deletes) {
-      await fs.rm(file, { force: true });
-    }
-  }
+  await applyVirtualFiles(virtualFiles);
   const touched = new Set(plans.map((plan) => plan.target.harness));
   manifest.plugins[pluginId] = {
     targets: [
@@ -1039,7 +1656,8 @@ const planUninstallTarget = async (
   base: string,
   manifest: ManifestV2,
   pluginId: string,
-  target: OwnedTargetV2
+  target: OwnedTargetV2,
+  readCurrent: ReadCurrent = readFile
 ): Promise<UninstallPlan> => {
   await validateStoredTarget(base, target);
   const writes: Write[] = [];
@@ -1052,7 +1670,7 @@ const planUninstallTarget = async (
   };
   for (const artifact of target.artifacts) {
     const full = await resolveSafePath(target.dir, artifact.path);
-    const raw = await readFile(full);
+    const raw = await readCurrent(full);
     const others = findOtherArtifactOwners(
       manifest,
       pluginId,
@@ -1110,7 +1728,7 @@ const planUninstallTarget = async (
   }
   for (const ownership of target.json) {
     const full = await resolveSafePath(target.dir, ownership.file);
-    const raw = await readFile(full);
+    const raw = await readCurrent(full);
     if (raw === null) {
       continue;
     }
@@ -1213,20 +1831,20 @@ export const uninstallPlugin = async (
       `cannot safely uninstall legacy install state for ${pluginId}; reinstall the same harnesses first`
     );
   }
-  const plans = await Promise.all(
-    entry.targets.map((target) =>
-      planUninstallTarget(base, manifest, pluginId, target as OwnedTargetV2)
-    )
-  );
-  for (const plan of plans) {
-    for (const write of plan.writes) {
-      await fs.mkdir(path.dirname(write.file), { recursive: true });
-      await fs.writeFile(write.file, write.contents);
-    }
-    for (const file of plan.deletes) {
-      await fs.rm(file, { force: true });
-    }
+  const { files: virtualFiles, readCurrent } = createVirtualFiles();
+  const plans: UninstallPlan[] = [];
+  for (const target of entry.targets) {
+    const plan = await planUninstallTarget(
+      base,
+      manifest,
+      pluginId,
+      target as OwnedTargetV2,
+      readCurrent
+    );
+    await applyPlanVirtually(plan, virtualFiles, readCurrent);
+    plans.push(plan);
   }
+  await applyVirtualFiles(virtualFiles);
   delete manifest.plugins[pluginId];
   await writeManifest(base, manifest);
   return plans.map((plan) => plan.summary);

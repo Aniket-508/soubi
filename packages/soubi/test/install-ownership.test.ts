@@ -137,6 +137,320 @@ test("ownership table: managed blocks preserve surrounding and other plugins", a
   }
 });
 
+test("Cursor and Windsurf plugin blocks coexist at their shared repository root", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
+  const agents = path.join(root, "AGENTS.md");
+  try {
+    await fs.writeFile(agents, "before\n");
+    await installPlugin(root, "cursor-plugin", [
+      {
+        dir: root,
+        displayName: "Cursor",
+        files: [
+          {
+            contents: managedInstructions("cursor-plugin", "cursor"),
+            path: "AGENTS.md",
+          },
+        ],
+        harness: "cursor",
+      },
+    ]);
+    await installPlugin(root, "windsurf-plugin", [
+      {
+        dir: root,
+        displayName: "Windsurf",
+        files: [
+          {
+            contents: managedInstructions("windsurf-plugin", "windsurf"),
+            path: "AGENTS.md",
+          },
+        ],
+        harness: "windsurf",
+      },
+    ]);
+    assert.match(await read(agents), /soubi:cursor-plugin/u);
+    assert.match(await read(agents), /soubi:windsurf-plugin/u);
+
+    await uninstallPlugin(root, "cursor-plugin");
+    const afterCursor = await read(agents);
+    assert.match(afterCursor, /^before\n/u);
+    assert.doesNotMatch(afterCursor, /soubi:cursor-plugin/u);
+    assert.match(afterCursor, /soubi:windsurf-plugin/u);
+
+    await uninstallPlugin(root, "windsurf-plugin");
+    assert.equal(await read(agents), "before\n");
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("selected harnesses preflight and coalesce shared destinations as one batch", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
+  const shared = path.join(root, "shared.txt");
+  const agents = path.join(root, "AGENTS.md");
+  const first = path.join(root, "first.txt");
+  const manifest = path.join(root, ".soubi", "manifest.json");
+  const batch = (contents: string) => [
+    {
+      dir: root,
+      displayName: "Cursor",
+      files: [{ contents, path: "shared.txt" }],
+      harness: "cursor" as const,
+    },
+    {
+      dir: root,
+      displayName: "Windsurf",
+      files: [{ contents, path: "shared.txt" }],
+      harness: "windsurf" as const,
+    },
+  ];
+  try {
+    await installPlugin(root, "one", batch("shared\n"));
+    assert.equal(await read(shared), "shared\n");
+    const installed = JSON.parse(await read(manifest)) as {
+      plugins: { one: { targets: unknown[] } };
+    };
+    assert.equal(installed.plugins.one.targets.length, 2);
+    await uninstallPlugin(root, "one");
+    await assert.rejects(read(shared));
+
+    const managed = managedInstructions("one", "cursor");
+    const beforeConflictManifest = await read(manifest);
+    await assert.rejects(
+      installPlugin(root, "one", [
+        {
+          dir: root,
+          displayName: "Cursor",
+          files: [
+            { contents: "first\n", path: "first.txt" },
+            { contents: managed, path: "AGENTS.md" },
+          ],
+          harness: "cursor",
+        },
+        {
+          dir: root,
+          displayName: "Windsurf",
+          files: [
+            {
+              contents: managedInstructions("one", "windsurf"),
+              path: "AGENTS.md",
+            },
+          ],
+          harness: "windsurf",
+        },
+      ]),
+      /divergent managed blocks/u
+    );
+    await assert.rejects(read(first));
+    await assert.rejects(read(agents));
+    assert.equal(await read(manifest), beforeConflictManifest);
+
+    await assert.rejects(
+      installPlugin(root, "one", [
+        {
+          ...batch("same\n")[0]!,
+          files: [{ contents: "same\n", executable: true, path: "shared.txt" }],
+        },
+        batch("same\n")[1]!,
+      ]),
+      /executable intent/u
+    );
+
+    await assert.rejects(
+      installPlugin(root, "one", [
+        {
+          dir: root,
+          displayName: "Cursor",
+          files: [
+            {
+              contents: json({ command: "cursor" }),
+              path: ".amp/settings.json",
+            },
+          ],
+          harness: "cursor",
+        },
+        {
+          dir: root,
+          displayName: "Windsurf",
+          files: [
+            {
+              contents: json({ command: "windsurf" }),
+              path: ".amp/settings.json",
+            },
+          ],
+          harness: "windsurf",
+        },
+      ]),
+      /differing JSON value server/u
+    );
+
+    await installPlugin(root, "one", [
+      {
+        dir: root,
+        displayName: "Cursor",
+        files: [
+          {
+            contents: `${JSON.stringify({ "amp.mcpServers": { cursor: { command: "same" } } })}\n`,
+            path: ".amp/settings.json",
+          },
+        ],
+        harness: "cursor",
+      },
+      {
+        dir: root,
+        displayName: "Windsurf",
+        files: [
+          {
+            contents: `${JSON.stringify({ "amp.mcpServers": { windsurf: { command: "same" } } })}\n`,
+            path: ".amp/settings.json",
+          },
+        ],
+        harness: "windsurf",
+      },
+    ]);
+    const mergedJson = await read(path.join(root, ".amp", "settings.json"));
+    assert.match(mergedJson, /cursor/u);
+    assert.match(mergedJson, /windsurf/u);
+    await uninstallPlugin(root, "one");
+    await assert.rejects(read(path.join(root, ".amp", "settings.json")));
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("partial harness reinstall honors same-plugin sibling ownership", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
+  const shared = path.join(root, "shared.txt");
+  const manifest = path.join(root, ".soubi", "manifest.json");
+  const both = [
+    {
+      dir: root,
+      displayName: "Cursor",
+      files: [{ contents: "shared\n", path: "shared.txt" }],
+      harness: "cursor" as const,
+    },
+    {
+      dir: root,
+      displayName: "Windsurf",
+      files: [{ contents: "shared\n", path: "shared.txt" }],
+      harness: "windsurf" as const,
+    },
+  ];
+  try {
+    await installPlugin(root, "one", both);
+    const beforeManifest = await read(manifest);
+    await assert.rejects(
+      installPlugin(root, "one", [
+        {
+          ...both[0]!,
+          files: [{ contents: "diverged\n", path: "shared.txt" }],
+        },
+      ]),
+      /another plugin|shared owner|conflicts/u
+    );
+    assert.equal(await read(shared), "shared\n");
+    assert.equal(await read(manifest), beforeManifest);
+
+    await installPlugin(root, "one", [{ ...both[0]!, files: [] }]);
+    assert.equal(await read(shared), "shared\n");
+    await uninstallPlugin(root, "one");
+    await assert.rejects(read(shared));
+
+    const managed = managedInstructions("one", "shared");
+    const managedTargets = both.map((entry) => ({
+      ...entry,
+      files: [{ contents: managed, path: "AGENTS.md" }],
+    }));
+    await installPlugin(root, "one", managedTargets);
+    await assert.rejects(
+      installPlugin(root, "one", [
+        {
+          ...managedTargets[0]!,
+          files: [
+            {
+              contents: managedInstructions("one", "diverged"),
+              path: "AGENTS.md",
+            },
+          ],
+        },
+      ]),
+      /unselected sibling harness/u
+    );
+    await installPlugin(root, "one", [{ ...managedTargets[0]!, files: [] }]);
+    assert.match(await read(path.join(root, "AGENTS.md")), /soubi:one/u);
+    await uninstallPlugin(root, "one");
+    await assert.rejects(read(path.join(root, "AGENTS.md")));
+
+    const jsonTargets = both.map((entry) => ({
+      ...entry,
+      files: [
+        {
+          contents: json({ command: "shared" }),
+          path: ".amp/settings.json",
+        },
+      ],
+    }));
+    await installPlugin(root, "one", jsonTargets);
+    await assert.rejects(
+      installPlugin(root, "one", [
+        {
+          ...jsonTargets[0]!,
+          files: [
+            {
+              contents: json({ command: "diverged" }),
+              path: ".amp/settings.json",
+            },
+          ],
+        },
+      ]),
+      /unselected sibling harness/u
+    );
+    await installPlugin(root, "one", [{ ...jsonTargets[0]!, files: [] }]);
+    assert.match(
+      await read(path.join(root, ".amp", "settings.json")),
+      /shared/u
+    );
+    await uninstallPlugin(root, "one");
+    await assert.rejects(read(path.join(root, ".amp", "settings.json")));
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("owned installs migrate from the former nested harness root", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
+  const formerRoot = path.join(root, ".cursor");
+  const rel = ".cursor/commands/review.md";
+  const doubled = path.join(formerRoot, rel);
+  const corrected = path.join(root, rel);
+  try {
+    await installPlugin(root, "one", [
+      {
+        dir: formerRoot,
+        displayName: "Cursor",
+        files: [{ contents: "review\n", path: rel }],
+        harness: "cursor",
+      },
+    ]);
+    assert.equal(await read(doubled), "review\n");
+
+    await installPlugin(root, "one", [
+      {
+        dir: root,
+        displayName: "Cursor",
+        files: [{ contents: "review\n", path: rel }],
+        harness: "cursor",
+      },
+    ]);
+    await assert.rejects(read(doubled));
+    assert.equal(await read(corrected), "review\n");
+    const manifest = await read(path.join(root, ".soubi", "manifest.json"));
+    assert.match(manifest, new RegExp(`"dir": "${root}"`, "u"));
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
 test("managed markers support every exact output path and fail closed", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
   const claude = path.join(root, "CLAUDE.md");
