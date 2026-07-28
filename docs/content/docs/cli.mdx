@@ -73,7 +73,11 @@ pnpm soubi check ./my-plugin
 
 Merges compiled artifacts beneath the selected repository/install base and records hashes and provenance, never values, in its ownership manifest. Each adapter supplies its complete native path relative to that base: some use a harness directory (for example `.claude` or `.opencode`), while root-oriented adapters can span several top-level directories. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged by key: identical plugin entries are shared, while differing entries stop the whole install before anything is written. Existing user content is never silently replaced.
 
-Root `AGENTS.md` instructions use Soubi-managed blocks, so blocks from multiple plugins and arbitrary surrounding text can coexist. A changed managed block, ordinary file, or JSON key is treated as a conflict on reinstall. Malformed manifest/config/markers also abort without rewrite. Soubi makes no crash-rollback promise. Older installs must be reinstalled for the same harnesses before they can be safely uninstalled.
+Root `AGENTS.md` instructions use Soubi-managed blocks, so blocks from multiple plugins and arbitrary surrounding text can coexist. A changed managed block, ordinary file, or JSON key is treated as a conflict on reinstall. Malformed manifest/config/markers also abort without rewrite. Older installs must be reinstalled for the same harnesses before they can be safely uninstalled.
+
+Only one Soubi install, uninstall, or installed-plugin listing can run for a selected base at a time. Install and uninstall changes are staged in a private journal under `.soubi/transactions/`, then destination files are replaced atomically and `.soubi/manifest.json` is committed last. A failure before that commit rolls the destination changes back. If a process is interrupted, the next manifest-facing command claims a dead local lock and either completes cleanup or restores the before state. Recovery stops and reports the affected path instead of overwriting a destination edited after the interruption.
+
+For diagnosis, inspect `.soubi/install.lock` and `.soubi/transactions/` beneath the selected base. This local protocol does not coordinate distributed filesystems or protect against unrelated programs directly editing destinations while Soubi is running.
 
 ```bash
 pnpm soubi install ./my-plugin            # into ./

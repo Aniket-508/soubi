@@ -27,6 +27,11 @@ import type {
   OwnedJsonValue,
   OwnedTargetV2,
 } from "./install-ownership.js";
+import {
+  runInstallTransaction,
+  withInstallLock,
+} from "./install-transaction.js";
+import type { TransactionMutation } from "./install-transaction.js";
 import { resolveSafeDirectory, resolveSafePath } from "./path-safety.js";
 
 const MANIFEST_REL = ".soubi/manifest.json";
@@ -88,14 +93,8 @@ const readManifest = async (base: string): Promise<ManifestV2> => {
   return validateManifest(file, parseJsonObject(file, raw));
 };
 
-const writeManifest = async (
-  base: string,
-  manifest: ManifestV2
-): Promise<void> => {
-  const file = await resolveSafePath(base, MANIFEST_REL);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
-};
+const manifestBytes = (manifest: ManifestV2): Buffer =>
+  Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
 
 const containerOf = (
   file: string,
@@ -1461,6 +1460,7 @@ const maskPriorOwnership = async (
 interface VirtualFiles {
   current: Map<string, Buffer | null>;
   initial: Map<string, Buffer | null>;
+  initialModes: Map<string, number>;
   modes: Map<string, 0o644 | 0o755>;
   touched: Set<string>;
 }
@@ -1472,6 +1472,7 @@ const createVirtualFiles = (): {
   const files: VirtualFiles = {
     current: new Map(),
     initial: new Map(),
+    initialModes: new Map(),
     modes: new Map(),
     touched: new Set(),
   };
@@ -1480,6 +1481,10 @@ const createVirtualFiles = (): {
       const contents = await readFile(file);
       files.initial.set(file, contents);
       files.current.set(file, contents);
+      if (contents !== null) {
+        const state = await fs.stat(file);
+        files.initialModes.set(file, state.mode % 0o1000);
+      }
     }
     return files.current.get(file) ?? null;
   };
@@ -1507,25 +1512,41 @@ const applyPlanVirtually = async (
   }
 };
 
-const applyVirtualFiles = async (files: VirtualFiles): Promise<void> => {
-  for (const file of [...files.touched].sort()) {
+const virtualMutations = (
+  base: string,
+  files: VirtualFiles
+): TransactionMutation[] => {
+  const mutations: TransactionMutation[] = [];
+  for (const file of files.touched) {
     const initial = files.initial.get(file) ?? null;
     const current = files.current.get(file) ?? null;
+    const initialMode = files.initialModes.get(file);
+    const finalMode = files.modes.get(file) ?? initialMode ?? 0o644;
+    const logicalPath = path
+      .relative(path.resolve(base), path.resolve(file))
+      .split(path.sep)
+      .join("/");
     if (current === null) {
       if (initial !== null) {
-        await fs.rm(file, { force: true });
+        mutations.push({ absolutePath: file, after: null, logicalPath });
       }
       continue;
     }
-    const mode = files.modes.get(file);
-    if (initial === null || !initial.equals(current) || mode !== undefined) {
-      await fs.mkdir(path.dirname(file), { recursive: true });
-      await fs.writeFile(file, current);
-      if (mode !== undefined) {
-        await fs.chmod(file, mode);
-      }
+    if (
+      initial === null ||
+      !initial.equals(current) ||
+      initialMode !== finalMode
+    ) {
+      mutations.push({
+        absolutePath: file,
+        after: { contents: current, mode: finalMode },
+        logicalPath,
+      });
     }
   }
+  return mutations.toSorted((left, right) =>
+    left.logicalPath.localeCompare(right.logicalPath)
+  );
 };
 
 const planningManifestFor = (
@@ -1562,7 +1583,7 @@ const addPlanningOwner = (
   manifest.plugins[alias] = { targets: [target] };
 };
 
-export const installPlugin = async (
+const installPluginUnlocked = async (
   base: string,
   pluginId: string,
   targets: InstallTargetInput[]
@@ -1626,7 +1647,6 @@ export const installPlugin = async (
   if (issues.length) {
     throw new Error(`install conflicts:\n${issues.sort().join("\n")}`);
   }
-  await applyVirtualFiles(virtualFiles);
   const touched = new Set(plans.map((plan) => plan.target.harness));
   manifest.plugins[pluginId] = {
     targets: [
@@ -1634,9 +1654,33 @@ export const installPlugin = async (
       ...prior.filter((target) => !touched.has(target.harness)),
     ],
   };
-  await writeManifest(base, manifest);
+  const mutations = virtualMutations(base, virtualFiles);
+  const nextManifest = manifestBytes(manifest);
+  const currentManifest = await readFile(
+    await resolveSafePath(base, MANIFEST_REL)
+  );
+  if (
+    mutations.length > 0 ||
+    currentManifest === null ||
+    !currentManifest.equals(nextManifest)
+  ) {
+    await runInstallTransaction(
+      base,
+      "install",
+      pluginId,
+      mutations,
+      nextManifest
+    );
+  }
   return plans.map((plan) => plan.summary);
 };
+
+export const installPlugin = (
+  base: string,
+  pluginId: string,
+  targets: InstallTargetInput[]
+): Promise<InstallSummary[]> =>
+  withInstallLock(base, () => installPluginUnlocked(base, pluginId, targets));
 
 export interface UninstallSummary {
   harness: HarnessId;
@@ -1811,7 +1855,7 @@ const planUninstallTarget = async (
   return { deletes, summary, target, writes };
 };
 
-export const uninstallPlugin = async (
+const uninstallPluginUnlocked = async (
   base: string,
   pluginId: string
 ): Promise<UninstallSummary[]> => {
@@ -1844,11 +1888,26 @@ export const uninstallPlugin = async (
     await applyPlanVirtually(plan, virtualFiles, readCurrent);
     plans.push(plan);
   }
-  await applyVirtualFiles(virtualFiles);
   delete manifest.plugins[pluginId];
-  await writeManifest(base, manifest);
+  const mutations = virtualMutations(base, virtualFiles);
+  await runInstallTransaction(
+    base,
+    "uninstall",
+    pluginId,
+    mutations,
+    manifestBytes(manifest)
+  );
   return plans.map((plan) => plan.summary);
 };
 
-export const listInstalled = async (base: string): Promise<string[]> =>
+export const uninstallPlugin = (
+  base: string,
+  pluginId: string
+): Promise<UninstallSummary[]> =>
+  withInstallLock(base, () => uninstallPluginUnlocked(base, pluginId));
+
+const listInstalledUnlocked = async (base: string): Promise<string[]> =>
   Object.keys((await readManifest(base)).plugins);
+
+export const listInstalled = (base: string): Promise<string[]> =>
+  withInstallLock(base, () => listInstalledUnlocked(base));
