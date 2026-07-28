@@ -14,6 +14,11 @@ import { writeFiles } from "../src/io.js";
 
 test("artifact paths normalize portable safe segments", () => {
   assert.equal(normalizeArtifactPath(".config/file.txt"), ".config/file.txt");
+  assert.equal(normalizeArtifactPath(".cursor/mcp.json"), ".cursor/mcp.json");
+  assert.equal(
+    normalizeArtifactPath(".claude-plugin/plugin.json"),
+    ".claude-plugin/plugin.json"
+  );
   assert.equal(
     normalizeArtifactPath("nested\\child/file.txt"),
     "nested/child/file.txt"
@@ -50,22 +55,25 @@ test("artifact paths reject traversal, roots, and Windows forms on every platfor
 });
 
 test("writer rejects outside paths before changing an outside sentinel", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-path-root-"));
-  const outside = await fs.mkdtemp(
-    path.join(os.tmpdir(), "soubi-path-outside-")
-  );
-  const sentinel = path.join(outside, "sentinel.txt");
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-path-parent-"));
+  const root = path.join(parent, "root");
+  const sentinel = path.join(parent, "sentinel.txt");
+  const safeFile = path.join(root, "safe.txt");
 
   try {
+    await fs.mkdir(root);
     await fs.writeFile(sentinel, "unchanged");
     await assert.rejects(
-      writeFiles(root, [{ contents: "overwrite", path: "../sentinel.txt" }]),
+      writeFiles(root, [
+        { contents: "safe", path: "safe.txt" },
+        { contents: "overwrite", path: "../sentinel.txt" },
+      ]),
       /unsafe artifact path/u
     );
     assert.equal(await fs.readFile(sentinel, "utf-8"), "unchanged");
+    await assert.rejects(fs.access(safeFile), { code: "ENOENT" });
   } finally {
-    await fs.rm(root, { force: true, recursive: true });
-    await fs.rm(outside, { force: true, recursive: true });
+    await fs.rm(parent, { force: true, recursive: true });
   }
 });
 
