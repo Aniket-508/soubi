@@ -71,7 +71,7 @@ pnpm soubi check ./my-plugin
 
 ## `install`
 
-Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`, `.kiro`, `.amp`) **non-destructively** and records a manifest so `uninstall` can undo exactly what it wrote. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged into whatever is already there — your own MCP servers are never clobbered. On reinstall, artifacts the plugin previously owned but no longer emits are pruned; files it doesn't own are left alone.
+Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`, `.kiro`, `.amp`) **non-destructively** and records a manifest so `uninstall` can undo exactly what it wrote. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged into whatever is already there — your own MCP servers are never clobbered. Missing shared config is created. If an existing ownership manifest or shared JSON config is malformed or unreadable, install and uninstall abort without rewriting it; Soubi does not auto-repair install state. On reinstall, artifacts the plugin previously owned but no longer emits are pruned; files it doesn't own are left alone.
 
 ```bash
 pnpm soubi install ./my-plugin            # into ./
@@ -87,7 +87,7 @@ pnpm soubi install ./my-plugin --dry-run  # preview only
 
 ## `uninstall`
 
-Removes exactly what `install` wrote for a plugin, using the manifest — including pruning just the plugin's own keys out of shared JSON config.
+Removes exactly what `install` wrote for a plugin, using the manifest — including pruning just the plugin's own keys out of shared JSON config. Missing shared config is left alone; malformed or unreadable existing install state aborts without auto-repair.
 
 ```bash
 pnpm soubi uninstall --id my-plugin          # by id

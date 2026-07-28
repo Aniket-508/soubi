@@ -64,4 +64,4 @@ The generated server runs under `npx tsx`, so restrict `execute` to Node built-i
 
 ## Install-time merge
 
-`soubi install` merges id-keyed MCP config for Claude, OpenCode, Cursor, Amp, Kiro, and Droid rather than overwriting it, so hand-added servers survive installs and upgrades. `soubi uninstall` removes only the keys the plugin owns. Hermes is the exception: because its MCP configuration is global YAML, Soubi emits an explicit merge fragment and never overwrites `~/.hermes/config.yaml`. See the [CLI reference](/docs/cli#install).
+`soubi install` merges id-keyed MCP config for Claude, OpenCode, Cursor, Amp, Kiro, and Droid rather than overwriting it, so hand-added servers survive installs and upgrades. Missing config is created; malformed or unreadable existing config aborts the install or uninstall without rewrite, and Soubi does not auto-repair it. `soubi uninstall` removes only the keys the plugin owns. Hermes is the exception: because its MCP configuration is global YAML, Soubi emits an explicit merge fragment and never overwrites `~/.hermes/config.yaml`. See the [CLI reference](/docs/cli#install).

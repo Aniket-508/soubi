@@ -4,7 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { installPlugin, uninstallPlugin } from "../src/install.js";
+import {
+  installPlugin,
+  listInstalled,
+  uninstallPlugin,
+} from "../src/install.js";
 
 interface McpFile {
   "amp.mcpServers"?: Record<string, { command?: string }>;
@@ -33,6 +37,18 @@ const assertCommand = (
   assert.ok(server);
   assert.equal(server.command, expected);
 };
+
+const ampTarget = (root: string) => ({
+  dir: root,
+  displayName: "Amp",
+  files: [
+    {
+      contents: `${JSON.stringify({ "amp.mcpServers": { soubi: { command: "soubi" } } })}\n`,
+      path: ".amp/settings.json",
+    },
+  ],
+  harness: "amp" as const,
+});
 
 test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
@@ -133,6 +149,179 @@ test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () 
     assertCommand(uninstalledKiro, "existing", "kiro-existing");
     assert.equal(uninstalledDroid.soubi, undefined);
     assertCommand(uninstalledDroid, "existing", "droid-existing");
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("malformed manifests reject install, uninstall, and list without rewriting bytes", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
+  const manifest = path.join(root, ".soubi", "manifest.json");
+  const contents = "{ malformed manifest\n";
+
+  try {
+    await fs.mkdir(path.dirname(manifest), { recursive: true });
+    await fs.writeFile(manifest, contents);
+
+    await assert.rejects(
+      installPlugin(root, "test", [ampTarget(root)]),
+      /manifest\.json/u
+    );
+    assert.equal(await fs.readFile(manifest, "utf-8"), contents);
+
+    await assert.rejects(uninstallPlugin(root, "test"), /manifest\.json/u);
+    assert.equal(await fs.readFile(manifest, "utf-8"), contents);
+
+    await assert.rejects(listInstalled(root), /manifest\.json/u);
+    assert.equal(await fs.readFile(manifest, "utf-8"), contents);
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("unsupported and malformed manifest schemas reject before mutation", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
+  const manifest = path.join(root, ".soubi", "manifest.json");
+
+  try {
+    await fs.mkdir(path.dirname(manifest), { recursive: true });
+    const assertRejected = async (state: unknown): Promise<void> => {
+      const contents = `${JSON.stringify(state)}\n`;
+      await fs.writeFile(manifest, contents);
+      await assert.rejects(
+        installPlugin(root, "test", [ampTarget(root)]),
+        /manifest\.json/u
+      );
+      assert.equal(await fs.readFile(manifest, "utf-8"), contents);
+    };
+
+    await assertRejected({ plugins: {}, version: 2 });
+    await assertRejected({
+      plugins: {
+        test: { targets: [{ dir: root, files: [], harness: 1, json: [] }] },
+      },
+      version: 1,
+    });
+    await assertRejected({
+      plugins: {
+        test: {
+          targets: [
+            {
+              dir: root,
+              files: [],
+              harness: "amp",
+              json: [
+                {
+                  container: "amp.mcpServers",
+                  file: ".amp/settings.json",
+                  keys: [1],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      version: 1,
+    });
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("malformed merge destinations reject installation without rewriting bytes", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
+  const file = path.join(root, ".amp", "settings.json");
+  const contents = "{ malformed destination\n";
+
+  try {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, contents);
+
+    await assert.rejects(
+      installPlugin(root, "test", [ampTarget(root)]),
+      /settings\.json/u
+    );
+    assert.equal(await fs.readFile(file, "utf-8"), contents);
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("non-object JSON roots and merge containers reject without rewriting bytes", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
+  const file = path.join(root, ".amp", "settings.json");
+
+  try {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const assertRejected = async (contents: string): Promise<void> => {
+      await fs.writeFile(file, contents);
+      await assert.rejects(
+        installPlugin(root, "test", [ampTarget(root)]),
+        /settings\.json/u
+      );
+      assert.equal(await fs.readFile(file, "utf-8"), contents);
+    };
+
+    await assertRejected("[]\n");
+    await assertRejected('{"amp.mcpServers":[]}\n');
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("malformed shared JSON aborts uninstall before removing its manifest entry", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
+  const manifest = path.join(root, ".soubi", "manifest.json");
+  const sharedJson = path.join(root, ".amp", "settings.json");
+  const state = {
+    plugins: {
+      test: {
+        targets: [
+          {
+            dir: root,
+            files: [],
+            harness: "amp",
+            json: [
+              {
+                container: "amp.mcpServers",
+                file: ".amp/settings.json",
+                keys: ["soubi"],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    version: 1,
+  };
+  const manifestContents = `${JSON.stringify(state)}\n`;
+
+  try {
+    await fs.mkdir(path.dirname(manifest), { recursive: true });
+    await fs.mkdir(path.dirname(sharedJson), { recursive: true });
+    await fs.writeFile(manifest, manifestContents);
+    await fs.writeFile(sharedJson, "{ malformed shared JSON\n");
+
+    await assert.rejects(uninstallPlugin(root, "test"), /settings\.json/u);
+    assert.equal(await fs.readFile(manifest, "utf-8"), manifestContents);
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("missing manifest and shared config initialize normally", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
+  const sharedJson = path.join(root, ".amp", "settings.json");
+
+  try {
+    await installPlugin(root, "test", [ampTarget(root)]);
+
+    assertCommand(
+      requireServers(await readJson(sharedJson), "amp.mcpServers"),
+      "soubi",
+      "soubi"
+    );
+    assert.deepEqual(await listInstalled(root), ["test"]);
   } finally {
     await fs.rm(root, { force: true, recursive: true });
   }

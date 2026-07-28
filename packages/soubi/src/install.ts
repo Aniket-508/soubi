@@ -34,18 +34,179 @@ interface Manifest {
 
 const normalize = (p: string): string => p.split("/").join(path.sep);
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const invalidState = (file: string, detail: string): Error =>
+  new Error(`invalid install state at ${file}: ${detail}`);
+
+async function readJsonObject(
+  file: string,
+  absent: null
+): Promise<Record<string, unknown> | null>;
+async function readJsonObject(
+  file: string,
+  absent: Record<string, unknown>
+): Promise<Record<string, unknown>>;
+async function readJsonObject(
+  file: string,
+  absent: Record<string, unknown> | null
+): Promise<Record<string, unknown> | null> {
+  let raw: string;
+  try {
+    raw = await fs.readFile(file, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return absent;
+    }
+    throw new Error(
+      `cannot read JSON at ${file}: ${(error as Error).message}`,
+      {
+        cause: error,
+      }
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(
+      `cannot parse JSON at ${file}: ${(error as Error).message}`,
+      {
+        cause: error,
+      }
+    );
+  }
+  if (!isRecord(parsed)) {
+    throw invalidState(file, "expected a JSON object");
+  }
+  return parsed;
+}
+
+const parseJsonObject = (
+  file: string,
+  contents: string | Buffer
+): Record<string, unknown> => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(contents.toString());
+  } catch (error) {
+    throw new Error(
+      `cannot parse JSON at ${file}: ${(error as Error).message}`,
+      {
+        cause: error,
+      }
+    );
+  }
+  if (!isRecord(parsed)) {
+    throw invalidState(file, "expected a JSON object");
+  }
+  return parsed;
+};
+
+const readContainer = (
+  file: string,
+  object: Record<string, unknown>,
+  container: string
+): Record<string, unknown> => {
+  const value = object[container];
+  if (value === undefined) {
+    return {};
+  }
+  if (!isRecord(value)) {
+    throw invalidState(file, `expected ${container} to be a JSON object`);
+  }
+  return value;
+};
+
+const validateManifest = (
+  file: string,
+  value: Record<string, unknown>
+): Manifest => {
+  if (value.version !== 1) {
+    throw invalidState(file, "expected manifest version 1");
+  }
+  if (!isRecord(value.plugins)) {
+    throw invalidState(file, "expected plugins to be a JSON object");
+  }
+
+  const plugins: Manifest["plugins"] = {};
+  for (const [pluginId, plugin] of Object.entries(value.plugins)) {
+    if (!isRecord(plugin) || !Array.isArray(plugin.targets)) {
+      throw invalidState(
+        file,
+        `expected plugins.${pluginId}.targets to be an array`
+      );
+    }
+
+    const targets: InstalledTarget[] = plugin.targets.map((target, index) => {
+      const targetPath = `plugins.${pluginId}.targets.${index}`;
+      if (!isRecord(target)) {
+        throw invalidState(file, `expected ${targetPath} to be a JSON object`);
+      }
+      if (
+        typeof target.harness !== "string" ||
+        typeof target.dir !== "string"
+      ) {
+        throw invalidState(
+          file,
+          `expected ${targetPath} harness and dir to be strings`
+        );
+      }
+      if (!isStringArray(target.files)) {
+        throw invalidState(
+          file,
+          `expected ${targetPath}.files to be an array of strings`
+        );
+      }
+      if (!Array.isArray(target.json)) {
+        throw invalidState(file, `expected ${targetPath}.json to be an array`);
+      }
+
+      const json: OwnedJson[] = target.json.map((ownership, ownershipIndex) => {
+        const ownershipPath = `${targetPath}.json.${ownershipIndex}`;
+        if (
+          !isRecord(ownership) ||
+          typeof ownership.file !== "string" ||
+          typeof ownership.container !== "string" ||
+          !isStringArray(ownership.keys)
+        ) {
+          throw invalidState(
+            file,
+            `expected ${ownershipPath} file/container strings and keys string array`
+          );
+        }
+        return {
+          container: ownership.container,
+          file: ownership.file,
+          keys: ownership.keys,
+        };
+      });
+
+      return {
+        dir: target.dir,
+        files: target.files,
+        harness: target.harness as HarnessId,
+        json,
+      };
+    });
+    plugins[pluginId] = { targets };
+  }
+
+  return { plugins, version: 1 };
+};
+
 const readManifest = async (base: string): Promise<Manifest> => {
   const file = path.join(base, MANIFEST_REL);
-  try {
-    const raw = await fs.readFile(file, "utf-8");
-    const parsed = JSON.parse(raw) as Manifest;
-    if (parsed?.plugins) {
-      return parsed;
-    }
-  } catch {
-    void 0;
+  const parsed = await readJsonObject(file, null);
+  if (parsed === null) {
+    return { plugins: {}, version: 1 };
   }
-  return { plugins: {}, version: 1 };
+  return validateManifest(file, parsed);
 };
 
 const writeManifest = async (
@@ -79,16 +240,11 @@ const mergeJson = async (
   contents: string | Buffer
 ): Promise<string[]> => {
   const full = path.join(dir, rel);
-  const ours = JSON.parse(contents.toString());
-  const ourContainer = (ours?.[container] ?? {}) as Record<string, unknown>;
+  const ours = parseJsonObject(full, contents);
+  const ourContainer = readContainer(full, ours, container);
   const ownedKeys = Object.keys(ourContainer);
 
-  let target: Record<string, unknown> = {};
-  try {
-    target = JSON.parse(await fs.readFile(full, "utf-8"));
-  } catch {
-    target = {};
-  }
+  const target = await readJsonObject(full, {});
   for (const [k, v] of Object.entries(ours)) {
     if (k === container) {
       continue;
@@ -97,7 +253,7 @@ const mergeJson = async (
       target[k] = v;
     }
   }
-  const existing = (target[container] as Record<string, unknown>) ?? {};
+  const existing = readContainer(full, target, container);
   target[container] = { ...existing, ...ourContainer };
 
   await fs.mkdir(path.dirname(full), { recursive: true });
@@ -112,14 +268,16 @@ const removeJsonKeys = async (
   keys: string[]
 ): Promise<void> => {
   const full = path.join(dir, rel);
-  let target: Record<string, unknown>;
-  try {
-    target = JSON.parse(await fs.readFile(full, "utf-8"));
-  } catch {
+  const target = await readJsonObject(full, null);
+  if (target === null) {
     return;
   }
-  const c = target[container] as Record<string, unknown> | undefined;
-  if (c) {
+  const current = target[container];
+  if (current !== undefined && !isRecord(current)) {
+    throw invalidState(full, `expected ${container} to be a JSON object`);
+  }
+  if (current) {
+    const c = current;
     for (const key of keys) {
       c[key] = undefined;
     }
@@ -133,6 +291,64 @@ const removeJsonKeys = async (
   return remaining.length === 0
     ? fs.rm(full, { force: true })
     : fs.writeFile(full, `${JSON.stringify(target, null, 2)}\n`);
+};
+
+const preflightInstallTarget = async (
+  target: InstallTargetInput,
+  priorTarget: InstalledTarget | undefined
+): Promise<void> => {
+  const emittedJsonEntries = await Promise.all(
+    target.files.map(async (file): Promise<[string, string[]] | undefined> => {
+      const rel = normalize(file.path);
+      const container = MERGEABLE[rel];
+      if (!container) {
+        return undefined;
+      }
+      const full = path.join(target.dir, rel);
+      const ours = parseJsonObject(full, file.contents);
+      const keys = Object.keys(readContainer(full, ours, container));
+      const existing = await readJsonObject(full, {});
+      readContainer(full, existing, container);
+      return [rel, keys];
+    })
+  );
+  const emittedJson = new Map(
+    emittedJsonEntries.filter(
+      (entry): entry is [string, string[]] => entry !== undefined
+    )
+  );
+
+  await Promise.all(
+    (priorTarget?.json ?? []).map(async (oldJson) => {
+      const stale = oldJson.keys.filter(
+        (key) => !emittedJson.get(oldJson.file)?.includes(key)
+      );
+      if (stale.length === 0) {
+        return;
+      }
+      const full = path.join(target.dir, oldJson.file);
+      const existing = await readJsonObject(full, null);
+      if (existing !== null) {
+        readContainer(full, existing, oldJson.container);
+      }
+    })
+  );
+};
+
+const preflightUninstall = async (
+  targets: InstalledTarget[]
+): Promise<void> => {
+  await Promise.all(
+    targets.flatMap((target) =>
+      target.json.map(async (json) => {
+        const full = path.join(target.dir, json.file);
+        const existing = await readJsonObject(full, null);
+        if (existing !== null) {
+          readContainer(full, existing, json.container);
+        }
+      })
+    )
+  );
 };
 
 export interface InstallTargetInput {
@@ -243,6 +459,13 @@ export const installPlugin = async (
   const manifest = await readManifest(base);
   const prior = manifest.plugins[pluginId]?.targets ?? [];
 
+  await Promise.all(
+    targets.map((target) => {
+      const priorTarget = prior.find((t) => t.harness === target.harness);
+      return preflightInstallTarget(target, priorTarget);
+    })
+  );
+
   const results = await Promise.all(
     targets.map((target) => {
       const priorTarget = prior.find((t) => t.harness === target.harness);
@@ -275,6 +498,8 @@ export const uninstallPlugin = async (
   if (!entry) {
     return [];
   }
+
+  await preflightUninstall(entry.targets);
 
   const summaries = await Promise.all(
     entry.targets.map(async (target) => {
