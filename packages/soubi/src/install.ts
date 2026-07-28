@@ -757,6 +757,16 @@ const planTarget = async (
           path: rel,
         });
       } else {
+        const desiredBlockHash = sha256(managedContents!);
+        if (parsed && sha256(parsed.block) !== desiredBlockHash) {
+          issue(
+            issues,
+            input,
+            rel,
+            "unowned managed block conflicts with emitted content"
+          );
+          continue;
+        }
         const replaced = spliceManagedBlock(
           raw?.toString() ?? "",
           pluginId,
@@ -771,10 +781,7 @@ const planTarget = async (
             managedFileOrigins[0] ?? (raw === null ? "plugin" : "preexisting"),
           insertedLeadingNewline: replaced.insertedLeadingNewline,
           kind: "managed-block",
-          origin:
-            parsed && sha256(parsed.block) === sha256(managedContents!)
-              ? "preexisting"
-              : "plugin",
+          origin: parsed ? "preexisting" : "plugin",
           path: rel,
         });
       }

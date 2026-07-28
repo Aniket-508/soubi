@@ -210,6 +210,33 @@ test("managed markers support every exact output path and fail closed", async ()
   }
 });
 
+test("unowned differing managed block conflicts before any mutation", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
+  const first = path.join(root, "first.txt");
+  const agents = path.join(root, "AGENTS.md");
+  const manifest = path.join(root, ".soubi", "manifest.json");
+  const before = Buffer.from(managedInstructions("one", "old"));
+  try {
+    await fs.writeFile(agents, before);
+    await assert.rejects(
+      installPlugin(root, "one", [
+        ...target(root, "first\n", "first.txt"),
+        {
+          ...target(root, managedInstructions("one", "new"), "AGENTS.md")[0]!,
+          displayName: "Kiro",
+          harness: "kiro" as const,
+        },
+      ]),
+      /unowned managed block conflicts/u
+    );
+    assert.deepEqual(await fs.readFile(agents), before);
+    await assert.rejects(read(first));
+    await assert.rejects(read(manifest));
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
 test("managed block removal distinguishes block and containing-file provenance", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
   const missing = path.join(root, "GEMINI.md");
