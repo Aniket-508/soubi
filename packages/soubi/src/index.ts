@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { ADAPTER_BY_ID, ADAPTERS, INSTALL_DIRS } from "./adapters.js";
+import { ADAPTER_BY_ID, ADAPTERS } from "./adapters.js";
 import { compile } from "./compiler/index.js";
 import type { CompileResult } from "./compiler/index.js";
 import { registeredHarnesses, scanPlugin } from "./core/index.js";
@@ -15,6 +15,7 @@ import type {
   PortablePlugin,
 } from "./core/index.js";
 import { detectPackageManager, initPlugin, PACKAGE_MANAGERS } from "./init.js";
+import { formatInstalledPath, resolveInstallTarget } from "./install-layout.js";
 import { installPlugin, listInstalled, uninstallPlugin } from "./install.js";
 import { rimraf, writeFiles } from "./io.js";
 import { portClaudePlugin } from "./port.js";
@@ -110,9 +111,6 @@ const resolveHarnesses = (
   }
   return ids;
 };
-
-const installDirFor = (harness: string): string =>
-  INSTALL_DIRS[harness as HarnessId] ?? `.${harness}`;
 
 const loadAndCompile = async (
   options: Args["options"],
@@ -257,7 +255,7 @@ const cmdInstall = async (args: Args): Promise<number> => {
     const targets = result.outputs
       .filter((o) => !o.excluded)
       .map((o) => ({
-        dir: path.join(base, installDirFor(o.harness)),
+        dir: resolveInstallTarget(base, o.harness),
         displayName: o.displayName,
         files: o.files,
         harness: o.harness,
@@ -271,9 +269,12 @@ const cmdInstall = async (args: Args): Promise<number> => {
 
     if (dryRun) {
       for (const t of targets) {
-        console.log(`  ${t.displayName} → ${t.dir}`);
+        const targetRelative = path.relative(base, t.dir) || ".";
+        console.log(
+          `  ${t.displayName} → ${targetRelative.split(path.sep).join("/")}`
+        );
         for (const f of t.files) {
-          console.log(`      + ${f.path}`);
+          console.log(`      + ${formatInstalledPath(base, t.dir, f.path)}`);
         }
       }
       console.log("");
@@ -456,7 +457,7 @@ const cmdDev = async (args: Args): Promise<number> => {
           if (doInstall) {
             await installPlugin(cwd, plugin.config.id, [
               {
-                dir: path.join(cwd, installDirFor(out.harness)),
+                dir: resolveInstallTarget(cwd, out.harness),
                 displayName: out.displayName,
                 files: out.files,
                 harness: out.harness,

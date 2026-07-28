@@ -37,13 +37,15 @@ export const INSTALL_DIRS: Record<HarnessId, string> = {
   amp: ".",
   claude: ".claude",
   codex: ".codex",
-  copilot: ".github/copilot",
-  cursor: ".cursor",
+  // These adapters emit complete repository-relative paths spanning the root
+  // and multiple top-level directories, so their selected install root is ".".
+  copilot: ".",
+  cursor: ".",
   droid: ".factory",
   gemini: ".gemini",
   hermes: ".",
   kiro: ".",
   opencode: ".opencode",
   pi: ".pi",
-  windsurf: ".windsurf",
+  windsurf: ".",
 };

@@ -26,6 +26,8 @@ Soubi ships twelve production adapters. Every adapter emits a real artifact tree
 
 ## Native formats
 
+Representative outputs below are final paths relative to the selected install base. They are not nested beneath an additional harness directory unless that directory is part of the adapter's native path.
+
 | Harness | Representative output | Notable constraints |
 | --- | --- | --- |
 | **Claude Code** | `.claude-plugin/plugin.json`, `CLAUDE.md`, `skills/`, `agents/`, `commands/`, `hooks/hooks.json`, `.mcp.json` | Prompt/agent hook handlers fold into instructions; command hooks execute natively. |
