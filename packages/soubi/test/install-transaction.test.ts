@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion, no-await-in-loop, no-bitwise, no-unreachable-loop, promise/avoid-new, sort-keys, unicorn/no-await-expression-member, unicorn/prefer-event-target, unicorn/prefer-top-level-await */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -9,6 +10,7 @@ import { test } from "node:test";
 
 import {
   acquireInstallLock,
+  expectedFileState,
   recoverInstallTransactions,
   releaseInstallLock,
   runInstallTransaction,
@@ -17,7 +19,7 @@ import type {
   TransactionMutation,
   TransactionPhase,
 } from "../src/install-transaction.js";
-import { listInstalled } from "../src/install.js";
+import { installPlugin, listInstalled } from "../src/install.js";
 
 const manifest = (plugins: Record<string, unknown> = {}): Buffer =>
   Buffer.from(`${JSON.stringify({ plugins, version: 2 }, null, 2)}\n`);
@@ -59,11 +61,13 @@ const setup = async (): Promise<{
       {
         absolutePath: first,
         after: { contents: Buffer.from("after-first"), mode: 0o755 },
+        expected: expectedFileState(Buffer.from("before-first"), 0o640),
         logicalPath: "first.txt",
       },
       {
         absolutePath: second,
         after: { contents: Buffer.from("TOP-SECRET-STAGE"), mode: 0o644 },
+        expected: expectedFileState(null),
         logicalPath: "second.txt",
       },
     ],
@@ -109,6 +113,7 @@ test("precommit phase failures roll back every mutation and exact modes", async 
           "test",
           fixture.mutations,
           manifest({ next: { targets: [] } }),
+          expectedFileState(manifest(), 0o640),
           {
             onPhase: (event) => {
               if (
@@ -132,6 +137,148 @@ test("precommit phase failures roll back every mutation and exact modes", async 
   }
 });
 
+test("preflight changes to a destination or manifest abort without mutation", async () => {
+  const destinationChanged = await setup();
+  try {
+    await fs.writeFile(destinationChanged.first, "user-edit");
+    await fs.chmod(destinationChanged.first, 0o600);
+    await assert.rejects(
+      runInstallTransaction(
+        destinationChanged.root,
+        "install",
+        "test",
+        destinationChanged.mutations,
+        manifest({ next: { targets: [] } }),
+        expectedFileState(manifest(), 0o640)
+      ),
+      /preflight.*first\.txt/u
+    );
+    assert.equal(
+      await fs.readFile(destinationChanged.first, "utf-8"),
+      "user-edit"
+    );
+    assert.equal(await fileMode(destinationChanged.first), 0o600);
+    await assert.rejects(fs.readFile(destinationChanged.second), /ENOENT/u);
+    assert.deepEqual(
+      await fs.readFile(destinationChanged.manifestFile),
+      manifest()
+    );
+    assert.deepEqual(await transactionEntries(destinationChanged.root), []);
+  } finally {
+    await fs.rm(destinationChanged.root, { force: true, recursive: true });
+  }
+
+  const manifestChanged = await setup();
+  const userManifest = manifest({ user: { targets: [] } });
+  try {
+    await fs.writeFile(manifestChanged.manifestFile, userManifest);
+    await assert.rejects(
+      runInstallTransaction(
+        manifestChanged.root,
+        "install",
+        "test",
+        manifestChanged.mutations,
+        manifest({ next: { targets: [] } }),
+        expectedFileState(manifest(), 0o640)
+      ),
+      /preflight.*\.soubi\/manifest\.json/u
+    );
+    assert.equal(
+      await fs.readFile(manifestChanged.first, "utf-8"),
+      "before-first"
+    );
+    await assert.rejects(fs.readFile(manifestChanged.second), /ENOENT/u);
+    assert.deepEqual(
+      await fs.readFile(manifestChanged.manifestFile),
+      userManifest
+    );
+    assert.deepEqual(await transactionEntries(manifestChanged.root), []);
+  } finally {
+    await fs.rm(manifestChanged.root, { force: true, recursive: true });
+  }
+});
+
+test("Soubi internal paths and contained aliases are reserved", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-transaction-"));
+  const manifestFile = path.join(root, ".soubi", "manifest.json");
+  try {
+    await assert.rejects(
+      installPlugin(root, "adversary", [
+        {
+          dir: root,
+          displayName: "Amp",
+          files: [{ contents: "owned", path: ".soubi/owned.txt" }],
+          harness: "amp",
+        },
+      ]),
+      /reserved internal namespace/u
+    );
+    await assert.rejects(fs.readFile(manifestFile), /ENOENT/u);
+    await assert.rejects(
+      fs.readFile(path.join(root, ".soubi", "owned.txt")),
+      /ENOENT/u
+    );
+
+    const lock = await acquireInstallLock(root);
+    try {
+      const lockContents = await fs.readFile(lock.lockPath);
+      const lockMode = await fileMode(lock.lockPath);
+      await assert.rejects(
+        runInstallTransaction(
+          root,
+          "install",
+          "adversary",
+          [
+            {
+              absolutePath: lock.lockPath,
+              after: { contents: Buffer.from("replaced"), mode: 0o600 },
+              expected: expectedFileState(lockContents, lockMode),
+              logicalPath: ".soubi/install.lock",
+            },
+          ],
+          manifest({ adversary: { targets: [] } }),
+          expectedFileState(null)
+        ),
+        /reserved internal namespace/u
+      );
+      assert.deepEqual(await fs.readFile(lock.lockPath), lockContents);
+
+      const alias = path.join(root, "internal-alias");
+      await fs.symlink(".soubi", alias);
+      await assert.rejects(
+        runInstallTransaction(
+          root,
+          "install",
+          "adversary",
+          [
+            {
+              absolutePath: path.join(alias, "aliased.txt"),
+              after: { contents: Buffer.from("replaced"), mode: 0o600 },
+              expected: expectedFileState(null),
+              logicalPath: "internal-alias/aliased.txt",
+            },
+          ],
+          manifest({ adversary: { targets: [] } }),
+          expectedFileState(null)
+        ),
+        /reserved internal namespace/u
+      );
+      assert.deepEqual(await fs.readFile(lock.lockPath), lockContents);
+      await assert.rejects(
+        fs.readFile(path.join(root, ".soubi", "aliased.txt")),
+        /ENOENT/u
+      );
+    } finally {
+      await releaseInstallLock(lock);
+    }
+    await assert.rejects(
+      fs.readFile(path.join(root, ".soubi", "install.lock"))
+    );
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
 test("delete failure is unchanged and rollback can be repeated safely", async () => {
   const fixture = await setup();
   try {
@@ -145,10 +292,12 @@ test("delete failure is unchanged and rollback can be repeated safely", async ()
           {
             absolutePath: fixture.first,
             after: null,
+            expected: expectedFileState(Buffer.from("before-first"), 0o640),
             logicalPath: "first.txt",
           },
         ],
         manifest(),
+        expectedFileState(manifest(), 0o640),
         {
           onPhase: ({ phase }) => {
             if (phase === "before-delete" && !fired) {
@@ -178,6 +327,7 @@ test("journal is private, excludes payload bytes, and records manifest last", as
       "test",
       fixture.mutations,
       manifest({ next: { targets: [] } }),
+      expectedFileState(manifest(), 0o640),
       {
         onPhase: async (event) => {
           events.push(event);
@@ -255,6 +405,7 @@ test("a post-manifest cleanup failure is recognized as committed next time", asy
           "test",
           fixture.mutations,
           manifest({ next: { targets: [] } }),
+          expectedFileState(manifest(), 0o640),
           {
             onPhase: ({ phase }) => {
               if (!fired && phase === stoppedPhase) {
@@ -302,10 +453,15 @@ test("contained symlink targets are updated without replacing the link", async (
         {
           absolutePath: link,
           after: { contents: Buffer.from("after"), mode: 0o644 },
+          expected: expectedFileState(
+            Buffer.from("before"),
+            await fileMode(actual)
+          ),
           logicalPath: "linked.txt",
         },
       ],
-      manifest({ next: { targets: [] } })
+      manifest({ next: { targets: [] } }),
+      expectedFileState(manifest(), await fileMode(manifestFile))
     );
     assert.equal((await fs.lstat(link)).isSymbolicLink(), true);
     assert.equal(await fs.readFile(actual, "utf-8"), "after");
@@ -313,8 +469,19 @@ test("contained symlink targets are updated without replacing the link", async (
       root,
       "uninstall",
       "test",
-      [{ absolutePath: link, after: null, logicalPath: "linked.txt" }],
-      manifest()
+      [
+        {
+          absolutePath: link,
+          after: null,
+          expected: expectedFileState(Buffer.from("after"), 0o644),
+          logicalPath: "linked.txt",
+        },
+      ],
+      manifest(),
+      expectedFileState(
+        manifest({ next: { targets: [] } }),
+        await fileMode(manifestFile)
+      )
     );
     assert.equal((await fs.lstat(link)).isSymbolicLink(), true);
     await assert.rejects(fs.readFile(actual), /ENOENT/u);
@@ -415,19 +582,24 @@ const crashChild = async (
   const moduleUrl = new URL("../src/install-transaction.ts", import.meta.url)
     .href;
   const source = `
-    import { runInstallTransaction, withInstallLock } from ${JSON.stringify(moduleUrl)};
+    import { promises as fs } from "node:fs";
+    import { expectedFileState, runInstallTransaction, withInstallLock } from ${JSON.stringify(moduleUrl)};
     const root = ${JSON.stringify(root)};
     await withInstallLock(root, async () => {
+      const destination = root + "/crash.txt";
+      const manifestFile = root + "/.soubi/manifest.json";
       await runInstallTransaction(
         root,
         "install",
         "child",
         [{
           logicalPath: "crash.txt",
-          absolutePath: root + "/crash.txt",
+          absolutePath: destination,
+          expected: expectedFileState(await fs.readFile(destination), (await fs.stat(destination)).mode % 512),
           after: { contents: Buffer.from("after-crash"), mode: 420 }
         }],
         Buffer.from(JSON.stringify({ version: 2, plugins: { child: { targets: [] } } }, null, 2) + "\\n"),
+        expectedFileState(await fs.readFile(manifestFile), (await fs.stat(manifestFile)).mode % 512),
         { onPhase: async ({ phase }) => {
           if (phase === ${JSON.stringify(stoppedPhase)}) {
             process.stdout.write("READY\\n");
@@ -521,6 +693,99 @@ test("recovery preserves and reports a post-crash edit that matches neither snap
   }
 });
 
+test("recovery preserves a manifest matching neither snapshot", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-crash-"));
+  const manifestFile = path.join(root, ".soubi", "manifest.json");
+  const destination = path.join(root, "crash.txt");
+  const editedManifest = manifest({ user: { targets: [] } });
+  let child: ReturnType<typeof spawn> | undefined;
+  try {
+    await fs.mkdir(path.dirname(manifestFile), { recursive: true });
+    await fs.writeFile(manifestFile, manifest());
+    await fs.writeFile(destination, "before-crash");
+    child = await crashChild(root, "after-mutation");
+    child.kill("SIGKILL");
+    await once(child, "exit");
+    child = undefined;
+    await fs.writeFile(manifestFile, editedManifest);
+    await assert.rejects(
+      listInstalled(root),
+      /\.soubi\/manifest\.json.*neither/u
+    );
+    assert.equal(await fs.readFile(destination, "utf-8"), "after-crash");
+    assert.deepEqual(await fs.readFile(manifestFile), editedManifest);
+    assert.equal((await transactionEntries(root)).length, 1);
+  } finally {
+    if (child && child.exitCode === null) {
+      child.kill("SIGKILL");
+      await once(child, "exit");
+    }
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("recovery rejects journal, directory, and payload symlinks", async () => {
+  for (const topology of ["journal", "before", "payload"] as const) {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-topology-"));
+    const manifestFile = path.join(root, ".soubi", "manifest.json");
+    const destination = path.join(root, "crash.txt");
+    const outsideDirectory = path.join(root, "outside");
+    const outsideSentinel = path.join(outsideDirectory, "sentinel.txt");
+    let child: ReturnType<typeof spawn> | undefined;
+    try {
+      await fs.mkdir(path.dirname(manifestFile), { recursive: true });
+      await fs.mkdir(outsideDirectory);
+      await fs.writeFile(outsideSentinel, "outside-sentinel");
+      await fs.writeFile(manifestFile, manifest());
+      await fs.writeFile(destination, "before-crash");
+      child = await crashChild(root, "after-mutation");
+      child.kill("SIGKILL");
+      await once(child, "exit");
+      child = undefined;
+
+      const [id] = await transactionEntries(root);
+      assert.ok(id);
+      const transaction = path.join(root, ".soubi", "transactions", id);
+      const journal = path.join(transaction, "journal.json");
+      if (topology === "journal") {
+        await fs.rm(journal);
+        await fs.symlink(outsideSentinel, journal);
+      } else if (topology === "before") {
+        const before = path.join(transaction, "before");
+        await fs.rm(before, { recursive: true });
+        await fs.symlink(outsideDirectory, before);
+      } else {
+        const parsed = JSON.parse(await fs.readFile(journal, "utf-8")) as {
+          mutations: { before: { exists: boolean; file?: string } }[];
+        };
+        const beforeFile = parsed.mutations[0]?.before.file;
+        assert.ok(beforeFile);
+        const payload = path.join(transaction, "before", beforeFile);
+        await fs.rm(payload);
+        await fs.symlink(outsideSentinel, payload);
+      }
+
+      await assert.rejects(
+        recoverInstallTransactions(root),
+        /symlink|real directory|regular non-symlink/u
+      );
+      assert.equal(
+        await fs.readFile(outsideSentinel, "utf-8"),
+        "outside-sentinel"
+      );
+      assert.equal(await fs.readFile(destination, "utf-8"), "after-crash");
+      assert.deepEqual(await fs.readFile(manifestFile), manifest());
+      assert.equal((await transactionEntries(root)).length, 1);
+    } finally {
+      if (child && child.exitCode === null) {
+        child.kill("SIGKILL");
+        await once(child, "exit");
+      }
+      await fs.rm(root, { force: true, recursive: true });
+    }
+  }
+});
+
 test("unknown or multiple transaction entries fail closed", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-transaction-"));
   const transactions = path.join(root, ".soubi", "transactions");
@@ -532,8 +797,16 @@ test("unknown or multiple transaction entries fail closed", async () => {
       /unknown transaction entry/u
     );
     await fs.rm(path.join(transactions, "unknown"));
-    await fs.mkdir(path.join(transactions, "one"));
-    await fs.mkdir(path.join(transactions, "two"));
+    const invalid = path.join(transactions, "not-a-uuid");
+    await fs.mkdir(invalid);
+    await assert.rejects(
+      recoverInstallTransactions(root),
+      /directory name is not a UUID/u
+    );
+    assert.equal((await fs.lstat(invalid)).isDirectory(), true);
+    await fs.rm(invalid, { recursive: true });
+    await fs.mkdir(path.join(transactions, randomUUID()));
+    await fs.mkdir(path.join(transactions, randomUUID()));
     await assert.rejects(
       recoverInstallTransactions(root),
       /more than one unfinished transaction/u
