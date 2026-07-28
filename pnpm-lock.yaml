@@ -136,6 +136,12 @@ importers:
         specifier: workspace:*
         version: link:../../core
 
+  packages/adapters/windsurf:
+    dependencies:
+      '@soubi/core':
+        specifier: workspace:*
+        version: link:../../core
+
   packages/cli:
     dependencies:
       '@soubi/adapter-claude':
@@ -159,6 +165,9 @@ importers:
       '@soubi/adapter-pi':
         specifier: workspace:*
         version: link:../adapters/pi
+      '@soubi/adapter-windsurf':
+        specifier: workspace:*
+        version: link:../adapters/windsurf
       '@soubi/compiler':
         specifier: workspace:*
         version: link:../compiler

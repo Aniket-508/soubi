@@ -6,5 +6,5 @@ export const docsContentRoute = "/llms.mdx/docs";
 export const gitConfig = {
   branch: "main",
   repo: "soubi",
-  user: "jal-co",
+  user: "tarkaworks",
 };

@@ -30,9 +30,10 @@ pnpm soubi build --cwd examples/diff-river
 
 1. Make your change.
 2. Typecheck: `pnpm exec tsc --build packages/cli/tsconfig.json`.
-3. Verify the example still builds clean: `pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode`.
-4. Add a release entry for any user-facing change to a `@soubi/*` package with `pnpm tegami` (it writes a markdown file under `.tegami/`; see `.tegami/README.md`).
-5. Open a PR.
+3. Run the eight-harness regression suite: `pnpm test`.
+4. Verify the canonical example: `pnpm soubi check --cwd examples/diff-river`.
+5. Add a release entry for any user-facing change to a `@soubi/*` package with `pnpm tegami` (it writes a markdown file under `.tegami/`; see `.tegami/README.md`).
+6. Open a PR.
 
 ## Adding a new harness adapter
 

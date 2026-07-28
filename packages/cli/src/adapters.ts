@@ -5,15 +5,17 @@ import { cursorAdapter } from "@soubi/adapter-cursor";
 import { geminiAdapter } from "@soubi/adapter-gemini";
 import { opencodeAdapter } from "@soubi/adapter-opencode";
 import { piAdapter } from "@soubi/adapter-pi";
+import { windsurfAdapter } from "@soubi/adapter-windsurf";
 import type { HarnessAdapter, HarnessId } from "@soubi/core";
 
 export const ADAPTERS: HarnessAdapter[] = [
   claudeAdapter,
   codexAdapter,
-  opencodeAdapter,
   geminiAdapter,
+  opencodeAdapter,
   cursorAdapter,
   copilotAdapter,
+  windsurfAdapter,
   piAdapter,
 ];
 
@@ -31,4 +33,5 @@ export const INSTALL_DIRS: Record<HarnessId, string> = {
   gemini: ".gemini",
   opencode: ".opencode",
   pi: ".pi",
+  windsurf: ".windsurf",
 };

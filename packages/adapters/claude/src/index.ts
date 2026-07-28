@@ -3,8 +3,11 @@ import {
   CLAUDE_COMPONENT_HOOK_EVENTS,
   failHard,
   hookCapability,
+  json,
+  managedInstructions,
   resolveHookCommand,
   resolveHookTier,
+  rewriteArgsToZeroBased,
   toolGlueFiles,
   warnDegrade,
   warnDrop,
@@ -252,7 +255,7 @@ const emitAgents = (ctx: Ctx, plugin: PortablePlugin): void => {
       ...((override?.model ?? agent.model)
         ? { model: override?.model ?? agent.model }
         : {}),
-      ...(agent.allowedTools ? { tools: agent.allowedTools } : {}),
+      ...(agent.allowedTools ? { tools: agent.allowedTools.join(", ") } : {}),
       ...agent.frontmatter,
     };
 
@@ -274,12 +277,17 @@ const emitCommands = (ctx: Ctx, plugin: PortablePlugin): void => {
     const frontmatter: Record<string, unknown> = {
       ...(cmd.description ? { description: cmd.description } : {}),
       ...(cmd.argumentHint ? { "argument-hint": cmd.argumentHint } : {}),
-      ...(cmd.allowedTools ? { "allowed-tools": cmd.allowedTools } : {}),
+      ...(cmd.allowedTools
+        ? { "allowed-tools": cmd.allowedTools.join(" ") }
+        : {}),
       ...(override?.model ? { model: override.model } : {}),
       ...cmd.frontmatter,
     };
     ctx.files.push({
-      contents: withFrontmatter(frontmatter, cmd.instructions),
+      contents: withFrontmatter(
+        frontmatter,
+        rewriteArgsToZeroBased(cmd.instructions)
+      ),
       path: `commands/${cmd.name}.md`,
     });
     for (const asset of cmd.assets) {
@@ -296,7 +304,9 @@ const emitSkills = (ctx: Ctx, plugin: PortablePlugin): void => {
     const frontmatter: Record<string, unknown> = {
       name: skill.name,
       ...(skill.description ? { description: skill.description } : {}),
-      ...(skill.allowedTools ? { "allowed-tools": skill.allowedTools } : {}),
+      ...(skill.allowedTools
+        ? { "allowed-tools": skill.allowedTools.join(" ") }
+        : {}),
       ...skill.frontmatter,
     };
     const dir = `skills/${skill.name}`;
@@ -333,10 +343,9 @@ const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
   if (parts.length === 0) {
     return;
   }
-  const fm = plugin.instructions?.frontmatter ?? {};
   ctx.files.push({
-    contents: withFrontmatter(fm, parts.join("\n\n")),
-    path: "AGENTS.md",
+    contents: managedInstructions(plugin.config.id, parts.join("\n\n")),
+    path: "CLAUDE.md",
   });
 };
 
@@ -350,9 +359,27 @@ const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
     ...config.marketplace,
   };
   ctx.files.push({
-    contents: `${JSON.stringify(manifest, null, 2)}\n`,
+    contents: json(manifest),
     path: ".claude-plugin/plugin.json",
   });
+
+  const owner = config.marketplace?.owner;
+  if (owner) {
+    ctx.files.push({
+      contents: json({
+        name: config.id,
+        owner,
+        plugins: [
+          {
+            description: config.description,
+            name: config.id,
+            source: config.marketplace?.source ?? ".",
+          },
+        ],
+      }),
+      path: ".claude-plugin/marketplace.json",
+    });
+  }
 };
 
 export const claudeAdapter: HarnessAdapter = {

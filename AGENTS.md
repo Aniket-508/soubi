@@ -14,7 +14,8 @@ packages/
   compiler/    runs adapters, aggregates warnings/failures, enforces exclusion
   runtime/     define* / file() authoring helpers
   cli/         build · check · install · dev
-  adapters/    one package per harness (claude, codex, opencode fully built; rest stubs)
+  adapters/    production adapters for claude, codex, gemini, opencode,
+               cursor, copilot, windsurf, and pi
 examples/
   diff-river/  the canonical example plugin (alp-river-shaped)
 docs/          fumadocs (Next.js) documentation site
@@ -32,6 +33,7 @@ docs/          fumadocs (Next.js) documentation site
 ```bash
 pnpm install
 pnpm exec tsc --build packages/cli/tsconfig.json   # typecheck all TS packages
+pnpm test                                           # exercise all eight harnesses
 pnpm soubi build --cwd examples/diff-river          # build the example
 pnpm soubi check --cwd examples/diff-river          # report all problems
 pnpm docs:dev                                        # run the docs site
@@ -44,5 +46,6 @@ See `docs/content/docs/extending.mdx` (or the rendered `/docs/extending`). It's 
 ## Before you finish
 
 - `pnpm exec tsc --build packages/cli/tsconfig.json` must pass.
+- `pnpm test` must pass.
 - `pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode` should report `3 built` with no failures.
 - Add a release entry for any change to a publishable `@soubi/*` package by running `pnpm tegami` (writes a markdown file under `.tegami/`). See `.tegami/README.md` for the format.

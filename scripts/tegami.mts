@@ -25,6 +25,7 @@ const SOUBI_PACKAGES = [
   "@soubi/adapter-gemini",
   "@soubi/adapter-cursor",
   "@soubi/adapter-copilot",
+  "@soubi/adapter-windsurf",
   "@soubi/adapter-pi",
 ] as const;
 
@@ -43,7 +44,7 @@ const paper = tegami({
   ),
   plugins: [
     github({
-      repo: "jal-co/soubi",
+      repo: "tarkaworks/soubi",
       versionPr: { base: "main" },
     }),
   ],

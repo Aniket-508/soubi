@@ -45,9 +45,9 @@ The crucial rule, enforced in `@soubi/compiler`:
 
 The defaults live in `packages/core/src/capabilities.ts` as structured data — one cell per `(feature × harness)`, plus a finer per-`(hook event × harness)` map. Examples from the shipped map:
 
-- Claude Code `skill` → `support`; `tool` → `drop` (needs an MCP server).
-- Codex CLI `agent` → `degrade` (flatten into instructions); `skill` → `degrade`.
-- Pi `agent` → `unsupported-hard` (Pi has no subagent primitive — nothing to flatten to).
+- Claude Code `skill` and `tool` → `support` (tools use a generated MCP server).
+- Codex CLI `agent` and `skill` → `support` (TOML agents and Agent Skills).
+- Pi `agent` → `drop` with a named warning; `tool` → `support` through a generated extension.
 
 ### The "third state": observability-only hooks
 
@@ -81,7 +81,7 @@ onUnsupported?: "drop" | "degrade" | "fail"
 
 ### Codegen vs. static files
 
-Most adapters emit static files. **OpenCode** and **Pi** instead register hooks as TypeScript _functions_, so their adapters **codegen a plugin module** from the portable hook definitions rather than translating field names. See `packages/adapters/opencode/src/index.ts` (`renderPluginModule`) — portable `PreToolUse`/`PostToolUse`/`event` hooks become `tool.execute.before`, `tool.execute.after`, and an `event` switch in a generated `plugin/<id>.ts`. This structural difference is a first-class emission model, not an afterthought.
+Most adapters emit static files. **OpenCode** and **Pi** instead register hooks as TypeScript _functions_, so their adapters codegen plugin/extension modules from portable hook definitions rather than translating field names. See `packages/adapters/opencode/src/index.ts` (`renderPluginModule`) and `packages/adapters/pi/src/index.ts` (`renderExtension`) — portable `PreToolUse`/`PostToolUse` hooks become `tool.execute.before` / `tool.execute.after` on OpenCode and `tool_call` / `tool_result` listeners on Pi. This structural difference is a first-class emission model, not an afterthought.
 
 ---
 
@@ -142,7 +142,7 @@ export const myHarnessAdapter: HarnessAdapter = {
 };
 ```
 
-Helpers in core keep adapters uniform: `featureCapability`, `hookCapability`, `resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`, `failHard`, `withFrontmatter`. A harness that isn't implemented yet can ship as a `makeStubAdapter(...)` placeholder — a real adapter that compiles but excludes the target with a clear reason (this is how `gemini`/`cursor`/`copilot`/`pi` currently ship).
+Helpers in core keep adapters uniform: `featureCapability`, `hookCapability`, `resolveHookTier`, `applyOverride`, `recordUnsupported`, `warnDrop`, `warnDegrade`, `failHard`, and `withFrontmatter`. A third-party harness that is not implemented yet can use `makeStubAdapter(...)` to exclude itself with a clear reason; all eight built-in harnesses have concrete emitters.
 
 ### 3. Wire it into the CLI
 

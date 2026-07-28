@@ -1,5 +1,5 @@
 import { isHttpMcpServer } from "./types.js";
-import type { PortablePlugin } from "./types.js";
+import type { HarnessId, McpServerConfig, PortablePlugin } from "./types.js";
 
 export const MCP_DIR = "mcp";
 export const TOOL_SERVER_FILE = `${MCP_DIR}/tools-server.mjs`;
@@ -9,6 +9,8 @@ export const RUNTIME_SHIM_FILE = `${MCP_DIR}/_soubi_runtime.mjs`;
 export interface McpJsonOptions {
   rootVar?: string;
 }
+
+export type McpTarget = Exclude<HarnessId, "pi">;
 
 export const toolServerName = function toolServerName(
   plugin: PortablePlugin
@@ -108,36 +110,118 @@ rl.on("line", async (line) => {
 `;
 };
 
-export const buildMcpServers = function buildMcpServers(
+type HttpMcpServer = Extract<McpServerConfig, { transport: "http" }>;
+type StdioMcpServer = Exclude<McpServerConfig, { transport: "http" }>;
+
+const HTTP_SERVER_CONVERTERS: Record<
+  McpTarget,
+  (config: HttpMcpServer) => Record<string, unknown>
+> = {
+  claude: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    type: "http",
+    url: config.url,
+  }),
+  codex: (config) => ({
+    ...(config.headers ? { http_headers: config.headers } : {}),
+    url: config.url,
+  }),
+  copilot: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    type: "http",
+    url: config.url,
+  }),
+  cursor: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    url: config.url,
+  }),
+  gemini: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    httpUrl: config.url,
+  }),
+  opencode: (config) => ({
+    enabled: true,
+    ...(config.headers ? { headers: config.headers } : {}),
+    type: "remote",
+    url: config.url,
+  }),
+  windsurf: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    serverUrl: config.url,
+  }),
+};
+
+const standardStdioServer = (
+  config: StdioMcpServer,
+  target: McpTarget
+): Record<string, unknown> => ({
+  command: config.command,
+  ...(config.args ? { args: config.args } : {}),
+  ...(config.env ? { env: config.env } : {}),
+  ...(config.cwd && target !== "codex" ? { cwd: config.cwd } : {}),
+});
+
+const STDIO_SERVER_CONVERTERS: Partial<
+  Record<
+    McpTarget,
+    (config: StdioMcpServer, target: McpTarget) => Record<string, unknown>
+  >
+> = {
+  copilot: (config) => ({
+    ...standardStdioServer(config, "copilot"),
+    type: "stdio",
+  }),
+  opencode: (config) => ({
+    command: [config.command, ...(config.args ?? [])],
+    enabled: true,
+    ...(config.env ? { environment: config.env } : {}),
+    type: "local",
+  }),
+};
+
+export const convertMcpServer = function convertMcpServer(
+  config: McpServerConfig,
+  target: McpTarget
+): Record<string, unknown> {
+  if (isHttpMcpServer(config)) {
+    return HTTP_SERVER_CONVERTERS[target](config);
+  }
+  return (STDIO_SERVER_CONVERTERS[target] ?? standardStdioServer)(
+    config,
+    target
+  );
+};
+
+export const buildMcpServerMap = function buildMcpServerMap(
   plugin: PortablePlugin,
+  target: McpTarget,
   options: McpJsonOptions = {}
 ): Record<string, unknown> {
   const servers: Record<string, unknown> = {};
 
   for (const server of plugin.mcpServers) {
-    servers[server.name] = isHttpMcpServer(server.config)
-      ? {
-          type: "http",
-          url: server.config.url,
-          ...(server.config.headers ? { headers: server.config.headers } : {}),
-        }
-      : {
-          command: server.config.command,
-          ...(server.config.args ? { args: server.config.args } : {}),
-          ...(server.config.env ? { env: server.config.env } : {}),
-          ...(server.config.cwd ? { cwd: server.config.cwd } : {}),
-        };
+    servers[server.name] = convertMcpServer(server.config, target);
   }
 
   if (plugin.tools.length > 0 && plugin.toolsModule) {
     const prefix = options.rootVar ? `${options.rootVar}/` : "";
-    servers[toolServerName(plugin)] = {
-      args: ["-y", "tsx", `${prefix}${TOOL_SERVER_FILE}`],
-      command: "npx",
-    };
+    servers[toolServerName(plugin)] = convertMcpServer(
+      {
+        args: ["-y", "tsx", `${prefix}${TOOL_SERVER_FILE}`],
+        command: "npx",
+      },
+      target
+    );
   }
 
   return servers;
+};
+
+export const buildMcpServers = function buildMcpServers(
+  plugin: PortablePlugin,
+  options: McpJsonOptions = {}
+): Record<string, unknown> {
+  return buildMcpServerMap(plugin, "claude", options);
 };
 
 export const hasToolGlue = function hasToolGlue(

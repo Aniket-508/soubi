@@ -1,7 +1,7 @@
 {
   "name": "@soubi/adapter-copilot",
   "version": "0.1.0",
-  "description": "Soubi adapter for GitHub Copilot (stub; capability map defined in core).",
+  "description": "Soubi adapter for GitHub Copilot skills, prompts, custom agents, hooks, MCP, and tools.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

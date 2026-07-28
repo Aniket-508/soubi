@@ -29,6 +29,7 @@
     "@soubi/adapter-gemini": "workspace:*",
     "@soubi/adapter-opencode": "workspace:*",
     "@soubi/adapter-pi": "workspace:*",
+    "@soubi/adapter-windsurf": "workspace:*",
     "@soubi/compiler": "workspace:*",
     "@soubi/core": "workspace:*"
   }

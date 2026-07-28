@@ -1,121 +1,227 @@
-# Soubi
+<p align="center">
+  <img src="./docs/public/soubi.svg" alt="Soubi logo" height="88" />
+</p>
 
-**Author an agent-harness plugin once, as a folder of files; compile it to the native, installable artifact each coding-agent harness expects.**
+<h1 align="center">Soubi</h1>
 
-Soubi is "Next.js for agent plugins": file-based conventions, an optional-as-you-grow folder structure, a dev/watch mode, and a compiler that knows each harness's quirks. It targets Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot, and Pi.
+<p align="center">
+  <strong>Author one agent plugin as a folder of files. Compile it into the native artifacts every coding harness expects.</strong>
+</p>
 
-It is the spiritual successor to [`agent-plugin-sdk`](https://github.com/jal-co/agent-plugin-sdk) and closes that tool's documented gaps as first-class design goals — see [ARCHITECTURE.md](./ARCHITECTURE.md).
+<p align="center">
+  <a href="./docs/content/docs/getting-started.mdx">Getting started</a> ·
+  <a href="./docs/content/docs/harnesses.mdx">Harnesses</a> ·
+  <a href="./ARCHITECTURE.md">Architecture</a> ·
+  <a href="./CONTRIBUTING.md">Contributing</a>
+</p>
 
----
+Soubi is a file-based TypeScript framework for agent plugins. Skills, commands, subagents, hooks, MCP servers, custom tools, instructions, and companion files live together in one source tree; Soubi compiles them for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Windsurf, and Pi.
+
+No runtime wrapper sits between the harness and your plugin. Each adapter emits the files that harness loads natively, while structured diagnostics explain every lossy fallback or unsupported feature.
+
+```text
+one plugin folder
+        │
+        ▼
+  Soubi compiler
+        │
+        ├── Claude Code
+        ├── Codex
+        ├── Gemini CLI
+        ├── OpenCode
+        ├── Cursor
+        ├── GitHub Copilot
+        ├── Windsurf
+        └── Pi
+```
 
 ## Quick start
+
+This repository is a pnpm + Turborepo monorepo. The CLI runs directly from TypeScript source through `tsx`.
 
 ```bash
 pnpm install
 
-# build the bundled example plugin to .soubi-out/<harness>/
+# Compile the canonical example into .soubi-out/<harness>/
 pnpm soubi build --cwd examples/diff-river
 
-# report every problem across every target at once (no files written)
+# Validate every target without writing output
 pnpm soubi check --cwd examples/diff-river
 
-# install into local harness dirs (preview with --dry-run)
+# Preview a project-local install
 pnpm soubi install --cwd examples/diff-river --dry-run
 
-# watch + rebuild on save (the "feels like a framework" loop)
+# Rebuild on save; optionally install each successful build
 pnpm soubi dev --cwd examples/diff-river --install
 ```
 
-`--harness claude,codex,opencode` restricts any command to specific targets.
+Target specific harnesses with `--harness`:
 
----
-
-## The folder convention
-
-Everything is optional; add files as the plugin grows. Nothing needs manual wiring — dropping a file on disk registers it.
-
+```bash
+pnpm soubi build \
+  --cwd examples/diff-river \
+  --harness claude,codex,gemini
 ```
+
+## What you author
+
+Everything is optional. Adding a file registers it—there is no central list to keep in sync.
+
+```text
 my-plugin/
-  plugin.config.ts        # id, description, marketplace metadata, harness defaults
-  AGENTS.md               # top-level instructions (read by convention)
-  skills/
-    diff-review/
-      SKILL.md            # picked up automatically; YAML frontmatter passes through
-      reference.json      # asset — copied to harnesses that support skill-adjacent files
-  commands/
-    commit.ts             # default export = defineCommand(...)
-  agents/
-    pr-reviewer.ts        # defineAgent(...)  (or pr-reviewer.md, harness-style)
-  hooks/
-    pre-tool-use.ts       # default export = defineHook(...)
-  tools.ts                # defineTools([...]) — shared, harness-agnostic glue
+├── plugin.config.ts          id, version, metadata, harness defaults
+├── AGENTS.md                 always-on instructions
+├── skills/
+│   └── diff-review/
+│       ├── SKILL.md          Agent Skill + open frontmatter
+│       └── reference.json    skill-adjacent resource
+├── commands/
+│   └── commit.ts             defineCommand(...)
+├── agents/
+│   └── pr-reviewer.ts        defineAgent(...) or Markdown
+├── hooks/
+│   └── pre-tool-use.ts       defineHook(...)
+├── tools.ts                  shared executable tool handlers
+└── scripts/                  arbitrary pass-through files
 ```
 
-### File-based instructions (not just inline strings)
-
-Both work, and the convention needs zero wiring:
+The smallest plugin is just a config:
 
 ```ts
-// explicit file helper
-defineSkill({ instructions: file("./prompts/diff-review.md") });
+import { defineConfig } from "@soubi/runtime";
+
+export default defineConfig({
+  id: "git-helper",
+  version: "0.1.0",
+  description: "Helpers for reviewing and committing changes.",
+});
 ```
 
-```
-skills/diff-review/SKILL.md   ← just exists on disk → auto-registered
+Add an `AGENTS.md`, `SKILL.md`, or typed feature file only when the plugin needs it.
+
+## Harness support
+
+The matrix is backed by the capability map in [`packages/core/src/capabilities.ts`](./packages/core/src/capabilities.ts).
+
+| Feature | Claude | Codex | Gemini | OpenCode | Cursor | Copilot | Windsurf | Pi |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Instructions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Skills | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
+| Commands | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Subagents | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | — |
+| Hooks | ✅ | ✅ | ✅ | ✅¹ | — | ✅ | — | ✅¹ |
+| MCP servers | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Custom tools | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Assets | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+¹ OpenCode and Pi hooks are code-generated as TypeScript plugin/extension callbacks because those harnesses do not use declarative hook files.
+
+### Native output at a glance
+
+| Harness | Representative artifacts |
+| --- | --- |
+| Claude Code | `.claude-plugin/plugin.json`, `CLAUDE.md`, `skills/`, `agents/`, `commands/`, `hooks/hooks.json`, `.mcp.json` |
+| Codex | `.codex-plugin/plugin.json`, `AGENTS.md`, `skills/`, TOML `agents/`, `prompts/`, `hooks/hooks.json`, `.mcp.json` |
+| Gemini CLI | `gemini-extension.json`, `GEMINI.md`, `skills/`, TOML `commands/`, `agents/`, `hooks/hooks.json` |
+| OpenCode | `skills/`, `commands/`, `agents/`, generated `plugin/<id>.ts`, `opencode.json` |
+| Cursor | `AGENTS.md`, `.cursor/commands/`, `.cursor/mcp.json` |
+| GitHub Copilot | `.github/skills/`, `.github/prompts/`, `.github/agents/`, `.github/copilot/hooks.json`, `.vscode/mcp.json` |
+| Windsurf | `AGENTS.md`, `.windsurf/skills/`, `.windsurf/workflows/`, `mcp_config.json` |
+| Pi | `package.json` (`pi-package`), `AGENTS.md`, `skills/`, `prompts/`, generated `extension.ts` |
+
+## Explicit fallbacks
+
+Harnesses do not share one capability surface. Soubi makes every mismatch visible with one of four tiers:
+
+| Tier | Result |
+| --- | --- |
+| `support` | Emit the native representation. |
+| `degrade` | Apply a functional fallback and report a warning. |
+| `drop` | Omit that feature for that harness and report a warning. |
+| `unsupported-hard` | Exclude only that target with a named failure. |
+
+The author can override the default for a skill, agent, hook, tool, or MCP server:
+
+```ts
+defineHook({
+  event: "PreToolUse",
+  handler: { type: "command", command: "./scripts/check.sh" },
+  onUnsupported: "fail",
+});
 ```
 
-### Open / custom frontmatter
+One harness opting out never blocks the others.
 
-Unknown frontmatter fields are **passed through** to every target that tolerates them (escape hatch for harness-specific or newly-added fields):
+## Files remain first-class
+
+Instructions can stay in Markdown instead of moving into large TypeScript strings:
+
+```ts
+import { defineSkill, file } from "@soubi/runtime";
+
+export default defineSkill({
+  name: "release-check",
+  description: "Verify a release before publishing.",
+  instructions: file("./release.md"),
+});
+```
+
+Unknown frontmatter passes through to targets that tolerate it:
 
 ```yaml
 ---
-name: diff-review
-risk-tier: high # not in any fixed schema — Soubi forwards it anyway
-review-rubric: ./reference.json
+name: release-check
+risk-tier: high
+review-rubric: ./checklist.json
 ---
 ```
 
-### Assets / pass-through files
+Skill resources, command assets, scripts, and plugin-level files keep their relative paths and executable bits.
 
-Any non-`SKILL.md` file in a skill folder (or under `assets/`, or listed in `plugin.config.ts`) is shipped alongside instructions to harnesses that support skill-adjacent resources.
+## Shared tools and hooks
 
----
+Write a tool handler once:
 
-## What gets emitted (the example)
+```ts
+import { defineTools } from "@soubi/runtime";
 
-`examples/diff-river` is an alp-river-style plugin: a doctrine `AGENTS.md` re-injected at session start, three file-pattern-gated specialist subagents, a component-level subagent hook, a tool-guard hook, a prompt-type hook, a skill with a custom frontmatter field + asset, and a shared tool.
+export default defineTools([
+  {
+    name: "echo",
+    description: "Echo a message.",
+    inputSchema: {
+      type: "object",
+      properties: { message: { type: "string" } },
+      required: ["message"],
+    },
+    execute: ({ message }) => String(message),
+  },
+]);
+```
 
-Building it produces, per harness:
-
-- **Claude Code** — full plugin: `.claude-plugin/plugin.json`, `AGENTS.md`, `skills/*/SKILL.md` (+ assets), `agents/*.md`, `commands/*.md`, `hooks/hooks.json`. The subagent `Stop` hook auto-converts to `SubagentStop`; file-pattern gates and the prompt hook **degrade** into instructions; the tool **drops** (needs MCP).
-- **Codex CLI** — `AGENTS.md` (skills + subagents **flattened** in), command prompts, and a `hooks.toml` with only the **command** handlers (prompt handlers fold into guidance, since Codex skips them).
-- **OpenCode** — skills/agents/commands as files **plus a codegen'd `plugin/<id>.ts`** turning portable hooks into `tool.execute.before/after` + `event` functions, and codegen'd `tool/*.ts`.
-- **Gemini / Cursor / Copilot / Pi** — currently stub adapters: cleanly **excluded** with a named reason (their capability maps are already defined in core, so promoting them to full adapters is purely additive).
-
----
+Soubi emits an MCP stdio server for MCP-capable harnesses, a Pi `registerTool(...)` extension, and OpenCode-compatible glue. Portable `PreToolUse`/`PostToolUse` hooks similarly become native config where available and generated callbacks on code-first harnesses.
 
 ## Packages
 
-| Package | Role |
+| Package | Responsibility |
 | --- | --- |
-| `@soubi/core` | zero-dep types, capability map, file-system router, frontmatter |
-| `@soubi/compiler` | runs adapters, aggregates warnings/failures, enforces exclusion |
-| `@soubi/runtime` | `define*` / `file()` authoring helpers |
-| `@soubi/adapter-claude` · `-codex` · `-opencode` | fully-implemented adapters |
-| `@soubi/adapter-gemini` · `-cursor` · `-copilot` · `-pi` | capability-mapped stubs |
-| `@soubi/cli` | `build` · `check` · `install` · `dev` |
+| `@soubi/core` | Zero-dependency types, capability map, router, frontmatter, emission helpers |
+| `@soubi/compiler` | Adapter orchestration, diagnostics, per-target exclusion |
+| `@soubi/runtime` | `define*`, `file()`, and directory authoring helpers |
+| `@soubi/cli` | `build`, `check`, `install`, `uninstall`, `dev`, `tools`, `port`, `add-harness` |
+| `@soubi/adapter-*` | One native emitter per built-in harness |
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the fallback-tier model and how to add a new harness adapter.
-
----
+Soubi is the file-based successor to [`agent-plugin-sdk`](https://github.com/jnsahaj/agent-plugin-sdk), extended with an open router, pass-through files, author-controlled fallback tiers, codegen for code-first hook systems, and eight production adapters.
 
 ## Development
 
 ```bash
-pnpm install
-pnpm exec tsc --build packages/cli/tsconfig.json   # typecheck everything
-pnpm soubi build --cwd examples/diff-river
+pnpm test
+pnpm exec tsc --build packages/cli/tsconfig.json
+pnpm soubi check \
+  --cwd examples/diff-river \
+  --harness claude,codex,opencode
+pnpm docs:build
 ```
 
-The CLI runs directly from TypeScript source via `tsx`; no build step is needed to try it.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the repository workflow and [ARCHITECTURE.md](./ARCHITECTURE.md) for adapter internals.

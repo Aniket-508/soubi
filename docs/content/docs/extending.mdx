@@ -85,7 +85,7 @@ Core ships the helpers that keep adapters uniform: `featureCapability`, `hookCap
 <Callout type="info">
   Not ready to implement `emit()`? Ship a `makeStubAdapter(id, name, reason)` —
   a real adapter that compiles but cleanly excludes the target with a named
-  reason. That's how the four stub harnesses currently ship.
+  reason. Built-in adapters do not use this fallback.
 </Callout>
 
 ## 3. Wire it into the CLI

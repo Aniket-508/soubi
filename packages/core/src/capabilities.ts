@@ -106,19 +106,16 @@ const codexHook = (nativeName: string): HookEventCapability => ({
 const CODEX: HarnessCapabilities = {
   displayName: "Codex CLI",
   features: {
-    agent: {
-      note: "No subagent primitive; agent flattened into an instructions section.",
-      tier: "degrade",
-    },
+    agent: { note: "Emitted as a TOML agent definition.", tier: "support" },
     asset: { tier: "support" },
     command: { tier: "support" },
     hook: { tier: "support" },
     instructions: { tier: "support" },
-    mcp: { note: "Emitted into .mcp.json.", tier: "support" },
-    skill: {
-      note: "No skill primitive; skill instructions folded into AGENTS.md / a prompt file.",
-      tier: "degrade",
+    mcp: {
+      note: "Emitted as the direct map in a plugin-root .mcp.json.",
+      tier: "support",
     },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
     tool: {
       note: "Emitted as a generated MCP stdio server registered in .mcp.json.",
       tier: "support",
@@ -126,12 +123,11 @@ const CODEX: HarnessCapabilities = {
   },
   harness: "codex",
   hooks: {
-    PostToolUse: codexHook("post_tool_use"),
-    PreToolUse: codexHook("pre_tool_use"),
-    SessionEnd: codexHook("session_end"),
-    SessionStart: codexHook("session_start"),
-    Stop: codexHook("stop"),
-    UserPromptSubmit: codexHook("user_prompt_submit"),
+    PostToolUse: codexHook("PostToolUse"),
+    PreToolUse: codexHook("PreToolUse"),
+    SessionStart: codexHook("SessionStart"),
+    Stop: codexHook("Stop"),
+    UserPromptSubmit: codexHook("UserPromptSubmit"),
   },
 };
 
@@ -175,13 +171,16 @@ const OPENCODE: HarnessCapabilities = {
 const GEMINI: HarnessCapabilities = {
   displayName: "Gemini CLI",
   features: {
-    agent: { note: "Flattened into instructions.", tier: "degrade" },
+    agent: { note: "Emitted as a Markdown subagent.", tier: "support" },
     asset: { tier: "support" },
     command: { tier: "support" },
     hook: { tier: "support" },
     instructions: { tier: "support" },
-    mcp: { note: "Emitted into settings.json mcpServers.", tier: "support" },
-    skill: { note: "Folded into GEMINI.md context.", tier: "degrade" },
+    mcp: {
+      note: "Emitted in gemini-extension.json under mcpServers.",
+      tier: "support",
+    },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
     tool: {
       note: "Emitted as a generated MCP stdio server.",
       tier: "support",
@@ -215,35 +214,56 @@ const GEMINI: HarnessCapabilities = {
       nativeName: "BeforeTool",
       tier: "support",
     },
+    SessionStart: {
+      flow: "blocking",
+      handlerTypes: COMMAND_ONLY,
+      nativeName: "SessionStart",
+      tier: "support",
+    },
+    Stop: {
+      flow: "blocking",
+      handlerTypes: COMMAND_ONLY,
+      nativeName: "Stop",
+      tier: "support",
+    },
+    UserPromptSubmit: {
+      flow: "blocking",
+      handlerTypes: COMMAND_ONLY,
+      nativeName: "UserPromptSubmit",
+      tier: "support",
+    },
   },
 };
-
-const cursorHook = (nativeName: string): HookEventCapability => ({
-  flow: "blocking",
-  handlerTypes: COMMAND_ONLY,
-  nativeName,
-  tier: "support",
-});
 
 const CURSOR: HarnessCapabilities = {
   displayName: "Cursor",
   features: {
-    agent: { note: "Flattened into a rule.", tier: "degrade" },
+    agent: {
+      note: "Cursor has no portable subagent primitive; dropped.",
+      tier: "drop",
+    },
     asset: { tier: "support" },
-    command: { note: "Emitted as a rule snippet.", tier: "degrade" },
-    hook: { tier: "support" },
+    command: {
+      note: "Emitted as .cursor/commands/<name>.md.",
+      tier: "support",
+    },
+    hook: {
+      note: "Cursor's hook event model has no safe portable mapping.",
+      tier: "drop",
+    },
     instructions: { tier: "support" },
     mcp: { note: "Emitted into .cursor/mcp.json.", tier: "support" },
-    skill: { note: "Emitted as a project rule (.mdc).", tier: "degrade" },
-    tool: { tier: "drop" },
+    skill: {
+      note: "Cursor has no Agent Skills-compatible surface; dropped.",
+      tier: "drop",
+    },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
   },
   harness: "cursor",
-  hooks: {
-    PermissionRequest: cursorHook("onApprove"),
-    PostToolUse: cursorHook("onPostEdit"),
-    PreToolUse: cursorHook("onPreEdit"),
-    Stop: cursorHook("onStop"),
-  },
+  hooks: {},
 };
 
 const copilotHook = (nativeName: string): HookEventCapability => ({
@@ -256,44 +276,75 @@ const copilotHook = (nativeName: string): HookEventCapability => ({
 const COPILOT: HarnessCapabilities = {
   displayName: "GitHub Copilot",
   features: {
-    agent: { tier: "degrade" },
+    agent: { note: "Emitted as a custom agent.", tier: "support" },
     asset: { tier: "support" },
-    command: { tier: "degrade" },
+    command: { note: "Emitted as a prompt file.", tier: "support" },
     hook: { tier: "support" },
     instructions: { tier: "support" },
-    mcp: { note: "Emitted into the Copilot MCP config.", tier: "support" },
-    skill: { note: "Folded into copilot-instructions.", tier: "degrade" },
-    tool: { tier: "drop" },
+    mcp: { note: "Emitted into .vscode/mcp.json.", tier: "support" },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
   },
   harness: "copilot",
   hooks: {
-    PostToolUse: copilotHook("postToolUse"),
-    PostToolUseFailure: copilotHook("errorOccurred"),
-    PreToolUse: copilotHook("preToolUse"),
-    SessionEnd: copilotHook("sessionEnd"),
-    SessionStart: copilotHook("sessionStart"),
-    Stop: copilotHook("agentStop"),
-    SubagentStop: copilotHook("subagentStop"),
-    UserPromptSubmit: copilotHook("userPromptSubmitted"),
+    PostToolUse: copilotHook("PostToolUse"),
+    PreToolUse: copilotHook("PreToolUse"),
+    SessionStart: copilotHook("SessionStart"),
+    Stop: copilotHook("Stop"),
+    UserPromptSubmit: copilotHook("UserPromptSubmit"),
   },
+};
+
+const WINDSURF: HarnessCapabilities = {
+  displayName: "Windsurf",
+  features: {
+    agent: {
+      note: "Windsurf has no subagent primitive; dropped.",
+      tier: "drop",
+    },
+    asset: { tier: "support" },
+    command: {
+      note: "Emitted as a Windsurf workflow.",
+      tier: "support",
+    },
+    hook: {
+      note: "Windsurf has no declarative portable lifecycle hooks.",
+      tier: "drop",
+    },
+    instructions: { tier: "support" },
+    mcp: {
+      note: "Emitted into mcp_config.json; native install is global-only.",
+      tier: "support",
+    },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
+  },
+  harness: "windsurf",
+  hooks: {},
 };
 
 const PI: HarnessCapabilities = {
   displayName: "Pi",
   features: {
     agent: {
-      note: "Pi has no subagent primitive; nothing meaningful to flatten to.",
-      tier: "unsupported-hard",
+      note: "Pi has no subagent primitive; the agent is dropped with a warning.",
+      tier: "drop",
     },
     asset: { tier: "support" },
-    command: { tier: "degrade" },
+    command: { note: "Emitted as a Pi prompt template.", tier: "support" },
     hook: { note: "Codegen'd as a TypeScript extension.", tier: "support" },
     instructions: { tier: "support" },
     mcp: {
       note: "Pi has no MCP client surface; MCP servers are dropped.",
       tier: "drop",
     },
-    skill: { note: "Folded into instructions.", tier: "degrade" },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
     tool: { note: "Codegen'd as a TypeScript extension.", tier: "support" },
   },
   harness: "pi",
@@ -321,6 +372,7 @@ export const CAPABILITIES: Record<HarnessId, HarnessCapabilities> = {
   gemini: GEMINI,
   opencode: OPENCODE,
   pi: PI,
+  windsurf: WINDSURF,
 };
 
 const DROP_HOOK: HookEventCapability = {
@@ -333,7 +385,7 @@ export const applyOverride = function applyOverride(
   base: FallbackTier,
   override?: OnUnsupported
 ): FallbackTier {
-  if (!override) {
+  if (!override || base === "support") {
     return base;
   }
   switch (override) {

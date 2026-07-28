@@ -14,7 +14,8 @@
       "@soubi/adapter-gemini": ["../adapters/gemini/src/index.ts"],
       "@soubi/adapter-cursor": ["../adapters/cursor/src/index.ts"],
       "@soubi/adapter-copilot": ["../adapters/copilot/src/index.ts"],
-      "@soubi/adapter-pi": ["../adapters/pi/src/index.ts"]
+      "@soubi/adapter-pi": ["../adapters/pi/src/index.ts"],
+      "@soubi/adapter-windsurf": ["../adapters/windsurf/src/index.ts"]
     },
     "strictNullChecks": true
   },
@@ -27,7 +28,8 @@
     { "path": "../adapters/gemini" },
     { "path": "../adapters/cursor" },
     { "path": "../adapters/copilot" },
-    { "path": "../adapters/pi" }
+    { "path": "../adapters/pi" },
+    { "path": "../adapters/windsurf" }
   ],
   "include": ["src/**/*"]
 }

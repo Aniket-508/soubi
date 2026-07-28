@@ -2,6 +2,8 @@ import {
   failHard,
   hookCapability,
   isHttpMcpServer,
+  json,
+  managedInstructions,
   resolveHookCommand,
   resolveHookTier,
   TOOL_SERVER_FILE,
@@ -292,7 +294,7 @@ const emitCommands = (ctx: Ctx, plugin: PortablePlugin): void => {
     };
     ctx.files.push({
       contents: withFrontmatter(frontmatter, cmd.instructions),
-      path: `command/${cmd.name}.md`,
+      path: `commands/${cmd.name}.md`,
     });
   }
 };
@@ -317,7 +319,7 @@ const emitAgents = (ctx: Ctx, plugin: PortablePlugin): void => {
     };
     ctx.files.push({
       contents: withFrontmatter(frontmatter, body),
-      path: `agent/${agent.name}.md`,
+      path: `agents/${agent.name}.md`,
     });
   }
 };
@@ -329,7 +331,7 @@ const emitSkills = (ctx: Ctx, plugin: PortablePlugin): void => {
       ...(skill.description ? { description: skill.description } : {}),
       ...skill.frontmatter,
     };
-    const dir = `skill/${skill.name}`;
+    const dir = `skills/${skill.name}`;
     ctx.files.push({
       contents: withFrontmatter(frontmatter, skill.instructions),
       path: `${dir}/SKILL.md`,
@@ -361,10 +363,7 @@ const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
     return;
   }
   ctx.files.push({
-    contents: withFrontmatter(
-      plugin.instructions?.frontmatter ?? {},
-      parts.join("\n\n")
-    ),
+    contents: managedInstructions(plugin.config.id, parts.join("\n\n")),
     path: "AGENTS.md",
   });
 };
@@ -379,6 +378,16 @@ export const opencodeAdapter: HarnessAdapter = {
       warnings: [],
     };
 
+    ctx.files.push({
+      contents: json({
+        compatibility: "opencode",
+        description: plugin.config.description,
+        name: plugin.config.id,
+        skills: plugin.skills.map((skill) => skill.name),
+        version: plugin.config.version ?? "0.0.0",
+      }),
+      path: "aps.json",
+    });
     emitSkills(ctx, plugin);
     emitAgents(ctx, plugin);
     emitCommands(ctx, plugin);

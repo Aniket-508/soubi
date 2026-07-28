@@ -9,6 +9,7 @@
     "check": "ultracite check",
     "typecheck": "turbo run typecheck types:check",
     "lint": "ultracite check",
+    "test": "tsx --test tests/**/*.test.ts",
     "fix": "ultracite fix",
     "format": "ultracite fix",
     "soubi": "tsx packages/cli/src/index.ts",

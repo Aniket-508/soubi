@@ -1,7 +1,7 @@
 {
   "name": "@soubi/adapter-pi",
   "version": "0.1.0",
-  "description": "Soubi adapter for Pi (stub; codegen-only, no subagents).",
+  "description": "Soubi adapter for Pi packages, skills, prompts, extension hooks, and custom tools.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

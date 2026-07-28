@@ -12,7 +12,8 @@
       "@soubi/adapter-opencode": ["packages/adapters/opencode/src/index.ts"],
       "@soubi/adapter-cursor": ["packages/adapters/cursor/src/index.ts"],
       "@soubi/adapter-copilot": ["packages/adapters/copilot/src/index.ts"],
-      "@soubi/adapter-pi": ["packages/adapters/pi/src/index.ts"]
+      "@soubi/adapter-pi": ["packages/adapters/pi/src/index.ts"],
+      "@soubi/adapter-windsurf": ["packages/adapters/windsurf/src/index.ts"]
     },
     "strictNullChecks": true
   },

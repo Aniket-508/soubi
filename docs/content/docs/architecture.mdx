@@ -17,8 +17,7 @@ plugin folder ─► core/router ─► PortablePlugin ─► compiler ─► ad
 | `@soubi/core` | Zero-dependency. Owns the portable type model (`PortablePlugin`), the [capability map](/docs/capability-map), the [file-system router](/docs/folder-conventions), and a hand-rolled frontmatter parser. |
 | `@soubi/compiler` | Runs a `PortablePlugin` through each requested adapter's `emit()`, aggregates warnings/failures, and enforces the exclusion rule. |
 | `@soubi/runtime` | The `define*` and `file()` authoring helpers. |
-| `@soubi/adapter-claude` · `-codex` · `-opencode` | Fully-implemented adapters. |
-| `@soubi/adapter-gemini` · `-cursor` · `-copilot` · `-pi` | Capability-mapped stubs. |
+| `@soubi/adapter-*` | Eight production adapters: Claude, Codex, Gemini, OpenCode, Cursor, Copilot, Windsurf, and Pi. |
 | `@soubi/cli` | `build` · `check` · `install` · `dev`. |
 
 ## The adapter contract
@@ -41,6 +40,6 @@ interface HarnessAdapter {
 
 ## Codegen vs. static files
 
-Most adapters emit static files. **OpenCode** and **Pi** instead register hooks as TypeScript _functions_, so their adapters **codegen a plugin module** from the portable hook definitions rather than translating field names. A portable `PreToolUse` command hook becomes a `tool.execute.before` function in a generated `plugin/<id>.ts`. This structural difference is a first-class emission model.
+Most adapters emit static files. **OpenCode** and **Pi** instead register hooks as TypeScript _functions_, so their adapters **codegen plugin/extension modules** from portable hook definitions rather than translating field names. A portable `PreToolUse` command hook becomes `tool.execute.before` on OpenCode and a `tool_call` listener on Pi. This structural difference is a first-class emission model.
 
 See [Extending Soubi](/docs/extending) for how to add a new adapter.

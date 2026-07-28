@@ -5,6 +5,7 @@ export type HarnessId =
   | "opencode"
   | "cursor"
   | "copilot"
+  | "windsurf"
   | "pi";
 
 export const ALL_HARNESSES: readonly HarnessId[] = [
@@ -14,6 +15,7 @@ export const ALL_HARNESSES: readonly HarnessId[] = [
   "opencode",
   "cursor",
   "copilot",
+  "windsurf",
   "pi",
 ] as const;
 

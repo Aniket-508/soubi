@@ -21,23 +21,23 @@ The repo ships an `examples/diff-river` plugin — a multi-subagent diff-review 
 pnpm soubi build --cwd examples/diff-river
 ```
 
-This writes one artifact tree per target into `examples/diff-river/.soubi-out/<harness>/`.
+This writes one native artifact tree per target into `examples/diff-river/.soubi-out/<harness>/`.
 
 ```text
 Soubi · diff-river
 
-  Claude Code      9 files
-  Codex CLI        4 files
-  OpenCode         9 files
-  Gemini CLI       excluded
+  Claude Code      14 files
+  Codex CLI        15 files
+  Gemini CLI       13 files
   ...
-  Summary: 3 built · 4 excluded · 12 warnings
+  Summary: 8 built · 46 warnings
 ```
 
-<Callout title="Why are some targets excluded?">
-  Gemini, Cursor, Copilot, and Pi currently ship as capability-mapped stubs.
-  They're cleanly excluded with a named reason rather than emitting a hollow,
-  broken plugin. See [Fallback tiers](/docs/fallback-tiers).
+<Callout title="Warnings are expected">
+  The example deliberately uses subagents, scoped hooks, and MCP so the output
+  demonstrates real capability gaps. Cursor, Windsurf, and Pi omit features they
+  cannot represent and report each omission; every target still builds. See
+  [Fallback tiers](/docs/fallback-tiers).
 </Callout>
 
 ## The four commands
