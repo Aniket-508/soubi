@@ -63,7 +63,7 @@ Add `--strict` to exit non-zero when any target is excluded.
 
 ## `check`
 
-Validates and reports **every** problem across **every** target at once (ap-sdk-style) — without writing files. Exits non-zero only when there are real failures (`unsupported-hard` exclusions).
+Validates and reports **every** problem across **every** target at once without writing files. Exits non-zero only when there are real failures (`unsupported-hard` exclusions).
 
 ```bash
 pnpm soubi check ./my-plugin
@@ -122,7 +122,7 @@ pnpm soubi add-harness windsurf --name "Windsurf"
 
 ## `dev`
 
-Watches the plugin folder and rebuilds on save — the "feels like a framework" loop ap-sdk lacks.
+Watches the plugin folder and rebuilds on save for immediate feedback while authoring.
 
 ```bash
 pnpm soubi dev ./my-plugin --install

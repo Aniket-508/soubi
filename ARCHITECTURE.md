@@ -24,13 +24,13 @@ plugin folder ──► core/router ──► PortablePlugin ──► compiler 
 
 Only `soubi` is published. The other workspaces stay private so their boundaries remain useful for development without becoming separate installation or versioning concerns for users.
 
-The router is the "app-router": dropping `skills/diff-review/SKILL.md` on disk registers a skill with zero manual wiring, exactly like `app/about/page.tsx` registers a route. Authoring TypeScript files (`commands/commit.ts`) are loaded by dynamic `import()`, which is why the CLI runs under `tsx`.
+The router treats the filesystem as the registration layer: dropping `skills/diff-review/SKILL.md` on disk registers a skill with zero manual wiring. Authoring TypeScript files (`commands/commit.ts`) are loaded by dynamic `import()`, which is why the CLI runs under `tsx`.
 
 ---
 
 ## The fallback-tier model
 
-This is the core differentiator from ap-sdk, whose only behavior was a single ambiguous "emit a BuildWarning and keep going." Soubi declares, **per portable feature × per harness**, one of four dispositions:
+Soubi declares one explicit disposition for every **portable feature × harness** pair:
 
 | Tier | Meaning | What the compiler does |
 | --- | --- | --- |
@@ -152,10 +152,10 @@ Add the import to `packages/cli/src/adapters.ts` (`ADAPTERS` array and `INSTALL_
 
 ---
 
-## Why the split (vs. ap-sdk)
+## Why the split
 
 - **Data-driven capabilities.** Harness surfaces change constantly. Teaching Soubi about a change is usually a one-line edit to a capability cell, not an adapter rewrite.
-- **Per-feature, per-harness, author-overridable tiers** replace ap-sdk's single global "warn and keep going," so silent hollow-shell installs become explicit, named exclusions.
+- **Per-feature, per-harness, author-overridable tiers** make lossy behavior explicit and turn load-bearing incompatibilities into named target exclusions.
 - **File-system conventions + codegen** mean authors write plugins the way they think about them (folders of files), and harnesses with functional hook models (OpenCode, Pi) still get correct artifacts.
 
 > ⚠️ **Capability data is a snapshot.** The values in `capabilities.ts` are a "verified-as-of" seed. Harness hook surfaces in particular change frequently; reconfirm against each harness's official docs before a release. The map is deliberately the _single source of truth_ so this reverification is localized.

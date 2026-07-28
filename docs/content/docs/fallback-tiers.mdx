@@ -1,9 +1,9 @@
 ---
 title: Fallback tiers
-description: The four-tier model that replaces ap-sdk's single ambiguous "warn and keep going" with explicit, per-feature, author-overridable semantics.
+description: Explicit, per-feature, author-overridable behavior for every harness.
 ---
 
-This is the core differentiator from ap-sdk, whose only behavior was a single ambiguous _"emit a warning and keep going."_ Soubi declares, **per portable feature × per harness**, one of four dispositions.
+Soubi declares one of four dispositions for every **portable feature × harness** pair.
 
 ## The four tiers
 
@@ -55,4 +55,4 @@ Use `'fail'` for load-bearing behavior; use `'degrade'` / `'drop'` to soften an 
 
 ## Why this matters
 
-ap-sdk's single policy meant a feature that couldn't be represented either vanished silently or produced a plugin that _looked_ installed but didn't work as intended. Soubi's tiers make the outcome explicit and, critically, **author-controllable** per feature.
+Without explicit fallback behavior, an unsupported feature can disappear silently or leave a plugin looking installed while behaving incorrectly. Soubi makes the outcome visible and **author-controllable** per feature.

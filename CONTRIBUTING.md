@@ -1,55 +1,30 @@
 # Contributing to Soubi
 
-Thanks for helping build Soubi! This is a pnpm + Turborepo monorepo.
+Thanks for helping build Soubi.
 
-## Setup
+Start with [DEVELOPMENT.md](./DEVELOPMENT.md) for local setup, repository structure, verification commands, architecture rules, and release entries.
 
-```bash
-pnpm install
-```
+## Contribution workflow
 
-The CLI runs from TypeScript source via `tsx`, so you can try changes immediately without a build step:
+1. Create a focused change with tests or documentation where appropriate.
+2. Run the required verification listed in [DEVELOPMENT.md](./DEVELOPMENT.md#required-verification).
+3. Add a Tegami release entry for user-facing changes to the published `soubi` package.
+4. Open a pull request that explains the problem, the chosen approach, and any compatibility implications.
 
-```bash
-pnpm soubi build --cwd examples/diff-river
-```
+## Pull requests
 
-## Project layout
+- Keep unrelated changes out of the same pull request.
+- Update tests when behavior changes.
+- Update the README or documentation when the public workflow changes.
+- Call out fallback-tier or native-output changes for each affected harness.
+- Never include generated `.soubi-out/`, package tarballs, or local environment files.
 
-| Path                  | What                                                |
-| --------------------- | --------------------------------------------------- |
-| `packages/core`       | Zero-dep types, capability map, router, frontmatter |
-| `packages/compiler`   | Adapter orchestration + exclusion rules             |
-| `packages/runtime`    | `define*` / `file()` authoring helpers              |
-| `packages/cli`        | `init` · `build` · `check` · `install` · `dev`      |
-| `packages/adapters/*` | One package per harness                             |
-| `examples/diff-river` | Canonical example plugin                            |
-| `docs`                | Fumadocs documentation site                         |
+## Harness changes
 
-## Workflow
+The capability map in `packages/core/src/capabilities.ts` is the source of truth. Declare support there before implementing emission in an adapter, and cover both native output and fallback behavior with regression tests.
 
-1. Make your change.
-2. Typecheck: `pnpm exec tsc --build packages/cli/tsconfig.json`.
-3. Run the eight-harness regression suite: `pnpm test`.
-4. Verify the canonical example: `pnpm soubi check --cwd examples/diff-river`.
-5. Add a release entry for any user-facing change to a publishable Soubi package with `pnpm tegami` (it writes a markdown file under `.tegami/`; see `.tegami/README.md`).
-6. Open a PR.
+See [Extending Soubi](./docs/content/docs/extending.mdx) for the complete adapter workflow.
 
-## Adding a new harness adapter
+## Documentation
 
-Two steps — declare capabilities in `packages/core/src/capabilities.ts`, then implement `emit()` in a new `packages/adapters/<id>` package and register it in `packages/cli/src/adapters.ts`. Full guide: [`/docs/extending`](./docs/content/docs/extending.mdx).
-
-## Editing docs
-
-```bash
-pnpm docs:dev
-```
-
-Docs live in `docs/content/docs/*.mdx`. Sidebar ordering is controlled by `docs/content/docs/meta.json`.
-
-## Conventions
-
-- Keep `packages/core` dependency-free.
-- Keep internal workspaces private; `soubi` is the only published package.
-- The capability map is the single source of truth — don't special-case inside adapters.
-- Every feature × harness pair must resolve to an explicit fallback tier.
+Documentation lives in `docs/content/docs/*.mdx`, with navigation ordering in `docs/content/docs/meta.json`. Preview changes with `pnpm docs:dev` and verify them with `pnpm docs:build`.

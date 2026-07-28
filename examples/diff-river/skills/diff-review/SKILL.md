@@ -5,10 +5,8 @@ allowed-tools:
   - Read
   - Grep
   - Bash
-# Non-trivial custom frontmatter field — not part of any fixed SDK schema.
-# ap-sdk would drop this; Soubi passes it through to every target that tolerates
-# unknown SKILL.md frontmatter (OpenCode's docs confirm unknown fields are
-# silently ignored, so passthrough is safe).
+# Soubi preserves this custom field for targets that tolerate unknown
+# SKILL.md frontmatter.
 risk-tier: high
 review-rubric: ./reference.json
 ---
