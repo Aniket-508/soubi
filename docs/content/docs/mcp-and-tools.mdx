@@ -43,6 +43,16 @@ These are emitted natively per target:
 | Kiro CLI       | `.kiro/settings/mcp.json` (`mcpServers`)            |
 | Amp            | `.amp/settings.json` (`amp.mcpServers`)             |
 | Factory Droid  | plugin-root `mcp.json` (`mcpServers`)               |
+| OMP            | dropped with a warning — no native MCP client       |
+| Devin CLI      | plugin-root `mcp_config.json` (`mcpServers`)        |
+| Kimi Code CLI  | `kimi.plugin.json` (`mcpServers`)                   |
+| Qoder CLI      | `.mcp.json` (`mcpServers`)                          |
+| Kilo Code CLI  | `kilo.json` (`mcp`, as `local`/`remote`)            |
+| MastraCode     | `.mastracode/mcp.json` (`mcpServers`)               |
+| Grok CLI       | plugin-root `.mcp.json` (`mcpServers`)              |
+| Antigravity    | plugin-root `mcp_config.json` (`mcpServers`)        |
+| Maki           | `mcp.toml` (`[mcp.<name>]`)                         |
+| Herdr          | dropped with a warning — Herdr is not an MCP client |
 
 ## Tools become a generated MCP server
 
@@ -52,7 +62,7 @@ Custom tools (`tools.ts`) carry a real `execute` function. Because a live functi
 2. generates `mcp/tools-server.mjs` — a minimal MCP stdio server (newline- delimited JSON-RPC 2.0) that imports the module and dispatches `tools/call` to your `execute`,
 3. registers that server in the target's MCP config as `<plugin-id>-tools`.
 
-MCP-capable harnesses launch that generated server. Pi and Amp register tools through generated TypeScript extensions/plugins; Hermes registers native Python plugin tools backed by a generated Node runner. Run a tool locally to test:
+MCP-capable harnesses launch that generated server. Pi, OMP, and Amp register tools through generated TypeScript extensions/plugins; Hermes uses its native Python plugin API, and Maki uses its native Lua plugin API. Herdr explicitly drops model-callable tools because its actions are user-invoked multiplexer controls. Run a tool locally to test:
 
 ```bash
 pnpm soubi tools ./my-plugin --call diff-stats --args '{"base":"main"}'
@@ -64,4 +74,4 @@ The generated server runs under `npx tsx`, so restrict `execute` to Node built-i
 
 ## Install-time merge
 
-`soubi install` merges id-keyed MCP config for Claude, OpenCode, Cursor, Amp, Kiro, and Droid rather than overwriting it, so hand-added servers survive installs and upgrades. Identical entries can be shared by plugins; a differing entry is an actionable install conflict and is never overwritten. Reinstall refuses user-edited generated values, and uninstall preserves pre-existing, shared, and edited keys while reporting a preserved count. Malformed state aborts without rewrite; reinstall legacy installs for the same harnesses before uninstalling. Hermes is the exception: because its MCP configuration is global YAML, Soubi emits an explicit merge fragment and never overwrites `~/.hermes/config.yaml`. See the [CLI reference](/docs/cli#install).
+`soubi install` merges id-keyed MCP config for Claude, OpenCode, Cursor, Qoder, Kilo, MastraCode, Amp, Kiro, and Droid rather than overwriting it, so hand-added servers survive installs and upgrades. Identical entries can be shared by plugins; a differing entry is an actionable install conflict and is never overwritten. Reinstall refuses user-edited generated values, and uninstall preserves pre-existing, shared, and edited keys while reporting a preserved count. Malformed state aborts without rewrite; reinstall legacy installs for the same harnesses before uninstalling. Hermes is the exception: because its MCP configuration is global YAML, Soubi emits an explicit merge fragment and never overwrites `~/.hermes/config.yaml`. See the [CLI reference](/docs/cli#install).

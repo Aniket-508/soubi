@@ -10,7 +10,17 @@ export type HarnessId =
   | "hermes"
   | "kiro"
   | "amp"
-  | "droid";
+  | "droid"
+  | "omp"
+  | "devin"
+  | "kimi"
+  | "qoder"
+  | "kilo"
+  | "mastracode"
+  | "grok"
+  | "antigravity"
+  | "maki"
+  | "herdr";
 
 export const ALL_HARNESSES: readonly HarnessId[] = [
   "claude",
@@ -25,6 +35,16 @@ export const ALL_HARNESSES: readonly HarnessId[] = [
   "kiro",
   "amp",
   "droid",
+  "omp",
+  "devin",
+  "kimi",
+  "qoder",
+  "kilo",
+  "mastracode",
+  "grok",
+  "antigravity",
+  "maki",
+  "herdr",
 ] as const;
 
 export type FeatureKind =

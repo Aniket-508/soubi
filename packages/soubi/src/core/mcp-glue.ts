@@ -10,7 +10,7 @@ export interface McpJsonOptions {
   rootVar?: string;
 }
 
-export type McpTarget = Exclude<HarnessId, "pi">;
+export type McpTarget = Exclude<HarnessId, "pi" | "omp" | "herdr" | "maki">;
 
 export const toolServerName = function toolServerName(
   plugin: PortablePlugin
@@ -121,6 +121,10 @@ const HTTP_SERVER_CONVERTERS: Record<
     ...(config.headers ? { headers: config.headers } : {}),
     url: config.url,
   }),
+  antigravity: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    serverUrl: config.url,
+  }),
   claude: (config) => ({
     ...(config.headers ? { headers: config.headers } : {}),
     type: "http",
@@ -139,6 +143,10 @@ const HTTP_SERVER_CONVERTERS: Record<
     ...(config.headers ? { headers: config.headers } : {}),
     url: config.url,
   }),
+  devin: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    url: config.url,
+  }),
   droid: (config) => ({
     ...(config.headers ? { headers: config.headers } : {}),
     url: config.url,
@@ -147,12 +155,30 @@ const HTTP_SERVER_CONVERTERS: Record<
     ...(config.headers ? { headers: config.headers } : {}),
     httpUrl: config.url,
   }),
+  grok: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    url: config.url,
+  }),
   hermes: (config) => ({
     ...(config.headers ? { headers: config.headers } : {}),
     transport: "http",
     url: config.url,
   }),
+  kilo: (config) => ({
+    enabled: true,
+    ...(config.headers ? { headers: config.headers } : {}),
+    type: "remote",
+    url: config.url,
+  }),
+  kimi: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    url: config.url,
+  }),
   kiro: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
+    url: config.url,
+  }),
+  mastracode: (config) => ({
     ...(config.headers ? { headers: config.headers } : {}),
     url: config.url,
   }),
@@ -160,6 +186,10 @@ const HTTP_SERVER_CONVERTERS: Record<
     enabled: true,
     ...(config.headers ? { headers: config.headers } : {}),
     type: "remote",
+    url: config.url,
+  }),
+  qoder: (config) => ({
+    ...(config.headers ? { headers: config.headers } : {}),
     url: config.url,
   }),
   windsurf: (config) => ({
@@ -187,6 +217,12 @@ const STDIO_SERVER_CONVERTERS: Partial<
   copilot: (config) => ({
     ...standardStdioServer(config, "copilot"),
     type: "stdio",
+  }),
+  kilo: (config) => ({
+    command: [config.command, ...(config.args ?? [])],
+    enabled: true,
+    ...(config.env ? { environment: config.env } : {}),
+    type: "local",
   }),
   opencode: (config) => ({
     command: [config.command, ...(config.args ?? [])],

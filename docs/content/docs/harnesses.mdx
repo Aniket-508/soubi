@@ -1,9 +1,9 @@
 ---
 title: Harnesses
-description: The twelve built-in targets, their native output formats, and the constraints Soubi models explicitly.
+description: The twenty-two built-in targets, their native output formats, and the constraints Soubi models explicitly.
 ---
 
-Soubi ships twelve production adapters. Every adapter emits a real artifact tree; none of the built-in targets is a placeholder or stub.
+Soubi ships twenty-two production adapters. Every adapter emits a loadable native artifact tree or a documented, explicit degradation; none is a placeholder or a silent no-op.
 
 ## Feature support at a glance
 
@@ -18,9 +18,20 @@ Soubi ships twelve production adapters. Every adapter emits a real artifact tree
 | tool | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | asset | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
+| Feature | OMP | Devin | Kimi | Qoder | Kilo | MastraCode | Grok | Antigravity | Maki | Herdr |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| instructions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ | ✅ | ✅ | ◐ |
+| skill | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ | ◐ |
+| command | ✅ | ◐ | ✅ | ✅ | ✅ | ✅ | ◐ | ◐ | ✅ | ◐ |
+| agent | ◐ | ✅ | ◐ | ✅ | ✅ | ◐ | ✅ | ✅ | ◐ | ◐ |
+| hook | ✅¹ | ✅ | ✅ | ✅ | ✅¹ | ✅ | ✅ | ✅ | ◐ | — |
+| MCP | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| tool | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| asset | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
 ✅ native or lossless generated support · ◐ functional degradation with a structured warning · — dropped with a structured warning
 
-¹ OpenCode, Pi, and Amp use generated TypeScript callbacks instead of declarative hook files.
+¹ OpenCode, Kilo, Pi, OMP, and Amp use generated TypeScript callbacks instead of declarative hook files.
 
 ² Hermes uses a generated Python plugin. Its MCP servers are emitted as an explicit global-config merge fragment rather than overwriting `~/.hermes/config.yaml`.
 
@@ -34,19 +45,65 @@ Representative outputs below are final paths relative to the selected install ba
 | **Codex** | `.codex-plugin/plugin.json`, `AGENTS.md`, `skills/`, TOML `agents/`, `prompts/`, `hooks/hooks.json`, `.mcp.json` | Prompts install globally; agent tool allowlists are not supported; hooks require the feature flag. |
 | **Gemini CLI** | `gemini-extension.json`, `GEMINI.md`, `skills/`, TOML `commands/`, `agents/`, `hooks/hooks.json` | Commands use `{{args}}`; MCP lives in the extension manifest; some events are observe-only. |
 | **OpenCode** | `skills/`, `commands/`, `agents/`, `opencode.json`, generated `plugin/<id>.ts` | Hooks are generated plugin callbacks rather than JSON config. |
-| **Cursor** | `AGENTS.md`, `.cursor/commands/`, `.cursor/mcp.json` | No Agent Skills or subagent primitive; its hook vocabulary has no safe portable mapping. |
-| **GitHub Copilot** | `.github/skills/`, `.github/prompts/`, `.github/agents/`, `.github/copilot/hooks.json`, `.vscode/mcp.json` | Hook events are PascalCase and have no matcher slot. |
+| **Cursor Agent CLI** | `AGENTS.md`, `.cursor/commands/`, `.cursor/mcp.json` | No Agent Skills or subagent primitive; its hook vocabulary has no safe portable mapping. |
+| **GitHub Copilot CLI** | `.github/skills/`, `.github/prompts/`, `.github/agents/`, `.github/copilot/hooks.json`, `.vscode/mcp.json` | Hook events are PascalCase and have no matcher slot. |
 | **Windsurf** | `AGENTS.md`, `.windsurf/skills/`, `.windsurf/workflows/`, `mcp_config.json` | No subagent or declarative lifecycle-hook primitive; MCP installation is global-only. |
 | **Pi** | `package.json` (`pi-package`), `AGENTS.md`, `skills/`, `prompts/`, generated `extension.ts` | No subagents or native MCP; pre/post tool hooks and tools are generated as an extension. |
-| **Hermes Agent** | `.hermes/plugins/<id>/plugin.yaml`, generated `__init__.py`, bundled `skills/`, command and delegation handlers, native plugin tools | Project plugins require `HERMES_ENABLE_PROJECT_PLUGINS=true`; enable the installed plugin with `hermes plugins enable <id>`; external MCP servers are a manual `config.yaml` merge fragment. |
+| **Hermes Agent** | `.hermes/plugins/<id>/plugin.yaml`, generated `__init__.py`, bundled `skills/`, command and delegation handlers, native plugin tools | Project plugins require `HERMES_ENABLE_PROJECT_PLUGINS=true`; external MCP servers are a manual `config.yaml` merge fragment. |
 | **Kiro CLI** | `.kiro/steering/`, `.kiro/skills/`, `.kiro/prompts/`, JSON `agents/`, v1 `hooks/`, `.kiro/settings/mcp.json` | Prompt/agent hook handlers fold into steering; unsupported events are reported and dropped. |
 | **Amp** | `AGENTS.md`, `.agents/skills/`, generated `.amp/plugins/<id>.ts`, `.amp/settings.json` | Agent definitions become built-in-agent delegation tools; workspace MCP servers require one-time approval in Amp. |
 | **Factory Droid** | `.factory-plugin/plugin.json`, `skills/`, `commands/`, `droids/`, `hooks/hooks.json`, `mcp.json` | Always-on instructions become a plugin skill; the build output is a valid Droid plugin bundle. |
+| **OMP** | `package.json` (`omp-package`), `AGENTS.md`, `skills/`, `prompts/`, generated `extension.ts` | Uses OMP's TypeScript extension lifecycle; agents fold into instructions and MCP servers are dropped. |
+| **Devin CLI** | `.devin-plugin/plugin.json`, `AGENTS.md`, `skills/`, `agents/`, `hooks.json`, `mcp_config.json` | Commands become namespaced skills because plugin skills are Devin's reusable prompt surface. |
+| **Kimi Code CLI** | `kimi.plugin.json`, `skills/`, `commands/`, inline hooks and MCP servers | Plugin manifests do not load custom-agent directories, so agents become invocable specialist skills. |
+| **Qoder CLI** | `AGENTS.md`, `.qoder/skills/`, `.qoder/commands/`, `.qoder/agents/`, `.qoder/settings.json`, `.mcp.json` | Lifecycle hooks use Qoder's grouped settings schema; project agents remain native. |
+| **Kilo Code CLI** | `.kilo/skills/`, `.kilo/commands/`, `.kilo/agents/`, generated `.kilo/plugin/<id>.ts`, `kilo.json` | Uses Kilo's OpenCode-compatible plugin contract and `@kilocode/plugin`. |
+| **MastraCode** | `AGENTS.md`, `.mastracode/skills/`, `.mastracode/commands/`, `.mastracode/hooks.json`, `.mastracode/mcp.json` | Declarative configuration cannot register programmatic subagents, so agents become specialist skills. |
+| **Grok CLI** | `.grok/plugins/<id>/plugin.json`, `skills/`, `agents/`, `hooks.json`, `.mcp.json` | Commands and always-on instructions become discoverable plugin skills. |
+| **Antigravity CLI** | `.agents/plugins/<id>/plugin.json`, `rules/`, `skills/`, `hooks.json`, `mcp_config.json`; workspace `.agents/agents/` | Commands become skills; custom agents remain native at the workspace level. |
+| **Maki** | `plugins/<id>.lua`, `mcp.toml`, generated `soubi/<id>/` runtime | Uses the native Lua API for commands, tools, prompt hints, subagent sessions, and supported autocmds. |
+| **Herdr** | `.herdr/plugins/<id>/herdr-plugin.toml`, `index.js` | Herdr is a terminal multiplexer, not an LLM plugin host. Soubi emits readable actions for prompts and agents; lifecycle hooks, MCP servers, and model-callable tools are explicitly dropped. |
 
-The four newest adapters follow the current official extension surfaces documented by [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins), [Kiro CLI](https://kiro.dev/docs/cli/), [Amp](https://ampcode.com/manual), and [Factory Droid](https://docs.factory.ai/cli/configuration/plugins).
+The expanded adapters follow the current official extension documentation for [OMP](https://github.com/can1357/oh-my-pi/blob/main/docs/extensions.md), [Devin CLI](https://docs.devin.ai/cli/extensibility/plugins/overview), [Kimi Code CLI](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/plugins.html), [Qoder](https://docs.qoder.com/cli/using-cli/hooks), [Kilo Code](https://kilo.ai/docs/automate/extending/plugins), [MastraCode](https://code.mastra.ai/configuration), [Grok](https://docs.x.ai/build/features/skills-plugins-marketplaces), [Antigravity](https://antigravity.google/docs/ide/plugins?app=antigravity-ide), [Maki](https://maki.sh/docs/lua-api/), and [Herdr](https://herdr.dev/docs/plugins/).
+
+Herdr registers local plugins by manifest path instead of scanning a project directory. Link a compiled Soubi artifact explicitly:
+
+```bash
+herdr plugin link .soubi-out/herdr/.herdr/plugins/my-plugin
+```
+
+Maki's plugin directory is user-global. Install only that target with `soubi install --harness maki --global`.
+
+## Herdr state and session authority
+
+Herdr's integration table describes how it tracks each agent process. This is separate from Soubi's plugin capability tiers: “screen manifest” means Herdr can observe the process/session, not that the underlying CLI has a native plugin SDK.
+
+| Agent | State authority | Integration role |
+| --- | --- | --- |
+| Pi | lifecycle hooks when installed; otherwise screen manifest | state and session |
+| OMP | lifecycle hooks when installed | state |
+| GitHub Copilot CLI | screen manifest | session |
+| Devin CLI | screen manifest | session |
+| Kimi Code CLI | lifecycle hooks when installed; otherwise screen manifest | state and session |
+| Hermes Agent | lifecycle hooks when installed; otherwise screen manifest | state and session |
+| Qoder CLI | screen manifest | session |
+| Droid | screen manifest | session |
+| OpenCode | lifecycle plugin when installed; otherwise screen manifest | state and session |
+| Kilo Code CLI | lifecycle plugin when installed; otherwise screen manifest | state and session |
+| MastraCode | lifecycle hooks when installed | state and session |
+| Claude Code | screen manifest | session |
+| Codex | screen manifest | session |
+| Cursor Agent CLI | screen manifest | session |
+| Amp | screen manifest | none |
+| Grok CLI | screen manifest | none |
+| Antigravity CLI | screen manifest | none |
+| Kiro CLI | screen manifest | none |
+| Maki | screen manifest | none |
+
+See Herdr's current [agent support](https://herdr.dev/docs/agents/) and [integration model](https://herdr.dev/docs/integrations/) for the upstream definitions.
 
 ## Feature gaps do not become broken files
 
 Every feature × harness pair resolves through the [fallback-tier model](/docs/fallback-tiers). A target that lacks a feature gets an explicit `drop` or `degrade` diagnostic, while all other targets continue to build. Authors can promote a feature to `fail` when it is load-bearing.
 
-For example, a plugin with subagents still produces valid Cursor, Windsurf, Pi, Hermes, and Amp outputs. The first three name the omitted agents; Hermes and Amp name the functional delegation fallback. Setting `onUnsupported: "fail"` on an agent excludes only targets whose capability tier is not native support.
+For example, Kimi and MastraCode turn subagents into invocable specialist skills, while Maki turns them into native Lua delegation tools backed by subagent sessions. Herdr emits them as readable actions. Setting `onUnsupported: "fail"` on an agent excludes only targets whose capability tier is not native support.

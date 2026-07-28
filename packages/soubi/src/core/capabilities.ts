@@ -548,18 +548,428 @@ const DROID: HarnessCapabilities = {
   },
 };
 
+const OMP: HarnessCapabilities = {
+  displayName: "OMP",
+  features: {
+    agent: {
+      note: "OMP has no declarative subagent profile; the role is folded into AGENTS.md.",
+      tier: "degrade",
+    },
+    asset: { tier: "support" },
+    command: { note: "Emitted as an OMP prompt template.", tier: "support" },
+    hook: {
+      note: "Codegen'd as an OMP TypeScript extension.",
+      tier: "support",
+    },
+    instructions: { tier: "support" },
+    mcp: {
+      note: "OMP has no documented native MCP client surface; servers are dropped.",
+      tier: "drop",
+    },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
+    tool: {
+      note: "Codegen'd as an OMP TypeScript extension.",
+      tier: "support",
+    },
+  },
+  harness: "omp",
+  hooks: {
+    PostToolUse: {
+      flow: "blocking",
+      handlerTypes: ["command", "function"],
+      nativeName: "extension:afterTool",
+      tier: "support",
+    },
+    PreToolUse: {
+      flow: "blocking",
+      handlerTypes: ["command", "function"],
+      nativeName: "extension:beforeTool",
+      tier: "support",
+    },
+  },
+};
+
+const devinHook = (nativeName: string): HookEventCapability => ({
+  flow: "blocking",
+  handlerTypes: ["command", "prompt"],
+  nativeName,
+  tier: "support",
+});
+
+const DEVIN: HarnessCapabilities = {
+  displayName: "Devin CLI",
+  features: {
+    agent: { note: "Emitted as a plugin custom subagent.", tier: "support" },
+    asset: { tier: "support" },
+    command: {
+      note: "Emitted as a namespaced plugin skill because Devin plugins expose skills as slash commands.",
+      tier: "degrade",
+    },
+    hook: { note: "Emitted as plugin-root hooks.json.", tier: "support" },
+    instructions: {
+      note: "Emitted as the plugin's always-on AGENTS.md rule.",
+      tier: "support",
+    },
+    mcp: { note: "Emitted into plugin-root mcp_config.json.", tier: "support" },
+    skill: { tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
+  },
+  harness: "devin",
+  hooks: {
+    PermissionRequest: devinHook("PermissionRequest"),
+    PostToolUse: devinHook("PostToolUse"),
+    PreToolUse: devinHook("PreToolUse"),
+    SessionEnd: devinHook("SessionEnd"),
+    SessionStart: devinHook("SessionStart"),
+    Stop: devinHook("Stop"),
+    UserPromptSubmit: devinHook("UserPromptSubmit"),
+  },
+};
+
+const kimiHook = (
+  nativeName: string,
+  flow: "blocking" | "observe-only" = "observe-only"
+): HookEventCapability => ({
+  flow,
+  handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
+});
+
+const KIMI: HarnessCapabilities = {
+  displayName: "Kimi Code CLI",
+  features: {
+    agent: {
+      note: "Plugin manifests do not load custom-agent directories; emitted as invocable specialist skills.",
+      tier: "degrade",
+    },
+    asset: { tier: "support" },
+    command: {
+      note: "Emitted as a namespaced plugin slash command.",
+      tier: "support",
+    },
+    hook: { note: "Emitted inline in kimi.plugin.json.", tier: "support" },
+    instructions: {
+      note: "Emitted through the plugin skillInstructions field.",
+      tier: "support",
+    },
+    mcp: { note: "Emitted inline in kimi.plugin.json.", tier: "support" },
+    skill: { tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server declared by the plugin.",
+      tier: "support",
+    },
+  },
+  harness: "kimi",
+  hooks: {
+    Notification: kimiHook("Notification"),
+    PostCompact: kimiHook("PostCompact"),
+    PostToolUse: kimiHook("PostToolUse"),
+    PostToolUseFailure: kimiHook("PostToolUseFailure"),
+    PreCompact: kimiHook("PreCompact"),
+    PreToolUse: kimiHook("PreToolUse", "blocking"),
+    SessionEnd: kimiHook("SessionEnd"),
+    SessionStart: kimiHook("SessionStart"),
+    Stop: kimiHook("Stop", "blocking"),
+    StopFailure: kimiHook("StopFailure"),
+    SubagentStart: kimiHook("SubagentStart"),
+    SubagentStop: kimiHook("SubagentStop"),
+    UserPromptSubmit: kimiHook("UserPromptSubmit", "blocking"),
+  },
+};
+
+const qoderHook = (
+  nativeName: string,
+  flow: "blocking" | "observe-only" = "blocking"
+): HookEventCapability => ({
+  flow,
+  handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
+});
+
+const QODER: HarnessCapabilities = {
+  displayName: "Qoder CLI",
+  features: {
+    agent: { note: "Emitted as a project custom agent.", tier: "support" },
+    asset: { tier: "support" },
+    command: { note: "Emitted as a project command.", tier: "support" },
+    hook: { note: "Emitted into .qoder/settings.json.", tier: "support" },
+    instructions: { note: "Emitted as project AGENTS.md.", tier: "support" },
+    mcp: { note: "Emitted into project .mcp.json.", tier: "support" },
+    skill: { note: "Emitted as a project Agent Skill.", tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
+  },
+  harness: "qoder",
+  hooks: {
+    PostToolUse: qoderHook("PostToolUse", "observe-only"),
+    PostToolUseFailure: qoderHook("PostToolUseFailure", "observe-only"),
+    PreToolUse: qoderHook("PreToolUse"),
+    SessionEnd: qoderHook("SessionEnd", "observe-only"),
+    SessionStart: qoderHook("SessionStart"),
+    Stop: qoderHook("Stop"),
+    SubagentStart: qoderHook("SubagentStart", "observe-only"),
+    UserPromptSubmit: qoderHook("UserPromptSubmit"),
+  },
+};
+
+const KILO: HarnessCapabilities = {
+  ...OPENCODE,
+  displayName: "Kilo Code CLI",
+  harness: "kilo",
+};
+
+const mastraHook = (
+  nativeName: string,
+  flow: "blocking" | "observe-only" = "observe-only"
+): HookEventCapability => ({
+  flow,
+  handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
+});
+
+const MASTRACODE: HarnessCapabilities = {
+  displayName: "MastraCode",
+  features: {
+    agent: {
+      note: "Custom subagents require programmatic createMastraCode() configuration; emitted as specialist skills.",
+      tier: "degrade",
+    },
+    asset: { tier: "support" },
+    command: { note: "Emitted as a project slash command.", tier: "support" },
+    hook: { note: "Emitted into .mastracode/hooks.json.", tier: "support" },
+    instructions: { note: "Emitted as project AGENTS.md.", tier: "support" },
+    mcp: { note: "Emitted into .mastracode/mcp.json.", tier: "support" },
+    skill: { note: "Emitted as a project Agent Skill.", tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
+  },
+  harness: "mastracode",
+  hooks: {
+    Notification: mastraHook("Notification"),
+    PermissionRequest: mastraHook("PermissionRequest"),
+    PostToolUse: mastraHook("PostToolUse"),
+    PreToolUse: mastraHook("PreToolUse", "blocking"),
+    SessionEnd: mastraHook("SessionEnd"),
+    SessionStart: mastraHook("SessionStart"),
+    Stop: mastraHook("Stop", "blocking"),
+    SubagentStart: mastraHook("SubagentStart"),
+    SubagentStop: mastraHook("SubagentEnd"),
+    UserPromptSubmit: mastraHook("UserPromptSubmit", "blocking"),
+  },
+};
+
+const grokHook = (
+  nativeName: string,
+  flow: "blocking" | "observe-only" = "observe-only"
+): HookEventCapability => ({
+  flow,
+  handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
+});
+
+const GROK: HarnessCapabilities = {
+  displayName: "Grok CLI",
+  features: {
+    agent: { note: "Emitted as a plugin subagent profile.", tier: "support" },
+    asset: { tier: "support" },
+    command: {
+      note: "Grok plugins have no separate prompt-command component; emitted as a user-invocable skill.",
+      tier: "degrade",
+    },
+    hook: { note: "Emitted as a trusted plugin hook file.", tier: "support" },
+    instructions: {
+      note: "Plugin-scoped always-on instructions are emitted as a discoverable instruction skill.",
+      tier: "degrade",
+    },
+    mcp: { note: "Emitted as plugin-root .mcp.json.", tier: "support" },
+    skill: { tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
+  },
+  harness: "grok",
+  hooks: {
+    Notification: grokHook("Notification"),
+    PermissionDenied: grokHook("PermissionDenied"),
+    PostCompact: grokHook("PostCompact"),
+    PostToolUse: grokHook("PostToolUse"),
+    PostToolUseFailure: grokHook("PostToolUseFailure"),
+    PreCompact: grokHook("PreCompact"),
+    PreToolUse: grokHook("PreToolUse", "blocking"),
+    SessionEnd: grokHook("SessionEnd"),
+    SessionStart: grokHook("SessionStart"),
+    Stop: grokHook("Stop"),
+    StopFailure: grokHook("StopFailure"),
+    SubagentStart: grokHook("SubagentStart"),
+    SubagentStop: grokHook("SubagentStop"),
+    UserPromptSubmit: grokHook("UserPromptSubmit"),
+  },
+};
+
+const antigravityHook = (nativeName: string): HookEventCapability => ({
+  flow: nativeName === "PreToolUse" ? "blocking" : "observe-only",
+  handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
+});
+
+const ANTIGRAVITY: HarnessCapabilities = {
+  displayName: "Antigravity CLI",
+  features: {
+    agent: {
+      note: "Emitted into the workspace custom-agent directory alongside the plugin.",
+      tier: "support",
+    },
+    asset: { tier: "support" },
+    command: {
+      note: "Antigravity plugins do not declare commands; emitted as user-invocable skills.",
+      tier: "degrade",
+    },
+    hook: { note: "Emitted into plugin-root hooks.json.", tier: "support" },
+    instructions: { note: "Emitted as a plugin rule.", tier: "support" },
+    mcp: { note: "Emitted into plugin-root mcp_config.json.", tier: "support" },
+    skill: { tier: "support" },
+    tool: {
+      note: "Emitted as a generated MCP stdio server.",
+      tier: "support",
+    },
+  },
+  harness: "antigravity",
+  hooks: {
+    PostToolUse: antigravityHook("PostToolUse"),
+    PreToolUse: antigravityHook("PreToolUse"),
+    Stop: antigravityHook("Stop"),
+    UserPromptSubmit: {
+      ...antigravityHook("PreInvocation"),
+      note: "PreInvocation runs before a model call rather than immediately on raw prompt submission.",
+      tier: "degrade",
+    },
+  },
+};
+
+const MAKI: HarnessCapabilities = {
+  displayName: "Maki",
+  features: {
+    agent: {
+      note: "Codegen'd as a delegation tool backed by maki.agent.session().",
+      tier: "degrade",
+    },
+    asset: { tier: "support" },
+    command: {
+      note: "Registered through maki.api.register_command().",
+      tier: "support",
+    },
+    hook: {
+      note: "Mapped to Maki autocmds where a turn/session event exists.",
+      tier: "degrade",
+    },
+    instructions: {
+      note: "Injected through maki.api.register_prompt_hint().",
+      tier: "support",
+    },
+    mcp: { note: "Emitted into Maki's mcp.toml format.", tier: "support" },
+    skill: {
+      note: "Registered as a prompt-producing slash command.",
+      tier: "degrade",
+    },
+    tool: { note: "Codegen'd as a native Lua plugin tool.", tier: "support" },
+  },
+  harness: "maki",
+  hooks: {
+    Stop: {
+      flow: "observe-only",
+      handlerTypes: COMMAND_ONLY,
+      nativeName: "TurnEnd",
+      note: "TurnEnd observes completion and cannot prevent it.",
+      tier: "degrade",
+    },
+    StopFailure: {
+      flow: "observe-only",
+      handlerTypes: COMMAND_ONLY,
+      nativeName: "TurnError",
+      tier: "support",
+    },
+    UserPromptSubmit: {
+      flow: "observe-only",
+      handlerTypes: COMMAND_ONLY,
+      nativeName: "TurnStart",
+      note: "TurnStart observes the accepted turn and cannot rewrite the submitted prompt.",
+      tier: "degrade",
+    },
+  },
+};
+
+const HERDR: HarnessCapabilities = {
+  displayName: "Herdr",
+  features: {
+    agent: {
+      note: "Herdr orchestrates agent panes but does not consume reusable subagent definitions; emitted as a readable action.",
+      tier: "degrade",
+    },
+    asset: { tier: "support" },
+    command: {
+      note: "Emitted as a Herdr action that renders the portable prompt.",
+      tier: "degrade",
+    },
+    hook: {
+      note: "Soubi agent lifecycle events do not map safely to Herdr's multiplexer events.",
+      tier: "drop",
+    },
+    instructions: {
+      note: "Emitted as a Herdr action that renders the instruction document.",
+      tier: "degrade",
+    },
+    mcp: {
+      note: "Herdr is not an MCP client; servers are dropped.",
+      tier: "drop",
+    },
+    skill: {
+      note: "Emitted as a Herdr action that renders the skill instructions.",
+      tier: "degrade",
+    },
+    tool: {
+      note: "Herdr actions are not model-callable tools; tools are dropped.",
+      tier: "drop",
+    },
+  },
+  harness: "herdr",
+  hooks: {},
+};
+
 export const CAPABILITIES: Record<HarnessId, HarnessCapabilities> = {
   amp: AMP,
+  antigravity: ANTIGRAVITY,
   claude: CLAUDE,
   codex: CODEX,
   copilot: COPILOT,
   cursor: CURSOR,
+  devin: DEVIN,
   droid: DROID,
   gemini: GEMINI,
+  grok: GROK,
+  herdr: HERDR,
   hermes: HERMES,
+  kilo: KILO,
+  kimi: KIMI,
   kiro: KIRO,
+  maki: MAKI,
+  mastracode: MASTRACODE,
+  omp: OMP,
   opencode: OPENCODE,
   pi: PI,
+  qoder: QODER,
   windsurf: WINDSURF,
 };
 

@@ -12,6 +12,7 @@ import {
 
 interface McpFile {
   "amp.mcpServers"?: Record<string, { command?: string }>;
+  mcp?: Record<string, { command?: string }>;
   mcpServers?: Record<string, { command?: string }>;
 }
 
@@ -20,10 +21,16 @@ const readJson = async (filePath: string): Promise<McpFile> =>
 
 const requireServers = (
   file: McpFile,
-  container: "amp.mcpServers" | "mcpServers"
+  container: "amp.mcpServers" | "mcp" | "mcpServers"
 ): Record<string, { command?: string }> => {
-  const servers =
-    container === "amp.mcpServers" ? file["amp.mcpServers"] : file.mcpServers;
+  let servers: Record<string, { command?: string }> | undefined;
+  if (container === "amp.mcpServers") {
+    servers = file["amp.mcpServers"];
+  } else if (container === "mcp") {
+    servers = file.mcp;
+  } else {
+    servers = file.mcpServers;
+  }
   assert.ok(servers);
   return servers;
 };
@@ -50,16 +57,19 @@ const ampTarget = (root: string) => ({
   harness: "amp" as const,
 });
 
-test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () => {
+test("install merges and uninstalls shared MCP entries", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
   const ampFile = path.join(root, ".amp", "settings.json");
   const kiroFile = path.join(root, ".kiro", "settings", "mcp.json");
   const factoryDir = path.join(root, ".factory");
   const droidFile = path.join(factoryDir, "mcp.json");
+  const kiloFile = path.join(root, "kilo.json");
+  const mastraFile = path.join(root, ".mastracode", "mcp.json");
 
   try {
     await fs.mkdir(path.dirname(ampFile), { recursive: true });
     await fs.mkdir(path.dirname(kiroFile), { recursive: true });
+    await fs.mkdir(path.dirname(mastraFile), { recursive: true });
     await fs.mkdir(factoryDir, { recursive: true });
     await fs.writeFile(
       ampFile,
@@ -72,6 +82,14 @@ test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () 
     await fs.writeFile(
       droidFile,
       `${JSON.stringify({ mcpServers: { existing: { command: "droid-existing" } } })}\n`
+    );
+    await fs.writeFile(
+      kiloFile,
+      `${JSON.stringify({ mcp: { existing: { command: "kilo-existing" } } })}\n`
+    );
+    await fs.writeFile(
+      mastraFile,
+      `${JSON.stringify({ mcpServers: { existing: { command: "mastra-existing" } } })}\n`
     );
 
     await installPlugin(root, "merge-test", [
@@ -108,6 +126,28 @@ test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () 
         ],
         harness: "droid",
       },
+      {
+        dir: root,
+        displayName: "Kilo Code CLI",
+        files: [
+          {
+            contents: `${JSON.stringify({ mcp: { soubi: { command: "kilo-soubi" } } })}\n`,
+            path: "kilo.json",
+          },
+        ],
+        harness: "kilo",
+      },
+      {
+        dir: root,
+        displayName: "MastraCode",
+        files: [
+          {
+            contents: `${JSON.stringify({ mcpServers: { soubi: { command: "mastra-soubi" } } })}\n`,
+            path: ".mastracode/mcp.json",
+          },
+        ],
+        harness: "mastracode",
+      },
     ]);
 
     const installedAmp = requireServers(
@@ -122,12 +162,21 @@ test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () 
       await readJson(droidFile),
       "mcpServers"
     );
+    const installedKilo = requireServers(await readJson(kiloFile), "mcp");
+    const installedMastra = requireServers(
+      await readJson(mastraFile),
+      "mcpServers"
+    );
     assertCommand(installedAmp, "existing", "amp-existing");
     assertCommand(installedAmp, "soubi", "amp-soubi");
     assertCommand(installedKiro, "existing", "kiro-existing");
     assertCommand(installedKiro, "soubi", "kiro-soubi");
     assertCommand(installedDroid, "existing", "droid-existing");
     assertCommand(installedDroid, "soubi", "droid-soubi");
+    assertCommand(installedKilo, "existing", "kilo-existing");
+    assertCommand(installedKilo, "soubi", "kilo-soubi");
+    assertCommand(installedMastra, "existing", "mastra-existing");
+    assertCommand(installedMastra, "soubi", "mastra-soubi");
 
     await uninstallPlugin(root, "merge-test");
 
@@ -143,12 +192,21 @@ test("install merges and uninstalls Amp, Kiro, and Droid MCP entries", async () 
       await readJson(droidFile),
       "mcpServers"
     );
+    const uninstalledKilo = requireServers(await readJson(kiloFile), "mcp");
+    const uninstalledMastra = requireServers(
+      await readJson(mastraFile),
+      "mcpServers"
+    );
     assert.equal(uninstalledAmp.soubi, undefined);
     assertCommand(uninstalledAmp, "existing", "amp-existing");
     assert.equal(uninstalledKiro.soubi, undefined);
     assertCommand(uninstalledKiro, "existing", "kiro-existing");
     assert.equal(uninstalledDroid.soubi, undefined);
     assertCommand(uninstalledDroid, "existing", "droid-existing");
+    assert.equal(uninstalledKilo.soubi, undefined);
+    assertCommand(uninstalledKilo, "existing", "kilo-existing");
+    assert.equal(uninstalledMastra.soubi, undefined);
+    assertCommand(uninstalledMastra, "existing", "mastra-existing");
   } finally {
     await fs.rm(root, { force: true, recursive: true });
   }

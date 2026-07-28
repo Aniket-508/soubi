@@ -15,7 +15,7 @@ packages/
       core/      zero-dependency: types, capability map, router, frontmatter
       compiler/  adapter orchestration, diagnostics, and exclusions
       runtime/   define* / file() authoring helpers
-      adapters/  production adapters for all twelve harnesses
+      adapters/  production adapters for all twenty-two harnesses
       *.ts       init · build · check · install · dev and public entry points
     test/        initializer, install, scaffolding, and harness regressions
 examples/
@@ -36,7 +36,7 @@ docs/          fumadocs (Next.js) documentation site
 ```bash
 pnpm install
 pnpm exec tsc --build packages/soubi/tsconfig.json   # typecheck the Soubi package
-pnpm test                                           # exercise all twelve harnesses
+pnpm test                                           # exercise all twenty-two harnesses
 pnpm soubi build --cwd examples/diff-river          # build the example
 pnpm soubi check --cwd examples/diff-river          # report all problems
 pnpm docs:dev                                        # run the docs site
