@@ -71,7 +71,9 @@ pnpm soubi check ./my-plugin
 
 ## `install`
 
-Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`, `.kiro`, `.amp`) **non-destructively** and records a manifest so `uninstall` can undo exactly what it wrote. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged into whatever is already there — your own MCP servers are never clobbered. Missing shared config is created. If an existing ownership manifest or shared JSON config is malformed or unreadable, install and uninstall abort without rewriting it; Soubi does not auto-repair install state. On reinstall, artifacts the plugin previously owned but no longer emits are pruned; files it doesn't own are left alone.
+Merges compiled artifacts into local harness directories (e.g. `.claude`, `.opencode`, `.kiro`, `.amp`) and records hashes and provenance, never values, in its ownership manifest. Id-keyed JSON config (`.mcp.json`, `opencode.json`, Amp/Kiro settings, and Droid `mcp.json`) is merged by key: identical plugin entries are shared, while differing entries stop the whole install before anything is written. Existing user content is never silently replaced.
+
+Root `AGENTS.md` instructions use Soubi-managed blocks, so blocks from multiple plugins and arbitrary surrounding text can coexist. A changed managed block, ordinary file, or JSON key is treated as a conflict on reinstall. Malformed manifest/config/markers also abort without rewrite. Soubi makes no crash-rollback promise. Older installs must be reinstalled for the same harnesses before they can be safely uninstalled.
 
 ```bash
 pnpm soubi install ./my-plugin            # into ./
@@ -87,7 +89,7 @@ pnpm soubi install ./my-plugin --dry-run  # preview only
 
 ## `uninstall`
 
-Removes exactly what `install` wrote for a plugin, using the manifest — including pruning just the plugin's own keys out of shared JSON config. Before uninstalling, Soubi revalidates manifest targets against the selected destination or global base; an invalid path aborts without deletion. Missing shared config is left alone; malformed or unreadable existing install state aborts without auto-repair.
+Removes only unchanged, plugin-origin content whose last Soubi owner is being uninstalled, including the plugin's own keys in shared JSON config. Pre-existing, shared, or user-modified content remains in place; the summary reports it as `preserved`. Before uninstalling, Soubi revalidates manifest targets against the selected destination or global base; an invalid path aborts without deletion. Reinstall legacy v1 state for the same harnesses first.
 
 ```bash
 pnpm soubi uninstall --id my-plugin          # by id

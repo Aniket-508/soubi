@@ -195,7 +195,7 @@ test("unsupported and malformed manifest schemas reject before mutation", async 
       assert.equal(await fs.readFile(manifest, "utf-8"), contents);
     };
 
-    await assertRejected({ plugins: {}, version: 2 });
+    await assertRejected({ plugins: {}, version: 3 });
     await assertRejected({
       plugins: {
         test: { targets: [{ dir: root, files: [], harness: 1, json: [] }] },
@@ -302,7 +302,10 @@ test("malformed shared JSON aborts uninstall before removing its manifest entry"
     await fs.writeFile(manifest, manifestContents);
     await fs.writeFile(sharedJson, "{ malformed shared JSON\n");
 
-    await assert.rejects(uninstallPlugin(root, "test"), /settings\.json/u);
+    await assert.rejects(
+      uninstallPlugin(root, "test"),
+      /reinstall.*same harnesses/u
+    );
     assert.equal(await fs.readFile(manifest, "utf-8"), manifestContents);
   } finally {
     await fs.rm(root, { force: true, recursive: true });

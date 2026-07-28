@@ -324,7 +324,9 @@ const cmdUninstall = async (args: Args): Promise<number> => {
     return 0;
   }
   for (const s of summaries) {
-    console.log(`  ${s.harness} ← ${s.dir} (${s.removed} removed)`);
+    console.log(
+      `  ${s.harness} ← ${s.dir} (${s.removed} removed${s.preserved ? `, ${s.preserved} preserved` : ""})`
+    );
   }
   console.log("");
   return 0;
