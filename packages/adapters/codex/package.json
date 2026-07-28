@@ -1,6 +1,7 @@
 {
   "name": "@soubi/adapter-codex",
   "version": "0.1.0",
+  "private": true,
   "description": "Soubi adapter for Codex CLI (command-only hooks; skills/agents flattened to instructions).",
   "type": "module",
   "main": "./src/index.ts",
@@ -10,9 +11,6 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     }
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -37,30 +37,42 @@ one plugin folder
 
 ## Quick start
 
-This repository is a pnpm + Turborepo monorepo. The CLI runs directly from TypeScript source through `tsx`.
+Create a portable agent plugin with one command:
 
 ```bash
-pnpm install
-
-# Compile the canonical example into .soubi-out/<harness>/
-pnpm soubi build --cwd examples/diff-river
-
-# Validate every target without writing output
-pnpm soubi check --cwd examples/diff-river
-
-# Preview a project-local install
-pnpm soubi install --cwd examples/diff-river --dry-run
-
-# Rebuild on save; optionally install each successful build
-pnpm soubi dev --cwd examples/diff-river --install
+npx soubi@latest init my-plugin
+cd my-plugin
+npm run build
 ```
 
-Target specific harnesses with `--harness`:
+This creates `my-plugin`, installs its dependencies, initializes Git when the directory is not already inside a repository, and gives you a working plugin:
+
+```text
+my-plugin/
+├── AGENTS.md
+├── plugin.config.ts
+├── skills/
+│   └── review/
+│       └── SKILL.md
+├── package.json
+└── tsconfig.json
+```
+
+Add Soubi to an existing project without replacing its files or scripts:
 
 ```bash
-pnpm soubi build \
-  --cwd examples/diff-river \
-  --harness claude,codex,gemini
+cd my-project
+npx soubi@latest init .
+```
+
+Existing `build` and `dev` scripts are preserved; Soubi also adds `soubi:build`, `soubi:check`, and `soubi:dev`.
+
+Then use the generated scripts:
+
+```bash
+npm run check   # validate all eight targets without writing files
+npm run build   # write .soubi-out/<harness>/
+npm run dev     # rebuild on change
 ```
 
 ## What you author
@@ -88,7 +100,7 @@ my-plugin/
 The smallest plugin is just a config:
 
 ```ts
-import { defineConfig } from "@soubi/runtime";
+import { defineConfig } from "soubi";
 
 export default defineConfig({
   id: "git-helper",
@@ -157,7 +169,7 @@ One harness opting out never blocks the others.
 Instructions can stay in Markdown instead of moving into large TypeScript strings:
 
 ```ts
-import { defineSkill, file } from "@soubi/runtime";
+import { defineSkill, file } from "soubi";
 
 export default defineSkill({
   name: "release-check",
@@ -183,7 +195,7 @@ Skill resources, command assets, scripts, and plugin-level files keep their rela
 Write a tool handler once:
 
 ```ts
-import { defineTools } from "@soubi/runtime";
+import { defineTools } from "soubi";
 
 export default defineTools([
   {
@@ -201,21 +213,27 @@ export default defineTools([
 
 Soubi emits an MCP stdio server for MCP-capable harnesses, a Pi `registerTool(...)` extension, and OpenCode-compatible glue. Portable `PreToolUse`/`PostToolUse` hooks similarly become native config where available and generated callbacks on code-first harnesses.
 
-## Packages
+## One package
 
-| Package | Responsibility |
+Install `soubi` once. Its CLI and authoring API ship together; advanced APIs are available through package subpaths.
+
+| Import | Responsibility |
 | --- | --- |
-| `@soubi/core` | Zero-dependency types, capability map, router, frontmatter, emission helpers |
-| `@soubi/compiler` | Adapter orchestration, diagnostics, per-target exclusion |
-| `@soubi/runtime` | `define*`, `file()`, and directory authoring helpers |
-| `@soubi/cli` | `build`, `check`, `install`, `uninstall`, `dev`, `tools`, `port`, `add-harness` |
-| `@soubi/adapter-*` | One native emitter per built-in harness |
+| `soubi` | `define*`, `file()`, directory helpers, and the `soubi` CLI |
+| `soubi/core` | Zero-dependency types, capability map, router, frontmatter, and emission helpers |
+| `soubi/compiler` | Adapter orchestration, diagnostics, and per-target exclusion |
+| `soubi/adapters` | Named exports for all eight built-in harness adapters |
+
+The repository remains a monorepo so each subsystem can be tested independently, but those workspaces are private implementation details bundled into the single published `soubi` package.
 
 Soubi is the file-based successor to [`agent-plugin-sdk`](https://github.com/jnsahaj/agent-plugin-sdk), extended with an open router, pass-through files, author-controlled fallback tiers, codegen for code-first hook systems, and eight production adapters.
 
 ## Development
 
+This repository is a pnpm + Turborepo monorepo. The CLI runs directly from TypeScript source through `tsx`.
+
 ```bash
+pnpm install
 pnpm test
 pnpm exec tsc --build packages/cli/tsconfig.json
 pnpm soubi check \

@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { defineConfig, readDir } from "@soubi/runtime";
+import { defineConfig, readDir } from "soubi";
 
 const here = import.meta.dirname;
 

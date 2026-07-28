@@ -3,6 +3,11 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
+      "soubi": ["packages/cli/src/public.ts"],
+      "soubi/runtime": ["packages/cli/src/public-runtime.ts"],
+      "soubi/core": ["packages/cli/src/public-core.ts"],
+      "soubi/compiler": ["packages/cli/src/public-compiler.ts"],
+      "soubi/adapters": ["packages/cli/src/public-adapters.ts"],
       "@soubi/core": ["packages/core/src/index.ts"],
       "@soubi/runtime": ["packages/runtime/src/index.ts"],
       "@soubi/compiler": ["packages/compiler/src/index.ts"],

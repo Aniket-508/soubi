@@ -10,7 +10,7 @@ Soubi treats MCP as a first-class, portable surface. You declare servers once an
 Add `mcpServers` to `plugin.config.ts` (or default-export a record/array from an `mcp.ts` file):
 
 ```ts title="plugin.config.ts"
-import { defineConfig } from "@soubi/runtime";
+import { defineConfig } from "soubi";
 
 export default defineConfig({
   id: "diff-river",
@@ -44,7 +44,7 @@ These are emitted natively per target:
 
 Custom tools (`tools.ts`) carry a real `execute` function. Because a live function can't be serialized into a config file, Soubi:
 
-1. copies your `tools` module verbatim into the target (rewiring its `@soubi/runtime` import to a tiny local identity shim so it's self-contained),
+1. copies your `tools` module verbatim into the target (rewiring its `soubi` import to a tiny local identity shim so it's self-contained),
 2. generates `mcp/tools-server.mjs` — a minimal MCP stdio server (newline- delimited JSON-RPC 2.0) that imports the module and dispatches `tools/call` to your `execute`,
 3. registers that server in the target's MCP config as `<plugin-id>-tools`.
 

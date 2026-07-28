@@ -4,7 +4,7 @@
   "private": true,
   "description": "Example Soubi plugin: a multi-subagent diff-review pipeline (alp-river-like).",
   "type": "module",
-  "dependencies": {
-    "@soubi/runtime": "workspace:*"
+  "devDependencies": {
+    "soubi": "workspace:*"
   }
 }

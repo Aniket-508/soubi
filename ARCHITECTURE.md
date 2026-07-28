@@ -16,11 +16,13 @@ plugin folder ──► core/router ──► PortablePlugin ──► compiler 
    (on disk)      (scan, no wiring)   (one object)    (per target)   (per harness)     (.soubi-out/<harness>/)
 ```
 
-- **`@soubi/core`** — zero-dependency. Owns the portable type model (`PortablePlugin`), the **capability map**, the **file-system router**, and a hand-rolled frontmatter parser (so it can stay dependency-free).
-- **`@soubi/compiler`** — runs a `PortablePlugin` through each requested adapter's `emit()`, aggregates `BuildWarning`s and `BuildFailure`s, and enforces the exclusion rule.
-- **`@soubi/adapter-*`** — one package per harness. Each implements `emit(plugin): { files, warnings, failures }`.
-- **`@soubi/runtime`** — the `define*` / `file()` authoring helpers.
-- **`@soubi/cli`** — `build` / `check` / `install` / `dev`.
+- **`packages/core`** — zero-dependency. Owns the portable type model (`PortablePlugin`), the **capability map**, the **file-system router**, and a hand-rolled frontmatter parser.
+- **`packages/compiler`** — runs a `PortablePlugin` through each requested adapter's `emit()`, aggregates `BuildWarning`s and `BuildFailure`s, and enforces the exclusion rule.
+- **`packages/adapters/*`** — one internal workspace per harness. Each implements `emit(plugin): { files, warnings, failures }`.
+- **`packages/runtime`** — the `define*` / `file()` authoring helpers.
+- **`packages/cli`** — builds the single public `soubi` package, including the CLI and the `soubi/core`, `soubi/compiler`, `soubi/runtime`, and `soubi/adapters` subpaths.
+
+Only `soubi` is published. The other workspaces stay private so their boundaries remain useful for development without becoming separate installation or versioning concerns for users.
 
 The router is the "app-router": dropping `skills/diff-review/SKILL.md` on disk registers a skill with zero manual wiring, exactly like `app/about/page.tsx` registers a route. Authoring TypeScript files (`commands/commit.ts`) are loaded by dynamic `import()`, which is why the CLI runs under `tsx`.
 
@@ -37,7 +39,7 @@ This is the core differentiator from ap-sdk, whose only behavior was a single am
 | `drop` | no representation exists | omit the artifact, emit a **warning**, keep building the rest |
 | `unsupported-hard` | feature is load-bearing and can't be faked | **exclude the whole target** with a named **failure** |
 
-The crucial rule, enforced in `@soubi/compiler`:
+The crucial rule, enforced by the compiler exposed at `soubi/compiler`:
 
 > A `drop`/`degrade` never blocks a build. A single `unsupported-hard` failure excludes **only that one target** (with its reason preserved); every other harness still builds. One harness opting out never blocks the rest.
 

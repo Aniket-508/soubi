@@ -1,4 +1,4 @@
-import { defineCommand } from "@soubi/runtime";
+import { defineCommand } from "soubi";
 
 export default defineCommand({
   allowedTools: ["Bash", "Read"],

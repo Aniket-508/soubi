@@ -1,4 +1,4 @@
-import { defineAgent, defineHook } from "@soubi/runtime";
+import { defineAgent, defineHook } from "soubi";
 
 export default defineAgent({
   allowedTools: ["Read", "Grep", "Bash"],

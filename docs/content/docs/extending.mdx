@@ -64,7 +64,7 @@ import {
   failHard,
   withFrontmatter,
   type HarnessAdapter,
-} from "@soubi/core";
+} from "soubi/core";
 
 export const myHarnessAdapter: HarnessAdapter = {
   id: "myharness",
@@ -97,7 +97,7 @@ Add the import to `packages/cli/src/adapters.ts` (the `ADAPTERS` array and `INST
 For adapters you don't want to bake into the CLI, drop a `soubi.adapters.ts` in your plugin root that calls `registerHarness`. Soubi loads it before compiling and merges the result into the adapter list:
 
 ```ts title="soubi.adapters.ts"
-import { registerHarness } from "@soubi/core";
+import { registerHarness } from "soubi/core";
 
 registerHarness({
   id: "myharness",

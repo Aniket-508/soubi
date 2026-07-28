@@ -105,7 +105,7 @@ const processHooks = async (
         hookOps.push(
           write(
             path.join("hooks", `${name}.ts`),
-            `import { defineHook } from "@soubi/runtime";\n\n` +
+            `import { defineHook } from "soubi";\n\n` +
               `export default defineHook({\n` +
               `  event: ${JSON.stringify(event)},\n${
                 matcher ? `  matcher: ${JSON.stringify(matcher)},\n` : ""
@@ -132,7 +132,7 @@ const processMcp = async (
   if (Object.keys(portable).length > 0) {
     await write(
       "mcp.ts",
-      `import { defineMcpServers } from "@soubi/runtime";\n\n` +
+      `import { defineMcpServers } from "soubi";\n\n` +
         `export default defineMcpServers(${JSON.stringify(portable, null, 2)});\n`
     );
     notes.push(
@@ -163,7 +163,7 @@ export const portClaudePlugin = async (
   const configFields = buildConfigFields(manifest, path.basename(srcDir));
   await write(
     "plugin.config.ts",
-    `import { definePlugin } from "@soubi/runtime";\n\n` +
+    `import { definePlugin } from "soubi";\n\n` +
       `export default definePlugin(${JSON.stringify(configFields, null, 2)});\n`
   );
 

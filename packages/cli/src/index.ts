@@ -11,6 +11,7 @@ import { registeredHarnesses, scanPlugin } from "@soubi/core";
 import type { HarnessAdapter, HarnessId, PortablePlugin } from "@soubi/core";
 
 import { ADAPTER_BY_ID, ADAPTERS, INSTALL_DIRS } from "./adapters.js";
+import { detectPackageManager, initPlugin, PACKAGE_MANAGERS } from "./init.js";
 import { installPlugin, listInstalled, uninstallPlugin } from "./install.js";
 import { rimraf, writeFiles } from "./io.js";
 import { portClaudePlugin } from "./port.js";
@@ -158,6 +159,64 @@ const cmdBuild = async (args: Args): Promise<number> => {
   } finally {
     await cleanup();
   }
+};
+
+const cmdInit = async (args: Args): Promise<number> => {
+  const target = String(args.positionals[0] ?? "my-plugin");
+  const rawPackageManager = args.options["package-manager"];
+  if (
+    rawPackageManager !== undefined &&
+    (typeof rawPackageManager !== "string" ||
+      !PACKAGE_MANAGERS.includes(
+        rawPackageManager as (typeof PACKAGE_MANAGERS)[number]
+      ))
+  ) {
+    fail(`--package-manager must be one of: ${PACKAGE_MANAGERS.join(", ")}`);
+  }
+  const packageManager =
+    typeof rawPackageManager === "string"
+      ? (rawPackageManager as (typeof PACKAGE_MANAGERS)[number])
+      : detectPackageManager();
+  const targetDir = path.resolve(target);
+
+  console.log(
+    `\nSoubi init · ${path.relative(process.cwd(), targetDir) || "."}`
+  );
+  const result = await initPlugin({
+    allowExisting: targetDir === process.cwd(),
+    force: Boolean(args.options.force),
+    git: !args.options["no-git"],
+    install: !args.options["no-install"],
+    packageManager,
+    targetDir,
+  });
+
+  for (const file of result.files) {
+    console.log(`  + ${file}`);
+  }
+  for (const file of result.skipped) {
+    console.log(`  · ${file} (kept existing)`);
+  }
+  if (result.gitInitialized) {
+    console.log("  ✓ initialized Git");
+  }
+  if (result.installed) {
+    console.log(`  ✓ installed dependencies with ${result.packageManager}`);
+  }
+
+  const relativeTarget = path.relative(process.cwd(), result.targetDir);
+  let runScript = `${result.packageManager} run build`;
+  if (result.packageManager === "pnpm") {
+    runScript = "pnpm build";
+  } else if (result.packageManager === "yarn") {
+    runScript = "yarn build";
+  }
+  console.log("\n  Next:");
+  if (relativeTarget) {
+    console.log(`    cd ${relativeTarget}`);
+  }
+  console.log(`    ${runScript}\n`);
+  return 0;
 };
 
 const cmdCheck = async (args: Args): Promise<number> => {
@@ -445,6 +504,7 @@ const help = (): void => {
 Soubi — compile one plugin definition to many agent harnesses.
 
 Usage:
+  soubi init        [dir] [--package-manager npm|pnpm|yarn|bun] [--no-install] [--no-git] [--force]
   soubi build       [source] [--out <dir>] [--harness a,b] [--strict]
   soubi check       [source] [--harness a,b]
   soubi install     [source] [--dest <dir>] [--harness a,b] [--global] [--dry-run]
@@ -463,6 +523,10 @@ const main = async (): Promise<void> => {
   const args = parseArgs(process.argv.slice(2));
   let code = 0;
   switch (args.command) {
+    case "init": {
+      code = await cmdInit(args);
+      break;
+    }
     case "build": {
       code = await cmdBuild(args);
       break;

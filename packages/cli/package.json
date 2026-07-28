@@ -1,27 +1,77 @@
 {
-  "name": "@soubi/cli",
+  "name": "soubi",
   "version": "0.1.0",
-  "description": "Soubi CLI: build, check, install, dev.",
-  "bin": {
-    "soubi": "./src/index.ts"
+  "description": "The file-based framework for portable agent plugins.",
+  "keywords": [
+    "agent",
+    "agent-plugin",
+    "claude",
+    "codex",
+    "copilot",
+    "cursor",
+    "gemini",
+    "opencode"
+  ],
+  "homepage": "https://github.com/tarkaworks/soubi#readme",
+  "bugs": {
+    "url": "https://github.com/tarkaworks/soubi/issues"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarkaworks/soubi.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "soubi": "./bin/soubi.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./src/index.ts",
-      "default": "./src/index.ts"
-    }
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js",
+      "default": "./dist/runtime.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js",
+      "default": "./dist/core.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler.d.ts",
+      "import": "./dist/compiler.js",
+      "default": "./dist/compiler.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters.d.ts",
+      "import": "./dist/adapters.js",
+      "default": "./dist/adapters.js"
+    },
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsup",
+    "prepack": "pnpm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
     "@soubi/adapter-claude": "workspace:*",
     "@soubi/adapter-codex": "workspace:*",
     "@soubi/adapter-copilot": "workspace:*",
@@ -31,6 +81,12 @@
     "@soubi/adapter-pi": "workspace:*",
     "@soubi/adapter-windsurf": "workspace:*",
     "@soubi/compiler": "workspace:*",
-    "@soubi/core": "workspace:*"
+    "@soubi/core": "workspace:*",
+    "@soubi/runtime": "workspace:*",
+    "tsup": "^8.5.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

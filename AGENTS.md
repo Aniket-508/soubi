@@ -13,7 +13,7 @@ packages/
   core/        zero-dependency: types, capability map, file-system router, frontmatter
   compiler/    runs adapters, aggregates warnings/failures, enforces exclusion
   runtime/     define* / file() authoring helpers
-  cli/         build · check · install · dev
+  cli/         init · build · check · install · dev
   adapters/    production adapters for claude, codex, gemini, opencode,
                cursor, copilot, windsurf, and pi
 examples/
@@ -23,10 +23,11 @@ docs/          fumadocs (Next.js) documentation site
 
 ## Golden rules
 
-1. **`@soubi/core` is zero-dependency.** Do not add runtime deps to it. The frontmatter parser is hand-rolled on purpose.
+1. **`packages/core` is zero-dependency.** Do not add runtime deps to it. The frontmatter parser is hand-rolled on purpose.
 2. **The capability map is the single source of truth.** Teach Soubi about a harness change by editing `packages/core/src/capabilities.ts`, not by special-casing inside an adapter.
 3. **Every feature × harness pair must resolve to a tier** (`support` / `degrade` / `drop` / `unsupported-hard`). Never silently emit a hollow artifact.
 4. **One harness opting out never blocks the rest.** Only `unsupported-hard` failures exclude a target, and only that target.
+5. **Only `soubi` is public.** Keep internal workspaces private and expose user-facing APIs through `soubi` package subpaths.
 
 ## Common commands
 
@@ -48,4 +49,4 @@ See `docs/content/docs/extending.mdx` (or the rendered `/docs/extending`). It's 
 - `pnpm exec tsc --build packages/cli/tsconfig.json` must pass.
 - `pnpm test` must pass.
 - `pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode` should report `3 built` with no failures.
-- Add a release entry for any change to a publishable `@soubi/*` package by running `pnpm tegami` (writes a markdown file under `.tegami/`). See `.tegami/README.md` for the format.
+- Add a release entry for any change to a publishable Soubi package by running `pnpm tegami` (writes a markdown file under `.tegami/`). See `.tegami/README.md` for the format.

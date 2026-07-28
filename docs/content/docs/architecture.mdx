@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: The packages that make up Soubi and how a PortablePlugin flows from disk to native artifacts.
+description: How the single Soubi package is organized and how a PortablePlugin flows from disk to native artifacts.
 ---
 
 ## The pipeline
@@ -10,15 +10,17 @@ plugin folder ─► core/router ─► PortablePlugin ─► compiler ─► ad
   (on disk)     (scan, no wiring)  (one object)   (per target)  (per harness)   (.soubi-out/<harness>/)
 ```
 
-## Packages
+## One public package
 
-| Package | Role |
+Install only `soubi`. The repository keeps private workspaces for maintainability, then bundles them into one versioned package with explicit public subpaths.
+
+| Public import | Role |
 | --- | --- |
-| `@soubi/core` | Zero-dependency. Owns the portable type model (`PortablePlugin`), the [capability map](/docs/capability-map), the [file-system router](/docs/folder-conventions), and a hand-rolled frontmatter parser. |
-| `@soubi/compiler` | Runs a `PortablePlugin` through each requested adapter's `emit()`, aggregates warnings/failures, and enforces the exclusion rule. |
-| `@soubi/runtime` | The `define*` and `file()` authoring helpers. |
-| `@soubi/adapter-*` | Eight production adapters: Claude, Codex, Gemini, OpenCode, Cursor, Copilot, Windsurf, and Pi. |
-| `@soubi/cli` | `build` · `check` · `install` · `dev`. |
+| `soubi` | The `define*` and `file()` authoring helpers plus the `init` · `build` · `check` · `install` · `dev` CLI. |
+| `soubi/core` | Zero-dependency portable types, the [capability map](/docs/capability-map), the [file-system router](/docs/folder-conventions), and frontmatter helpers. |
+| `soubi/compiler` | Adapter orchestration, warnings/failures, and target exclusion. |
+| `soubi/runtime` | An explicit alias for the root authoring API. |
+| `soubi/adapters` | Named exports for the eight production adapters. |
 
 ## The adapter contract
 

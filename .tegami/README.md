@@ -15,8 +15,7 @@ pnpm tegami
 ```md title=".tegami/2026-06-30-diff-degrade.md"
 ---
 packages:
-  "@soubi/core": minor
-  "@soubi/adapter-claude": patch
+  "soubi": minor
 ---
 
 ## Add observe-only flow to the capability map
@@ -24,7 +23,7 @@ packages:
 Gemini observability-only hooks now emit with a non-blocking warning.
 ```
 
-Because all `@soubi/*` packages are in the `soubi` group (with `syncBump`), you can target the whole group at once:
+`soubi` is the only publishable package. The `group:soubi` alias remains available for coordinated framework entries:
 
 ```md
 ---

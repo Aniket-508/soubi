@@ -3,12 +3,12 @@ title: Authoring plugins
 description: The define* helpers and conventions for instructions, skills, commands, agents, hooks, tools, assets, and frontmatter.
 ---
 
-Authors import a small set of helpers from `@soubi/runtime`. Each `define*` returns a tagged spec the [router](/docs/folder-conventions) normalizes.
+Authors import a small set of helpers from `soubi`. Each `define*` returns a tagged spec the [router](/docs/folder-conventions) normalizes.
 
 ## Plugin config
 
 ```ts title="plugin.config.ts"
-import { defineConfig } from "@soubi/runtime";
+import { defineConfig } from "soubi";
 
 export default defineConfig({
   id: "diff-river",
@@ -50,7 +50,7 @@ Any sibling file (like `reference.json`) becomes an [asset](#assets).
 Closing an ap-sdk gap, instructions can be inline strings **or** file references:
 
 ```ts
-import { defineSkill, file } from "@soubi/runtime";
+import { defineSkill, file } from "soubi";
 
 export default defineSkill({
   name: "diff-review",
@@ -61,7 +61,7 @@ export default defineSkill({
 ## Commands
 
 ```ts title="commands/commit.ts"
-import { defineCommand } from "@soubi/runtime";
+import { defineCommand } from "soubi";
 
 export default defineCommand({
   description: "Draft a Conventional Commit for the staged diff.",
@@ -74,7 +74,7 @@ export default defineCommand({
 ## Agents (subagents)
 
 ```ts title="agents/pr-reviewer.ts"
-import { defineAgent } from "@soubi/runtime";
+import { defineAgent } from "soubi";
 
 export default defineAgent({
   name: "pr-reviewer",
@@ -91,7 +91,7 @@ Agents can also be authored as markdown with frontmatter (`agents/x.md`), which 
 ## Hooks
 
 ```ts title="hooks/pre-tool-use.ts"
-import { defineHook } from "@soubi/runtime";
+import { defineHook } from "soubi";
 
 export default defineHook({
   event: "PreToolUse",
@@ -109,7 +109,7 @@ Tools carry a real `execute` function and a JSON `inputSchema`:
 
 ```ts title="tools.ts"
 import { execFileSync } from "node:child_process";
-import { defineTools } from "@soubi/runtime";
+import { defineTools } from "soubi";
 
 export default defineTools([
   {
@@ -169,7 +169,7 @@ Ship arbitrary files (preserving the executable bit) with every target via the `
 ```ts title="plugin.config.ts"
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, readDir } from "@soubi/runtime";
+import { defineConfig, readDir } from "soubi";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 

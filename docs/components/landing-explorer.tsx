@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const command = "pnpm soubi build --cwd ./my-plugin";
+const command = "npx soubi@latest init my-plugin";
 
 const files = [
   {
@@ -34,7 +34,7 @@ const files = [
   },
   {
     code: [
-      'import { defineCommand } from "@soubi/runtime";',
+      'import { defineCommand } from "soubi";',
       "",
       "export default defineCommand({",
       '  name: "commit",',
@@ -49,7 +49,7 @@ const files = [
   },
   {
     code: [
-      'import { defineAgent } from "@soubi/runtime";',
+      'import { defineAgent } from "soubi";',
       "",
       "export default defineAgent({",
       '  name: "pr-reviewer",',
@@ -64,7 +64,7 @@ const files = [
   },
   {
     code: [
-      'import { defineHook } from "@soubi/runtime";',
+      'import { defineHook } from "soubi";',
       "",
       "export default defineHook({",
       '  event: "PreToolUse",',
@@ -79,7 +79,7 @@ const files = [
   },
   {
     code: [
-      'import { defineTools } from "@soubi/runtime";',
+      'import { defineTools } from "soubi";',
       "",
       "export default defineTools([{",
       '  name: "inspect_diff",',

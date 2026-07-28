@@ -1,6 +1,7 @@
 {
   "name": "@soubi/runtime",
   "version": "0.1.0",
+  "private": true,
   "description": "Soubi authoring helpers: define* functions and file()/tool glue.",
   "type": "module",
   "main": "./src/index.ts",
@@ -10,9 +11,6 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     }
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -1,4 +1,4 @@
-import { defineHook } from "@soubi/runtime";
+import { defineHook } from "soubi";
 
 export default defineHook({
   description: "Block edits to lockfiles and CI configuration.",

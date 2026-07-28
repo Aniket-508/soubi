@@ -76,6 +76,11 @@ test("Claude and Codex use their current native plugin layouts", () => {
   assert.ok(paths("claude").has("CLAUDE.md"));
   assert.ok(paths("claude").has("hooks/hooks.json"));
   assert.ok(paths("claude").has(".mcp.json"));
+  assert.match(
+    contents("claude", "mcp/tools.ts"),
+    /from "\.\/_soubi_runtime\.mjs"/u
+  );
+  assert.doesNotMatch(contents("claude", "mcp/tools.ts"), /from "soubi"/u);
 
   assert.ok(paths("codex").has(".codex-plugin/plugin.json"));
   assert.ok(paths("codex").has("skills/diff-review/SKILL.md"));

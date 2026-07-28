@@ -21,7 +21,7 @@ pnpm soubi build --cwd examples/diff-river
 | `packages/core`       | Zero-dep types, capability map, router, frontmatter |
 | `packages/compiler`   | Adapter orchestration + exclusion rules             |
 | `packages/runtime`    | `define*` / `file()` authoring helpers              |
-| `packages/cli`        | `build` · `check` · `install` · `dev`               |
+| `packages/cli`        | `init` · `build` · `check` · `install` · `dev`      |
 | `packages/adapters/*` | One package per harness                             |
 | `examples/diff-river` | Canonical example plugin                            |
 | `docs`                | Fumadocs documentation site                         |
@@ -32,7 +32,7 @@ pnpm soubi build --cwd examples/diff-river
 2. Typecheck: `pnpm exec tsc --build packages/cli/tsconfig.json`.
 3. Run the eight-harness regression suite: `pnpm test`.
 4. Verify the canonical example: `pnpm soubi check --cwd examples/diff-river`.
-5. Add a release entry for any user-facing change to a `@soubi/*` package with `pnpm tegami` (it writes a markdown file under `.tegami/`; see `.tegami/README.md`).
+5. Add a release entry for any user-facing change to a publishable Soubi package with `pnpm tegami` (it writes a markdown file under `.tegami/`; see `.tegami/README.md`).
 6. Open a PR.
 
 ## Adding a new harness adapter
@@ -49,6 +49,7 @@ Docs live in `docs/content/docs/*.mdx`. Sidebar ordering is controlled by `docs/
 
 ## Conventions
 
-- Keep `@soubi/core` dependency-free.
+- Keep `packages/core` dependency-free.
+- Keep internal workspaces private; `soubi` is the only published package.
 - The capability map is the single source of truth — don't special-case inside adapters.
 - Every feature × harness pair must resolve to an explicit fallback tier.

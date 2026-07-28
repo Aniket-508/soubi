@@ -51,7 +51,7 @@ my-plugin/
 `commands/`, `agents/`, `hooks/`, and `tools.ts` are loaded with dynamic `import()`, which is why the CLI runs under `tsx`. Each `define*` helper returns a tagged spec object; the router normalizes it — resolving `file()` references, reading asset bytes, and defaulting names from filenames.
 
 <Callout type="info">
-  The router lives in the zero-dependency `@soubi/core` package. It uses a
+  The router is exposed from the zero-dependency `soubi/core` subpath. It uses a
   hand-rolled frontmatter parser so core can stay dependency-free.
 </Callout>
 
@@ -60,7 +60,7 @@ my-plugin/
 A subagent can declare its own hooks (e.g. a `Stop` hook that logs when the reviewer finishes). The router lifts these into the flat hook list tagged with their `scopeAgent`, so adapters can emit them either inline (Claude subagent frontmatter) or as scoped top-level hooks.
 
 ```ts title="agents/pr-reviewer.ts"
-import { defineAgent, defineHook } from "@soubi/runtime";
+import { defineAgent, defineHook } from "soubi";
 
 export default defineAgent({
   name: "pr-reviewer",

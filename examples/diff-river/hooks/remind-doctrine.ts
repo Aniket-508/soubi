@@ -1,4 +1,4 @@
-import { defineHook } from "@soubi/runtime";
+import { defineHook } from "soubi";
 
 export default defineHook({
   description: "Nudge the model to honor doctrine and route to specialists.",

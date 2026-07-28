@@ -1,15 +1,19 @@
 import type { HarnessAdapter } from "./types.js";
 
-const registry = new Map<string, HarnessAdapter>();
+export type RegisteredHarnessAdapter = Omit<HarnessAdapter, "id"> & {
+  id: string;
+};
 
-export const registerHarness = function registerHarness(
-  adapter: HarnessAdapter
-): HarnessAdapter {
+const registry = new Map<string, RegisteredHarnessAdapter>();
+
+export const registerHarness = function registerHarness<
+  Adapter extends RegisteredHarnessAdapter,
+>(adapter: Adapter): Adapter {
   registry.set(adapter.id, adapter);
   return adapter;
 };
 
 export const registeredHarnesses =
   function registeredHarnesses(): HarnessAdapter[] {
-    return [...registry.values()];
+    return [...registry.values()] as HarnessAdapter[];
   };

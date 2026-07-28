@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-import { defineTools } from "@soubi/runtime";
+import { defineTools } from "soubi";
 
 export default defineTools([
   {
