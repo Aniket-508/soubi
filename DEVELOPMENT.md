@@ -64,23 +64,18 @@ Before finishing a change, run:
 pnpm lint
 pnpm exec tsc --build packages/soubi/tsconfig.json
 pnpm test
+pnpm verify:pack
 pnpm soubi check \
   --cwd examples/diff-river \
   --harness claude,codex,opencode
 pnpm build
 ```
 
-The harness check should report `3 built` with no failures. Warnings are expected because the canonical example intentionally exercises documented fallback behavior.
+The harness check should report `3 built` with no failures. Warnings are expected because the canonical example intentionally exercises documented fallback behavior. `pnpm verify:pack` packs the real package, validates the tarball contents, imports all five public export surfaces, checks the installed launcher, and runs a minimal installed CLI build from an offline consumer.
 
-Pull requests and pushes to `main` run the same checks through separate CI and typecheck workflows in `.github/workflows/`.
+Pull requests and pushes to `main` run the Node 24 lint, test, and build checks, plus an independent Node 20 packed-package smoke test, through the workflows in `.github/workflows/`.
 
-For public package changes, also inspect the packed artifact:
-
-```bash
-pnpm --dir packages/soubi pack
-```
-
-Confirm that the tarball contains `bin/`, bundled `dist/` entry points, declarations, and the package README, with no dependency on an internal package.
+Keep `pnpm verify:pack` alongside the complementary source-level checks above for public package changes.
 
 ## Architecture rules
 

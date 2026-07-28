@@ -7,18 +7,19 @@
   "scripts": {
     "build": "turbo run build",
     "check": "ultracite check",
-    "typecheck": "turbo run typecheck types:check",
-    "lint": "ultracite check",
-    "test": "pnpm --filter soubi test",
-    "fix": "ultracite fix",
-    "format": "ultracite fix",
-    "soubi": "tsx packages/soubi/src/index.ts",
+    "docs:build": "pnpm --filter docs build",
+    "docs:dev": "pnpm --filter docs dev",
     "example:build": "tsx packages/soubi/src/index.ts build --cwd examples/diff-river",
     "example:check": "tsx packages/soubi/src/index.ts check --cwd examples/diff-river",
-    "docs:dev": "pnpm --filter docs dev",
-    "docs:build": "pnpm --filter docs build",
+    "fix": "ultracite fix",
+    "format": "ultracite fix",
+    "lint": "ultracite check",
+    "prepare": "lefthook install",
+    "soubi": "tsx packages/soubi/src/index.ts",
     "tegami": "tsx scripts/tegami.mts",
-    "prepare": "lefthook install"
+    "test": "pnpm --filter soubi test",
+    "typecheck": "turbo run typecheck types:check",
+    "verify:pack": "tsx scripts/verify-pack.mts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
