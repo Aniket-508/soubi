@@ -117,7 +117,7 @@ test("ownership table: managed blocks preserve surrounding and other plugins", a
     const after = await read(file);
     assert.match(after, /before/);
     assert.match(after, /soubi:two/);
-    assert.match(after, /soubi:one/);
+    assert.doesNotMatch(after, /soubi:one/);
     // 8 duplicate/incomplete markers fail closed.
     await fs.writeFile(
       file,
@@ -152,7 +152,7 @@ test("managed markers support every exact output path and fail closed", async ()
     assert.match(manifest, /managed-block/);
     assert.match(manifest, /preexisting/);
     await uninstallPlugin(root, "one");
-    assert.match(await read(claude), /soubi:one/);
+    assert.equal(await read(claude), "");
     await fs.writeFile(agents, "outside\n");
     await installPlugin(
       root,
@@ -167,7 +167,8 @@ test("managed markers support every exact output path and fail closed", async ()
       target(root, managedInstructions("two", "y"), "AGENTS.md")
     );
     await uninstallPlugin(root, "one");
-    assert.match(await read(agents), /soubi:one/);
+    assert.doesNotMatch(await read(agents), /soubi:one/);
+    assert.match(await read(agents), /outside|soubi:two/);
 
     // A managed output cannot coexist with a plain owner, and malformed own markers retain bytes/state.
     await installPlugin(root, "plain", target(root, "plain\n", "plain.md"));
@@ -204,6 +205,49 @@ test("managed markers support every exact output path and fail closed", async ()
         beforeManifest
       );
     }
+  } finally {
+    await fs.rm(root, { force: true, recursive: true });
+  }
+});
+
+test("managed block removal distinguishes block and containing-file provenance", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-ownership-"));
+  const missing = path.join(root, "GEMINI.md");
+  const existing = path.join(root, "existing.md");
+  const stale = path.join(root, "stale.md");
+  const empty = [
+    { dir: root, displayName: "Amp", files: [], harness: "amp" as const },
+  ];
+  try {
+    await installPlugin(
+      root,
+      "one",
+      target(root, managedInstructions("one", "x"), "GEMINI.md")
+    );
+    await uninstallPlugin(root, "one");
+    await assert.rejects(read(missing));
+
+    const preexisting = managedInstructions("one", "already here");
+    await fs.writeFile(existing, preexisting);
+    await installPlugin(root, "one", target(root, preexisting, "existing.md"));
+    await uninstallPlugin(root, "one");
+    assert.equal(await read(existing), preexisting);
+
+    await installPlugin(
+      root,
+      "one",
+      target(root, managedInstructions("one", "stale"), "stale.md")
+    );
+    await installPlugin(root, "one", empty);
+    await assert.rejects(read(stale));
+    await fs.writeFile(stale, "outside\n");
+    await installPlugin(
+      root,
+      "one",
+      target(root, managedInstructions("one", "stale"), "stale.md")
+    );
+    await installPlugin(root, "one", empty);
+    assert.equal(await read(stale), "outside\n");
   } finally {
     await fs.rm(root, { force: true, recursive: true });
   }

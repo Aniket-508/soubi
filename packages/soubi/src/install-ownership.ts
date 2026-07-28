@@ -29,6 +29,7 @@ export interface OwnedArtifactBlock {
   path: string;
   blockHash: string;
   insertedLeadingNewline: boolean;
+  fileOrigin: Origin;
   origin: Origin;
 }
 
@@ -232,13 +233,16 @@ const validateOwned = (
         "path",
         "blockHash",
         "insertedLeadingNewline",
+        "fileOrigin",
         "origin",
       ]) &&
       isHash(artifact.blockHash) &&
-      typeof artifact.insertedLeadingNewline === "boolean"
+      typeof artifact.insertedLeadingNewline === "boolean" &&
+      isOrigin(artifact.fileOrigin)
     ) {
       return {
         blockHash: artifact.blockHash,
+        fileOrigin: artifact.fileOrigin,
         insertedLeadingNewline: artifact.insertedLeadingNewline,
         kind: "managed-block",
         origin: artifact.origin,
