@@ -273,39 +273,13 @@ test("malformed shared JSON aborts uninstall before removing its manifest entry"
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-install-"));
   const manifest = path.join(root, ".soubi", "manifest.json");
   const sharedJson = path.join(root, ".amp", "settings.json");
-  const state = {
-    plugins: {
-      test: {
-        targets: [
-          {
-            dir: root,
-            files: [],
-            harness: "amp",
-            json: [
-              {
-                container: "amp.mcpServers",
-                file: ".amp/settings.json",
-                keys: ["soubi"],
-              },
-            ],
-          },
-        ],
-      },
-    },
-    version: 1,
-  };
-  const manifestContents = `${JSON.stringify(state)}\n`;
 
   try {
-    await fs.mkdir(path.dirname(manifest), { recursive: true });
-    await fs.mkdir(path.dirname(sharedJson), { recursive: true });
-    await fs.writeFile(manifest, manifestContents);
+    await installPlugin(root, "test", [ampTarget(root)]);
+    const manifestContents = await fs.readFile(manifest, "utf-8");
     await fs.writeFile(sharedJson, "{ malformed shared JSON\n");
 
-    await assert.rejects(
-      uninstallPlugin(root, "test"),
-      /reinstall.*same harnesses/u
-    );
+    await assert.rejects(uninstallPlugin(root, "test"), /settings\.json/u);
     assert.equal(await fs.readFile(manifest, "utf-8"), manifestContents);
   } finally {
     await fs.rm(root, { force: true, recursive: true });

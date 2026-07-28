@@ -164,11 +164,8 @@ const sameHashOwners = <T extends { origin: Origin }>(
   return owners[0];
 };
 
-const isManagedDestination = (
-  rel: string,
-  contents: string,
-  pluginId: string
-): boolean => rel === "AGENTS.md" && isExactManagedOutput(contents, pluginId);
+const isManagedDestination = (contents: string, pluginId: string): boolean =>
+  isExactManagedOutput(contents, pluginId);
 
 const ensureTargetPaths = async (
   base: string,
@@ -214,7 +211,7 @@ export interface InstallSummary {
 interface Write {
   file: string;
   contents: string | Buffer;
-  executable?: boolean;
+  mode?: 0o644 | 0o755;
 }
 interface TargetPlan {
   target: OwnedTargetV2;
@@ -239,6 +236,15 @@ const verifyLegacyMigration = async (
   pluginId: string,
   issues: string[]
 ): Promise<void> => {
+  if (path.resolve(prior.dir) !== path.resolve(target.dir)) {
+    issue(
+      issues,
+      target,
+      ".",
+      "legacy target directory differs; reinstall unchanged output before migrating"
+    );
+    return;
+  }
   const emitted = new Map(
     target.files.map((file) => [normalize(file.path), file])
   );
@@ -537,6 +543,86 @@ const planJson = async (
   };
 };
 
+/** Remove stale JSON claims only when their exact plugin-origin bytes remain unshared. */
+const planStaleJson = async (
+  manifest: ManifestV2,
+  pluginId: string,
+  input: InstallTargetInput,
+  ownership: OwnedJsonContainer
+): Promise<{ delete?: string; removed: number; write?: Write }> => {
+  const full = await resolveSafePath(input.dir, ownership.file);
+  const raw = await readFile(full);
+  if (raw === null) {
+    return { removed: 0 };
+  }
+  const object = parseJsonObject(full, raw);
+  const container = containerOf(full, object, ownership.container);
+  let removed = 0;
+  let changed = false;
+  for (const value of ownership.values) {
+    const others = findOtherJsonOwners(
+      manifest,
+      pluginId,
+      input.dir,
+      ownership.file,
+      ownership.container,
+      value.key
+    );
+    sameHashOwners(
+      others,
+      others.map((owner) => owner.valueHash),
+      full
+    );
+    if (
+      value.origin === "plugin" &&
+      others.length === 0 &&
+      container[value.key] !== undefined &&
+      jsonHash(container[value.key]) === value.valueHash
+    ) {
+      delete container[value.key];
+      changed = true;
+      removed += 1;
+    }
+  }
+  setContainer(object, ownership.container, container);
+  for (const value of ownership.topLevel) {
+    const others = findOtherJsonOwners(
+      manifest,
+      pluginId,
+      input.dir,
+      ownership.file,
+      ownership.container,
+      value.key,
+      true
+    );
+    sameHashOwners(
+      others,
+      others.map((owner) => owner.valueHash),
+      full
+    );
+    if (
+      value.origin === "plugin" &&
+      others.length === 0 &&
+      object[value.key] !== undefined &&
+      jsonHash(object[value.key]) === value.valueHash
+    ) {
+      delete object[value.key];
+      changed = true;
+      removed += 1;
+    }
+  }
+  if (!changed) {
+    return { removed };
+  }
+  if (ownership.fileOrigin === "plugin" && Object.keys(object).length === 0) {
+    return { delete: full, removed };
+  }
+  return {
+    removed,
+    write: { contents: `${JSON.stringify(object, null, 2)}\n`, file: full },
+  };
+};
+
 const planTarget = async (
   base: string,
   manifest: ManifestV2,
@@ -601,8 +687,47 @@ const planTarget = async (
       typeof file.contents === "string" ? file.contents : undefined;
     const managed =
       managedContents !== undefined &&
-      isManagedDestination(rel, managedContents, pluginId);
+      isManagedDestination(managedContents, pluginId);
     if (managed) {
+      const managedOwners = findOtherArtifactOwners(
+        manifest,
+        pluginId,
+        input.dir,
+        rel
+      );
+      if (managedOwners.some((owner) => owner.kind !== "managed-block")) {
+        issue(
+          issues,
+          input,
+          rel,
+          "managed block conflicts with plain-file owner"
+        );
+      }
+      const managedOrigins = managedOwners
+        .filter(
+          (owner): owner is Extract<OwnedArtifact, { kind: "managed-block" }> =>
+            owner.kind === "managed-block"
+        )
+        .map((owner) => owner.origin);
+      if (new Set(managedOrigins).size > 1) {
+        issue(
+          issues,
+          input,
+          rel,
+          "managed blocks have inconsistent shared origins"
+        );
+      }
+      if (
+        old?.kind === "managed-block" &&
+        managedOrigins.some((origin) => origin !== old.origin)
+      ) {
+        issue(
+          issues,
+          input,
+          rel,
+          "managed blocks have inconsistent shared origins"
+        );
+      }
       let parsed: ReturnType<typeof parseManagedBlock> = null;
       try {
         parsed =
@@ -644,27 +769,37 @@ const planTarget = async (
           insertedLeadingNewline: replaced.insertedLeadingNewline,
           kind: "managed-block",
           origin:
-            parsed && sha256(parsed.block) === sha256(managedContents!)
-              ? "preexisting"
-              : "plugin",
+            managedOrigins[0] ?? (raw === null ? "plugin" : "preexisting"),
           path: rel,
         });
       }
       summary.written += 1;
       continue;
     }
-    const others = findOtherArtifactOwners(manifest, pluginId, input.dir, rel);
+    const allOthers = findOtherArtifactOwners(
+      manifest,
+      pluginId,
+      input.dir,
+      rel
+    );
+    if (allOthers.some((owner) => owner.kind !== "file")) {
+      issue(
+        issues,
+        input,
+        rel,
+        "plain file conflicts with managed-block owner"
+      );
+    }
+    const others = allOthers.filter(
+      (owner): owner is Extract<OwnedArtifact, { kind: "file" }> =>
+        owner.kind === "file"
+    );
     const other = sameHashOwners(
       others,
-      others.map((owner) =>
-        owner.kind === "file" ? owner.contentHash : owner.blockHash
-      ),
+      others.map((owner) => owner.contentHash),
       full
     );
-    if (
-      other &&
-      (other.kind !== "file" || other.executable !== Boolean(file.executable))
-    ) {
+    if (others.some((owner) => owner.executable !== Boolean(file.executable))) {
       issue(
         issues,
         input,
@@ -695,8 +830,20 @@ const planTarget = async (
           file: full,
           contents: file.contents,
           ...(old.origin === "plugin"
-            ? { executable: Boolean(file.executable) }
+            ? { mode: file.executable ? 0o755 : 0o644 }
             : {}),
+        });
+      }
+      if (
+        !other &&
+        old.origin === "plugin" &&
+        sha256(desired) === old.contentHash &&
+        old.executable !== Boolean(file.executable)
+      ) {
+        writes.push({
+          contents: file.contents,
+          file: full,
+          mode: file.executable ? 0o755 : 0o644,
         });
       }
       artifacts.push({
@@ -707,7 +854,7 @@ const planTarget = async (
         path: rel,
       });
     } else if (other) {
-      const hash = other.kind === "file" ? other.contentHash : other.blockHash;
+      const hash = other.contentHash;
       if (raw === null || hash !== sha256(desired)) {
         issue(issues, input, rel, "file conflicts with another plugin");
       }
@@ -721,8 +868,8 @@ const planTarget = async (
     } else if (raw === null) {
       writes.push({
         contents: file.contents,
-        executable: Boolean(file.executable),
         file: full,
+        mode: file.executable ? 0o755 : 0o644,
       });
       artifacts.push({
         contentHash: sha256(desired),
@@ -743,6 +890,19 @@ const planTarget = async (
       issue(issues, input, rel, "file conflicts with existing content");
     }
     summary.written += 1;
+  }
+  for (const oldJson of prior?.json ?? []) {
+    if (emittedPaths.has(oldJson.file)) {
+      continue;
+    }
+    const stale = await planStaleJson(manifest, pluginId, input, oldJson);
+    if (stale.write) {
+      writes.push(stale.write);
+    }
+    if (stale.delete) {
+      deletes.push(stale.delete);
+    }
+    summary.removed += stale.removed;
   }
   for (const old of prior?.artifacts ?? []) {
     if (emittedPaths.has(old.path)) {
@@ -830,8 +990,8 @@ export const installPlugin = async (
     for (const write of plan.writes) {
       await fs.mkdir(path.dirname(write.file), { recursive: true });
       await fs.writeFile(write.file, write.contents);
-      if (write.executable) {
-        await fs.chmod(write.file, 0o755).catch(() => undefined);
+      if (write.mode !== undefined) {
+        await fs.chmod(write.file, write.mode).catch(() => undefined);
       }
     }
     for (const file of plan.deletes) {
