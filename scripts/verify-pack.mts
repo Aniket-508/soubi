@@ -224,7 +224,7 @@ const main = async (): Promise<void> => {
     console.log("archive: validating packed files");
     await assertArchive(tarball);
 
-    console.log("consumer: installing tarball offline");
+    console.log("consumer: installing tarball");
     await writeFile(
       path.join(consumerDir, "package.json"),
       `${JSON.stringify(
@@ -239,7 +239,12 @@ const main = async (): Promise<void> => {
       )}\n`
     );
     await runPnpm(
-      ["install", "--offline", "--ignore-scripts", "--frozen-lockfile=false"],
+      [
+        "install",
+        "--prefer-offline",
+        "--ignore-scripts",
+        "--frozen-lockfile=false",
+      ],
       consumerDir
     );
 

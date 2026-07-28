@@ -46,11 +46,17 @@ export interface NativeHook {
   type: "command" | "prompt";
 }
 
+type NativeHookHandler = Extract<
+  HookDefinition["handler"],
+  { type: "command" | "prompt" }
+>;
+
 const canRunNativeHookHandler = (
-  type: HookHandlerType,
+  handler: HookDefinition["handler"],
   supported: readonly HookHandlerType[]
-): type is "command" | "prompt" =>
-  (type === "command" || type === "prompt") && supported.includes(type);
+): handler is NativeHookHandler =>
+  (handler.type === "command" || handler.type === "prompt") &&
+  supported.includes(handler.type);
 
 export const createAdapterContext =
   function createAdapterContext(): AdapterContext {
@@ -313,7 +319,7 @@ export const collectNativeHooks = function collectNativeHooks(
       );
       continue;
     }
-    if (!canRunNativeHookHandler(hook.handler.type, cap.handlerTypes)) {
+    if (!canRunNativeHookHandler(hook.handler, cap.handlerTypes)) {
       ctx.warnings.push(
         warnDegrade(
           harness,
