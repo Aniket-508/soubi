@@ -179,6 +179,8 @@ export default defineConfig({
 });
 ```
 
+Every generated destination — `PluginFileInput.path`, a `readDir` prefix, a component name, or a custom adapter's `OutputFile.path` — must be a relative portable path. Use ordinary path segments separated by `/` (or `\\` when an adapter is Windows-native); do not use absolute paths, empty segments, `.` or `..` traversal. Soubi validates generated output paths before it writes them. This does not sandbox the files your plugin reads while authoring.
+
 ## Assets
 
 Pass-through files ship alongside instructions to any harness that supports skill-adjacent resources:

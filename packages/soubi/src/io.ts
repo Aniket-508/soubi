@@ -2,14 +2,21 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import type { OutputFile } from "./core/index.js";
+import { resolveSafePath } from "./path-safety.js";
 
 export const writeFiles = async (
   destDir: string,
   files: OutputFile[]
 ): Promise<number> => {
+  const destinations = await Promise.all(
+    files.map((file) => resolveSafePath(destDir, file.path))
+  );
   await Promise.all(
-    files.map(async (file) => {
-      const full = path.join(destDir, file.path);
+    files.map(async (file, index) => {
+      const full = destinations[index];
+      if (!full) {
+        throw new Error(`missing validated destination for ${file.path}`);
+      }
       await fs.mkdir(path.dirname(full), { recursive: true });
       await fs.writeFile(full, file.contents);
       if (file.executable) {

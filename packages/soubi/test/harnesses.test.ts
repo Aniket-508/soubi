@@ -11,7 +11,7 @@ import {
   applyOverride,
   scanPlugin,
 } from "../src/core/index.js";
-import type { PortablePlugin } from "../src/core/index.js";
+import type { HarnessAdapter, PortablePlugin } from "../src/core/index.js";
 
 const root = path.dirname(
   fileURLToPath(new URL("../../../package.json", import.meta.url))
@@ -264,5 +264,44 @@ test("degraded harness features honor strict fallback policy", () => {
       ({ feature, harness }) =>
         feature === "instructions" && harness === "droid"
     )
+  );
+});
+
+test("unsafe adapter output excludes only that target", () => {
+  const unsafe: HarnessAdapter = {
+    displayName: "Unsafe Claude",
+    emit: () => ({
+      failures: [],
+      files: [{ contents: "escape", path: "../escape" }],
+      warnings: [],
+    }),
+    id: "claude",
+  };
+  const safe: HarnessAdapter = {
+    displayName: "Safe Codex",
+    emit: () => ({
+      failures: [],
+      files: [{ contents: "safe", path: "safe.txt" }],
+      warnings: [],
+    }),
+    id: "codex",
+  };
+
+  const compiled = compile(plugin, [unsafe, safe]);
+  const unsafeOutput = compiled.outputs.find(
+    ({ harness }) => harness === "claude"
+  );
+  const safeOutput = compiled.outputs.find(
+    ({ harness }) => harness === "codex"
+  );
+  assert.ok(unsafeOutput);
+  assert.equal(unsafeOutput.excluded, true);
+  assert.deepEqual(unsafeOutput.files, []);
+  assert.match(unsafeOutput.failures[0]?.message ?? "", /\.\.\/escape/u);
+  assert.ok(safeOutput);
+  assert.equal(safeOutput.excluded, false);
+  assert.deepEqual(
+    safeOutput.files.map((file) => file.path),
+    ["safe.txt"]
   );
 });
