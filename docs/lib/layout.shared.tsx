@@ -8,24 +8,21 @@ export const baseOptions = (): BaseLayoutProps => ({
   links: [
     {
       active: "nested-url",
-      on: "nav",
       text: "Docs",
       url: "/docs",
     },
     {
-      on: "nav",
       text: "Architecture",
       url: "/docs/architecture",
     },
     {
-      on: "nav",
       text: "Harnesses",
       url: "/docs/harnesses",
     },
   ],
   nav: {
     title: (
-      <span className="flex items-center gap-2">
+      <span className="soubi-nav-brand flex items-center gap-2">
         <Image
           alt=""
           aria-hidden="true"
