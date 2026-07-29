@@ -3,15 +3,15 @@ title: Introduction
 description: Soubi is a file-based framework for authoring an agent-harness plugin once and compiling it to every harness's native artifact format.
 ---
 
-**Soubi** is a TypeScript framework for authoring an agent-harness plugin **once**, as a folder of files, then compiling it to the native, installable artifact format each target coding-agent harness expects — Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Windsurf, Pi, Hermes Agent, Kiro CLI, Amp, and Factory Droid.
+**Soubi** is a TypeScript framework for authoring a coding-agent plugin **once**, as a folder of files, then compiling it into native, installable artifacts for twenty-two harnesses.
 
-The filesystem is the authoring interface: conventions register plugin features, the project can grow one folder at a time, and the compiler handles each harness's native format.
+The filesystem is the authoring interface: conventions register plugin features, the project can grow one folder at a time, and the compiler handles each harness's native format. The generated output is ordinary files you can inspect before installation; there is no compatibility runtime between the harness and your plugin.
 
 ## Why Soubi
 
 Authoring the same plugin by hand for every harness is repetitive and error-prone — each one has its own file layout, frontmatter schema, hook vocabulary, and constraints. Soubi lets you write the plugin once and emits a correct artifact tree per harness.
 
-Soubi is designed around four core properties:
+Soubi is designed around these core properties:
 
 <Cards>
   <Card title="File-based instructions" href="/docs/folder-conventions">
@@ -29,6 +29,14 @@ Soubi is designed around four core properties:
   <Card title="Explicit fallback tiers" href="/docs/fallback-tiers">
     Every feature × harness pair declares `support`, `degrade`, `drop`, or
     `unsupported-hard`, with an explicit result for every target.
+  </Card>
+  <Card title="Safe installation" href="/docs/cli#install">
+    Preview changes, preserve existing files, detect ownership conflicts, and
+    recover interrupted installs without silently replacing user content.
+  </Card>
+  <Card title="Twenty-two native targets" href="/docs/harnesses">
+    Build for Claude Code, Codex, Gemini CLI, OpenCode, and eighteen more
+    production harnesses from the same source directory.
   </Card>
 </Cards>
 
@@ -49,5 +57,8 @@ A plugin folder is scanned by convention into a single `PortablePlugin` object. 
   </Card>
   <Card title="Folder conventions" href="/docs/folder-conventions">
     Learn the file-system layout the router understands.
+  </Card>
+  <Card title="Harness support" href="/docs/harnesses">
+    Compare native paths, supported capabilities, and documented fallbacks.
   </Card>
 </Cards>
