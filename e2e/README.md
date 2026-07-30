@@ -2,6 +2,17 @@
 
 End-to-end coverage is owned by fixture packages under `e2e/fixtures/*`. Each fixture exercises the published Soubi workflow through the workspace-linked CLI.
 
+## Package tests and end-to-end tests
+
+The two suites cover different boundaries:
+
+| Suite | Scope | What it catches |
+| --- | --- | --- |
+| `packages/soubi/test` | Calls Soubi modules directly with Node's test runner | Adapter output, capability-map coverage, initialization, path safety, installation ownership, transactions, rollback, and recovery |
+| `e2e/fixtures/*` | Runs the built `soubi` CLI from a fixture package | Package wiring and the complete user-visible `check`, `build`, tool execution, install, and uninstall lifecycle |
+
+Package tests are faster and identify the subsystem that regressed. End-to-end tests prove that those subsystems still work together through the same command boundary a plugin author uses.
+
 ## Local
 
 Run every fixture that exposes a `test:e2e` script:
