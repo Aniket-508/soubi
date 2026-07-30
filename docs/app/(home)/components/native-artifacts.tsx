@@ -42,7 +42,7 @@ const HighlightedPre = function HighlightedPre({
       {...props}
       className={cn(
         props.className,
-        "overflow-x-auto rounded-none border-0 bg-transparent! px-4 py-4 text-[13px] text-gray-1000!"
+        "overflow-x-auto rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! text-sm"
       )}
     >
       {children}
