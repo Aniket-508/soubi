@@ -5,50 +5,44 @@ import type {
   HarnessId,
 } from "./types.js";
 
-export const warnDrop = function warnDrop(
+export const warnDrop = (
   harness: HarnessId,
   feature: FeatureKind,
   subject: string,
   message: string
-): BuildWarning {
-  return {
-    feature,
-    harness,
-    message,
-    severity: "warning",
-    subject,
-    tier: "drop",
-  };
-};
+): BuildWarning => ({
+  feature,
+  harness,
+  message,
+  severity: "warning",
+  subject,
+  tier: "drop",
+});
 
-export const warnDegrade = function warnDegrade(
+export const warnDegrade = (
   harness: HarnessId,
   feature: FeatureKind,
   subject: string,
   message: string
-): BuildWarning {
-  return {
-    feature,
-    harness,
-    message,
-    severity: "warning",
-    subject,
-    tier: "degrade",
-  };
-};
+): BuildWarning => ({
+  feature,
+  harness,
+  message,
+  severity: "warning",
+  subject,
+  tier: "degrade",
+});
 
-export const failHard = function failHard(
+export const failHard = (
   harness: HarnessId,
   feature: FeatureKind,
   subject: string,
   message: string
-): BuildFailure {
-  return {
-    feature,
-    harness,
-    message,
-    severity: "failure",
-    subject,
-    tier: "unsupported-hard",
-  };
-};
+): BuildFailure => ({
+  feature,
+  harness,
+  message,
+  severity: "failure",
+  subject,
+  tier: "unsupported-hard",
+});

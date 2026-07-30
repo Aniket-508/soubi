@@ -5,7 +5,7 @@ export interface ParsedDocument {
 
 const FRONTMATTER_RE = /^---\r?\n(?<content>[\s\S]*?)\r?\n---\r?\n?/u;
 
-const parseScalar = function parseScalar(raw: string): unknown {
+const parseScalar = (raw: string): unknown => {
   const v = raw.trim();
   if (v === "") {
     return "";
@@ -34,7 +34,7 @@ const parseScalar = function parseScalar(raw: string): unknown {
   return v;
 };
 
-const splitTopLevel = function splitTopLevel(s: string): string[] {
+const splitTopLevel = (s: string): string[] => {
   const out: string[] = [];
   let depth = 0;
   let quote: string | null = null;
@@ -71,7 +71,7 @@ const splitTopLevel = function splitTopLevel(s: string): string[] {
   return out;
 };
 
-const parseInlineArray = function parseInlineArray(raw: string): unknown[] {
+const parseInlineArray = (raw: string): unknown[] => {
   const inner = raw.trim().slice(1, -1).trim();
   if (inner === "") {
     return [];
@@ -79,9 +79,7 @@ const parseInlineArray = function parseInlineArray(raw: string): unknown[] {
   return splitTopLevel(inner).map((part) => parseScalar(part));
 };
 
-const indexOfTopLevelColon = function indexOfTopLevelColon(
-  line: string
-): number {
+const indexOfTopLevelColon = (line: string): number => {
   let quote: string | null = null;
   for (let k = 0; k < line.length; k += 1) {
     const ch = line[k];
@@ -105,9 +103,7 @@ const indexOfTopLevelColon = function indexOfTopLevelColon(
   return -1;
 };
 
-const parseSimpleYaml = function parseSimpleYaml(
-  yaml: string
-): Record<string, unknown> {
+const parseSimpleYaml = (yaml: string): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
   const lines = yaml.split(/\r?\n/u);
   let i = 0;
@@ -158,9 +154,7 @@ const parseSimpleYaml = function parseSimpleYaml(
   return result;
 };
 
-export const parseFrontmatter = function parseFrontmatter(
-  source: string
-): ParsedDocument {
+export const parseFrontmatter = (source: string): ParsedDocument => {
   const match = source.match(FRONTMATTER_RE);
   if (!match) {
     return { body: source, frontmatter: {} };
@@ -170,7 +164,7 @@ export const parseFrontmatter = function parseFrontmatter(
   return { body, frontmatter: parseSimpleYaml(yaml) };
 };
 
-const serializeScalar = function serializeScalar(value: unknown): string {
+const serializeScalar = (value: unknown): string => {
   if (value === null) {
     return "null";
   }
@@ -184,9 +178,7 @@ const serializeScalar = function serializeScalar(value: unknown): string {
   return s;
 };
 
-export const serializeFrontmatter = function serializeFrontmatter(
-  data: Record<string, unknown>
-): string {
+export const serializeFrontmatter = (data: Record<string, unknown>): string => {
   const lines: string[] = [];
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined) {
@@ -212,10 +204,10 @@ export const serializeFrontmatter = function serializeFrontmatter(
   return lines.join("\n");
 };
 
-export const withFrontmatter = function withFrontmatter(
+export const withFrontmatter = (
   frontmatter: Record<string, unknown>,
   body: string
-): string {
+): string => {
   const fm = serializeFrontmatter(frontmatter);
   if (fm.trim() === "") {
     return body.endsWith("\n") ? body : `${body}\n`;

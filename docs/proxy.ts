@@ -2,15 +2,15 @@ import { isMarkdownPreferred, rewritePath } from "fumadocs-core/negotiation";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-import { docsContentRoute, docsRoute } from "@/lib/shared";
+import { ROUTES } from "@/constants/routes";
 
 const { rewrite: rewriteDocs } = rewritePath(
-  `${docsRoute}{/*path}`,
-  `${docsContentRoute}{/*path}/content.md`
+  `${ROUTES.DOCS}{/*path}`,
+  `${ROUTES.DOCS_CONTENT}{/*path}/content.md`
 );
 const { rewrite: rewriteSuffix } = rewritePath(
-  `${docsRoute}{/*path}.md`,
-  `${docsContentRoute}{/*path}/content.md`
+  `${ROUTES.DOCS}{/*path}.md`,
+  `${ROUTES.DOCS_CONTENT}{/*path}/content.md`
 );
 
 const proxy = (request: NextRequest) => {

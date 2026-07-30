@@ -75,6 +75,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: End-to-end test
+        run: pnpm test:e2e
+
       - name: Verify canonical harnesses
         run: pnpm soubi check --cwd examples/diff-river --harness claude,codex,opencode
 

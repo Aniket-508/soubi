@@ -3,10 +3,18 @@ import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { baseOptions } from "@/lib/layout.shared";
 import { source } from "@/lib/source";
 
-export default function Layout({ children }: LayoutProps<"/docs">) {
+const Layout = ({ children }: LayoutProps<"/docs">) => {
+  const options = baseOptions();
+  const links = options.links?.map((item) => ({
+    ...item,
+    on: "nav" as const,
+  }));
+
   return (
-    <DocsLayout tree={source.getPageTree()} {...baseOptions()}>
+    <DocsLayout {...options} links={links} tree={source.getPageTree()}>
       {children}
     </DocsLayout>
   );
-}
+};
+
+export default Layout;

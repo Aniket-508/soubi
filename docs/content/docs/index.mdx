@@ -1,28 +1,27 @@
 ---
 title: Introduction
 description: Soubi is a file-based framework for authoring an agent-harness plugin once and compiling it to every harness's native artifact format.
+icon: BookOpen
 ---
 
-**Soubi** is a TypeScript framework for authoring a coding-agent plugin **once**, as a folder of files, then compiling it into native, installable artifacts for twenty-two harnesses.
+Soubi reads one file-based plugin and writes a native artifact tree for each selected harness. Plugin source is ordinary TypeScript, Markdown, and supporting files. Generated output does not require a Soubi runtime.
 
-The filesystem is the authoring interface: conventions register plugin features, the project can grow one folder at a time, and the compiler handles each harness's native format. The generated output is ordinary files you can inspect before installation; there is no compatibility runtime between the harness and your plugin.
+## What the compiler handles
 
-## Why Soubi
+Harnesses disagree on directories, frontmatter, hook events, MCP configuration, and agent formats. Soubi keeps those differences in adapters and reports any translation that changes behavior.
 
-Authoring the same plugin by hand for every harness is repetitive and error-prone — each one has its own file layout, frontmatter schema, hook vocabulary, and constraints. Soubi lets you write the plugin once and emits a correct artifact tree per harness.
-
-Soubi is designed around these core properties:
+The compiler preserves these guarantees:
 
 <Cards>
-  <Card title="File-based instructions" href="/docs/folder-conventions">
+  <Card title="File-based authoring" href="/docs/project-structure">
     Drop a `SKILL.md` on disk and it's registered — no manual wiring. Inline
     strings and `file()` references work too.
   </Card>
-  <Card title="Ship assets, not just text" href="/docs/authoring">
+  <Card title="Ship assets, not just text" href="/docs/assets">
     Reference docs, JSON configs, and scripts travel with your skills to every
     harness that supports skill-adjacent files.
   </Card>
-  <Card title="Open frontmatter" href="/docs/authoring">
+  <Card title="Open frontmatter" href="/docs/skills">
     Unknown frontmatter fields pass through, so harness-specific or newly-added
     fields aren't blocked by a lagging schema.
   </Card>
@@ -34,9 +33,8 @@ Soubi is designed around these core properties:
     Preview changes, preserve existing files, detect ownership conflicts, and
     recover interrupted installs without silently replacing user content.
   </Card>
-  <Card title="Twenty-two native targets" href="/docs/harnesses">
-    Build for Claude Code, Codex, Gemini CLI, OpenCode, and eighteen more
-    production harnesses from the same source directory.
+  <Card title="Twenty-two adapter targets" href="/docs/adapters">
+    Inspect the native paths and translation rules for every built-in adapter.
   </Card>
 </Cards>
 
@@ -52,13 +50,13 @@ A plugin folder is scanned by convention into a single `PortablePlugin` object. 
 ## Next steps
 
 <Cards>
-  <Card title="Getting started" href="/docs/getting-started">
-    Install Soubi and build the example plugin end-to-end.
+  <Card title="Quickstart" href="/docs/quickstart">
+    Follow the shortest path from an empty directory to native artifacts.
   </Card>
-  <Card title="Folder conventions" href="/docs/folder-conventions">
-    Learn the file-system layout the router understands.
+  <Card title="Project Structure" href="/docs/project-structure">
+    Learn which files Soubi discovers and what each path becomes.
   </Card>
-  <Card title="Harness support" href="/docs/harnesses">
-    Compare native paths, supported capabilities, and documented fallbacks.
+  <Card title="Adapters" href="/docs/adapters">
+    Open the emitted paths and translation details for one target.
   </Card>
 </Cards>

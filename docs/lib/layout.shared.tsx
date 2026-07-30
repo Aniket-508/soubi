@@ -1,40 +1,32 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
-import Image from "next/image";
 
-import { appName, gitConfig } from "./shared";
+import { SoubiIcon } from "@/components/icons";
+import { LINKS } from "@/constants/links";
+import { ROUTES } from "@/constants/routes";
+import { SITE } from "@/constants/site";
 
 export const baseOptions = (): BaseLayoutProps => ({
-  githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+  githubUrl: LINKS.GITHUB,
   links: [
     {
       active: "nested-url",
-      on: "nav",
       text: "Docs",
-      url: "/docs",
+      url: ROUTES.DOCS,
     },
     {
-      on: "nav",
       text: "Architecture",
-      url: "/docs/architecture",
+      url: ROUTES.ARCHITECTURE,
     },
     {
-      on: "nav",
-      text: "Harnesses",
-      url: "/docs/harnesses",
+      text: "Compatibility",
+      url: ROUTES.COMPATIBILITY,
     },
   ],
   nav: {
     title: (
-      <span className="flex items-center gap-2">
-        <Image
-          alt=""
-          aria-hidden="true"
-          className="size-6 dark:invert"
-          height={24}
-          src="/soubi.svg"
-          width={24}
-        />
-        {appName}
+      <span className="soubi-nav-brand flex items-center gap-2">
+        <SoubiIcon className="size-6" />
+        {SITE.NAME}
       </span>
     ),
   },
