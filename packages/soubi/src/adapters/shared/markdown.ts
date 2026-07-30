@@ -269,7 +269,10 @@ export const collectNativeHooks = (
   harness: HarnessId
 ): NativeHook[] => {
   const hooks: NativeHook[] = [];
-  for (const raw of plugin.hooks) {
+  const enabledHooks = plugin.hooks.filter(
+    (hook) => hook.harness?.[harness]?.enabled !== false
+  );
+  for (const raw of enabledHooks) {
     const hook = applyHookOverride(raw, harness);
     const cap = hookCapability(harness, hook.event);
     const { tier } = resolveHookTier(

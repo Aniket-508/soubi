@@ -235,35 +235,44 @@ const GEMINI: HarnessCapabilities = {
   },
 };
 
+const cursorHook = (
+  nativeName: string,
+  flow: "blocking" | "observe-only" = "observe-only"
+): HookEventCapability => ({
+  flow,
+  handlerTypes: COMMAND_ONLY,
+  nativeName,
+  tier: "support",
+});
+
 const CURSOR: HarnessCapabilities = {
   displayName: "Cursor",
   features: {
-    agent: {
-      note: "Cursor has no portable subagent primitive; dropped.",
-      tier: "drop",
-    },
+    agent: { note: "Emitted as a Cursor subagent.", tier: "support" },
     asset: { tier: "support" },
-    command: {
-      note: "Emitted as .cursor/commands/<name>.md.",
-      tier: "support",
-    },
-    hook: {
-      note: "Cursor's hook event model has no safe portable mapping.",
-      tier: "drop",
-    },
-    instructions: { tier: "support" },
-    mcp: { note: "Emitted into .cursor/mcp.json.", tier: "support" },
-    skill: {
-      note: "Cursor has no Agent Skills-compatible surface; dropped.",
-      tier: "drop",
-    },
+    command: { note: "Emitted as a Cursor command.", tier: "support" },
+    hook: { note: "Emitted into hooks/hooks.json.", tier: "support" },
+    instructions: { note: "Emitted as a Cursor rule.", tier: "support" },
+    mcp: { note: "Emitted into plugin-root mcp.json.", tier: "support" },
+    skill: { note: "Emitted as an Agent Skill.", tier: "support" },
     tool: {
       note: "Emitted as a generated MCP stdio server.",
       tier: "support",
     },
   },
   harness: "cursor",
-  hooks: {},
+  hooks: {
+    FileChanged: cursorHook("afterFileEdit"),
+    PostToolUse: cursorHook("postToolUse"),
+    PreCompact: cursorHook("preCompact"),
+    PreToolUse: cursorHook("preToolUse", "blocking"),
+    SessionEnd: cursorHook("sessionEnd"),
+    SessionStart: cursorHook("sessionStart"),
+    Stop: cursorHook("stop", "blocking"),
+    SubagentStart: cursorHook("subagentStart"),
+    SubagentStop: cursorHook("subagentStop"),
+    UserPromptSubmit: cursorHook("beforeSubmitPrompt", "blocking"),
+  },
 };
 
 const copilotHook = (nativeName: string): HookEventCapability => ({

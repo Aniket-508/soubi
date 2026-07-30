@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lumen": {
+      "command": "${CURSOR_PLUGIN_ROOT}/scripts/run",
+      "args": ["stdio"]
+    }
+  }
+}

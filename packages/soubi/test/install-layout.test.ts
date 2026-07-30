@@ -32,9 +32,13 @@ const installedPaths = (harness: "cursor" | "copilot" | "windsurf") => {
 
 test("root-oriented built-ins resolve actual output files from the selected base", () => {
   const cursor = installedPaths("cursor");
-  assert.ok(cursor.has("AGENTS.md"));
-  assert.ok(cursor.has(".cursor/commands/commit.md"));
-  assert.ok(cursor.has(".cursor/mcp.json"));
+  assert.ok(cursor.has(".cursor-plugin/plugin.json"));
+  assert.ok(cursor.has("rules/diff-river.mdc"));
+  assert.ok(cursor.has("skills/diff-review/SKILL.md"));
+  assert.ok(cursor.has("commands/commit.md"));
+  assert.ok(cursor.has("agents/pr-reviewer.md"));
+  assert.ok(cursor.has("hooks/hooks.json"));
+  assert.ok(cursor.has("mcp.json"));
 
   const copilot = installedPaths("copilot");
   assert.ok(copilot.has(".github/skills/diff-review/SKILL.md"));
