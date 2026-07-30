@@ -1,101 +1,141 @@
 ---
 title: Add an Adapter
-description: Add a harness by declaring its capabilities and implementing its emitter.
+description: Add a harness by declaring its capabilities, implementing its emitter, and registering the target.
 icon: Blocks
 ---
 
-Adding a target requires a capability entry, an adapter implementation, and registration with the CLI.
+An adapter translates one `PortablePlugin` into the files and diagnostics a harness understands. Add a built-in adapter when the target should ship with Soubi; register a plugin-local adapter when only one project needs it.
 
-## Scaffold it in one command
+## Choose a registration mode
 
-`add-harness` writes the adapter source folder for you and prints the remaining wiring:
+<Tabs items={["Built into Soubi", "Plugin-local"]}>
+<Tab>
+
+A built-in adapter lives under `packages/soubi/src/adapters/`, has a capability-map entry, participates in the CLI registry, and is covered by the harness regression suite.
+
+Use this path for a production target that every Soubi installation should recognize.
+
+</Tab>
+<Tab>
+
+A plugin-local adapter lives in `soubi.adapters.ts` beside the plugin source. It is loaded before compilation and does not require changes to Soubi core.
+
+Use this path for internal harnesses, experiments, or adapters that should travel with one plugin.
+
+</Tab>
+</Tabs>
+
+## Add a built-in adapter
+
+<Steps>
+<Step>
+
+### Scaffold the source folder
 
 ```bash
 pnpm soubi add-harness myharness --name "My Harness"
 ```
 
-That creates `packages/soubi/src/adapters/myharness/` with a stub emitter. Complete the capability and emission steps below before registering it.
+The command creates `packages/soubi/src/adapters/myharness/` with a named stub. The stub compiles, but deliberately excludes the target until the native emitter is ready.
 
-## 1. Declare its capabilities (data, in core)
+</Step>
+<Step>
 
-Add a `HarnessCapabilities` entry to `packages/soubi/src/core/capabilities.ts`:
+### Add the harness ID and capability data
+
+Add `"myharness"` to `HarnessId` and `ALL_HARNESSES` in `packages/soubi/src/core/types.ts`, then define the target in `packages/soubi/src/core/capabilities.ts`:
 
 ```ts
 const MY_HARNESS: HarnessCapabilities = {
-  harness: "myharness",
   displayName: "My Harness",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "degrade", note: "folded into rules" },
-    command: { tier: "support" },
-    agent: { tier: "unsupported-hard", note: "no subagents" },
-    hook: { tier: "support" },
+    agent: { tier: "unsupported-hard", note: "No native subagents." },
     asset: { tier: "support" },
-    tool: { tier: "drop" },
+    command: { tier: "support" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { tier: "support" },
+    skill: { tier: "degrade", note: "Folded into project guidance." },
+    tool: { tier: "drop", note: "No executable tool surface." },
   },
+  harness: "myharness",
   hooks: {
-    PreToolUse: {
-      nativeName: "before_tool",
-      tier: "support",
+    PostToolUse: {
       flow: "blocking",
       handlerTypes: ["command"],
-    },
-    PostToolUse: {
       nativeName: "after_tool",
       tier: "support",
+    },
+    PreToolUse: {
       flow: "blocking",
       handlerTypes: ["command"],
+      nativeName: "before_tool",
+      tier: "support",
     },
   },
 };
 ```
 
-Register it in `CAPABILITIES`, then add `'myharness'` to the `HarnessId` union and `ALL_HARNESSES` in `types.ts`.
+Add the constant to `CAPABILITIES`. Every feature must have a tier; hook entries additionally record the native event, flow control, and executable handler types.
 
-## 2. Implement `emit()` (logic, in a source folder)
+</Step>
+<Step>
 
-Create `packages/soubi/src/adapters/myharness/` mirroring an existing adapter:
+### Implement the native emitter
+
+Replace the generated stub with a `HarnessAdapter`. Start from the existing adapter whose native surface most closely matches the new harness.
+
+Use the shared emission helpers to keep behavior consistent:
+
+| Concern | Helpers |
+| --- | --- |
+| Capability and author overrides | `featureCapability`, `resolveHookTier`, `recordUnsupported`, `applyOverride` |
+| Diagnostics | `warnDrop`, `warnDegrade`, `failHard` |
+| Markdown and configuration | `withFrontmatter`, `json`, `managedInstructions` |
+| Common adapter output | `emitSkillFiles`, `emitCommandFiles`, `emitAgentFiles`, `emitMcpJson`, `emitPluginAssets` |
+
+The adapter must return all three result arrays:
 
 ```ts
-import {
-  featureCapability,
-  resolveHookTier,
-  warnDrop,
-  warnDegrade,
-  failHard,
-  withFrontmatter,
-  type HarnessAdapter,
-} from "../../core/index.js";
-
-export const myHarnessAdapter: HarnessAdapter = {
-  id: "myharness",
-  displayName: "My Harness",
-  emit(plugin) {
-    // For each feature, consult the capability, then:
-    //   support  → emit the native artifact
-    //   degrade  → apply a fallback + warnDegrade(...)
-    //   drop     → warnDrop(...)
-    //   unsupported-hard → failHard(...)  (excludes the target)
-    return { files, warnings, failures };
-  },
+return {
+  failures: ctx.failures,
+  files: ctx.files,
+  warnings: ctx.warnings,
 };
 ```
 
-Core ships the helpers that keep adapters uniform: `featureCapability`, `hookCapability`, `resolveHookTier`, `applyOverride`, `warnDrop`, `warnDegrade`, `failHard`, and `withFrontmatter`.
+Do not write files from `emit()`. The compiler validates returned paths and owns artifact writes.
 
-<Callout type="info">
-  Not ready to implement `emit()`? Ship a `makeStubAdapter(id, name, reason)` —
-  a real adapter that compiles but cleanly excludes the target with a named
-  reason. Built-in adapters do not use this fallback.
-</Callout>
+</Step>
+<Step>
 
-## 3. Wire it into the CLI
+### Register native paths
 
-Add the import to `packages/soubi/src/adapters.ts` (the `ADAPTERS` array and `INSTALL_DIRS`). The `build` / `check` / `install` / `dev` commands pick it up automatically.
+Import the adapter in `packages/soubi/src/adapters.ts`, add it to `ADAPTERS`, and declare its installation base in `INSTALL_DIRS`.
 
-## Runtime registration (no core edits)
+Use `"."` when the adapter emits complete repository-relative paths across multiple top-level directories. Use a harness directory such as `".myharness"` when every emitted path belongs beneath one native root.
 
-For adapters you don't want to bake into the CLI, drop a `soubi.adapters.ts` in your plugin root that calls `registerHarness`. Soubi loads it before compiling and merges the result into the adapter list:
+</Step>
+<Step>
+
+### Add coverage and verify the target
+
+Extend `packages/soubi/test/harnesses.test.ts` with the native paths and translations the new adapter guarantees. Then run:
+
+```bash
+pnpm exec tsc --build packages/soubi/tsconfig.json
+pnpm test
+pnpm soubi check --cwd examples/diff-river --harness myharness
+```
+
+Document the adapter under `/docs/adapters/` once the emitted layout and fallback behavior are stable.
+
+</Step>
+</Steps>
+
+## Register a plugin-local adapter
+
+Create `soubi.adapters.ts` in the plugin root and call `registerHarness`:
 
 ```ts title="soubi.adapters.ts"
 import { registerHarness } from "soubi/core";
@@ -105,12 +145,22 @@ registerHarness({
   displayName: "My Harness",
   emit(plugin) {
     return {
+      failures: [],
       files: [{ path: "MY.md", contents: `# ${plugin.config.id}\n` }],
       warnings: [],
-      failures: [],
     };
   },
 });
 ```
 
-Then `pnpm soubi build --harness myharness` just works — no changes to core or the CLI registry.
+The loader merges registered adapters with the built-in list before target selection:
+
+```bash
+pnpm soubi build --harness myharness
+```
+
+<Callout type="warn" title="Keep failures explicit">
+  If an experimental adapter cannot represent a load-bearing feature, return a
+  named `unsupported-hard` failure. Do not emit an empty artifact that appears
+  successful.
+</Callout>

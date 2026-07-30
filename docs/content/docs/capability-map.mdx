@@ -4,66 +4,110 @@ description: The source of truth for feature and hook support across every adapt
 icon: Grid3X3
 ---
 
-`packages/soubi/src/core/capabilities.ts` records what each harness can represent. The compiler reads this data before an adapter emits files, so unsupported behavior is reported consistently instead of being hidden inside adapter branches.
+`packages/soubi/src/core/capabilities.ts` records what each harness can represent. Adapters consult this data through core emission helpers, so fallback policy stays declarative instead of being hidden in target-specific branches.
+
+## How a feature resolves
+
+Each portable feature is resolved independently for each requested harness:
+
+```mermaid
+flowchart TD
+  feature["Portable feature<br/>for one target"]
+  tier{"Capability tier"}
+  support["Emit native artifact"]
+  degrade["Apply translation<br/>record warning"]
+  drop["Omit feature<br/>record warning"]
+  hard["Record failure<br/>exclude this target"]
+  output["Keep target output"]
+
+  feature --> tier
+  tier -->|support| support --> output
+  tier -->|degrade| degrade --> output
+  tier -->|drop| drop --> output
+  tier -->|unsupported-hard| hard
+```
+
+<Cards>
+  <Card title="Feature tier" href="/docs/fallback-tiers">
+    Declares whether a feature is native, translated, dropped, or a hard
+    requirement.
+  </Card>
+  <Card title="Hook mapping" href="/docs/hooks">
+    Adds native event names, flow control, and supported handler types.
+  </Card>
+  <Card
+    title="Author override"
+    href="/docs/fallback-tiers#author-override-onunsupported"
+  >
+    Lets a plugin make a specific unsupported feature stricter or softer.
+  </Card>
+</Cards>
 
 ## Feature capabilities
 
-For every portable feature × harness pair, the map declares a [fallback tier](/docs/fallback-tiers):
+Every portable feature × harness pair has one [fallback tier](/docs/fallback-tiers):
 
 ```ts
 const CLAUDE: HarnessCapabilities = {
-  harness: "claude",
   displayName: "Claude Code",
   features: {
-    instructions: { tier: "support" },
-    skill: { tier: "support" },
-    command: { tier: "support" },
     agent: { tier: "support" },
-    hook: { tier: "support" },
     asset: { tier: "support" },
-    mcp: { tier: "support", note: "Emitted into .mcp.json." },
-    tool: { tier: "support", note: "Generated MCP stdio server in .mcp.json." },
+    command: { tier: "support" },
+    hook: { tier: "support" },
+    instructions: { tier: "support" },
+    mcp: { note: "Emitted into .mcp.json.", tier: "support" },
+    skill: { tier: "support" },
+    tool: {
+      note: "Generated MCP stdio server in .mcp.json.",
+      tier: "support",
+    },
   },
-  hooks: {/* per-event map, below */},
+  harness: "claude",
+  hooks: {},
 };
 ```
 
-Portable feature kinds are: `instructions`, `skill`, `command`, `agent`, `hook`, `tool`, `mcp`, and `asset`.
+Portable feature kinds are `instructions`, `skill`, `command`, `agent`, `hook`, `tool`, `mcp`, and `asset`.
 
 ## Hook capabilities
 
-Hooks need finer granularity. Each harness maps Soubi's canonical events to native event names and records flow control and executable handler types:
+Hooks need finer granularity. A hook entry records the harness event name, whether it can block work, and which handler types execute:
 
 ```ts
 PreToolUse: {
-  nativeName: 'BeforeTool',     // the harness's own event name
-  tier: 'support',
-  flow: 'blocking',             // blocking | observe-only | none
-  handlerTypes: ['command'],    // which handler types actually execute
+  flow: "blocking",
+  handlerTypes: ["command"],
+  nativeName: "BeforeTool",
+  tier: "support",
 }
 ```
 
 ### Observe-only events
 
-Some events fire but ignore flow-control fields such as `continue` and `decision`. Gemini CLI's pre-compaction and post-stream-chunk hooks can observe work but cannot block it, so the map records them as `observe-only`:
+Some events run but ignore flow-control fields such as `continue` and `decision`. Gemini CLI's pre-compaction and post-stream-chunk hooks can observe work but cannot block it:
 
 ```ts
 PreCompact: {
-  nativeName: 'BeforeCompaction',
-  tier: 'degrade',
-  flow: 'observe-only',
-  handlerTypes: ['command'],
-  note: 'Observability-only: continue/decision are ignored.',
+  flow: "observe-only",
+  handlerTypes: ["command"],
+  nativeName: "BeforeCompaction",
+  note: "Observability-only: continue/decision are ignored.",
+  tier: "degrade",
 }
 ```
 
 ### Handler-type granularity
 
-Event support is not the same as handler support. Codex CLI runs `command` handlers but skips `prompt` and `agent` handlers. `resolveHookTier()` changes the result to `degrade` when the event exists but the selected handler type cannot execute.
+Event support is not the same as handler support. Codex CLI runs `command` handlers but skips `prompt` and `agent` handlers. `resolveHookTier()` degrades the result when the event exists but the selected handler type cannot execute.
 
-## Inspecting the matrix
+## Inspect the resolved matrix
 
-`capabilityMatrix()` returns one row per feature and harness. The CLI uses the same data when it prints compatibility diagnostics.
+`capabilityMatrix()` returns one row per feature and harness. `soubi check` uses the same capability data and author overrides when it reports the exact result for a plugin:
+
+```bash
+npx soubi check . --harness claude,codex,opencode
+```
 
 <Callout type="warn" title="Check hook behavior before relying on it">
   Harness hook APIs change more often than their file formats. Run `soubi check`

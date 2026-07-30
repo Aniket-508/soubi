@@ -4,53 +4,140 @@ description: How the single Soubi package is organized and how a PortablePlugin 
 icon: Workflow
 ---
 
-## The pipeline
+Soubi has one normalized plugin model and one adapter boundary. File-system concerns stay in the router; harness-specific concerns stay in adapters.
 
-```text
-plugin folder ─► core/router ─► PortablePlugin ─► compiler ─► adapter.emit() ─► OutputFile[]
-  (on disk)     (scan, no wiring)  (one object)   (per target)  (per harness)   (.soubi-out/<harness>/)
+## Compilation pipeline
+
+```mermaid
+flowchart TD
+  source["Plugin directory<br/>Markdown, TypeScript, assets"]
+  router["Router<br/>scan by convention"]
+  model["PortablePlugin<br/>one normalized model"]
+  compiler["Compiler<br/>select requested targets"]
+  adapter["Harness adapter<br/>emit(plugin)"]
+  capabilities["Capability map<br/>support, degrade, drop, hard"]
+  result["OutputFile[]<br/>warnings and failures"]
+  artifacts[".soubi-out/target/<br/>native artifacts"]
+
+  source --> router --> model --> compiler --> adapter --> result --> artifacts
+  capabilities --> adapter
 ```
 
-## One public package
+<Callout type="info" title="Build stays inspectable">
+  `soubi build` writes only to `.soubi-out`. Installing into a repository or a
+  global harness location is a separate, ownership-aware operation.
+</Callout>
 
-Install only `soubi`. Core, compiler, runtime, adapters, and the CLI all live beneath the package's single `src/` root, with explicit public subpaths.
+## What happens at each boundary
+
+<Steps>
+<Step>
+
+### Scan the plugin directory
+
+The router recognizes paths such as `AGENTS.md`, `skills/*/SKILL.md`, `commands/`, `agents/`, `hooks/`, `tools.ts`, `mcp.ts`, and `assets/`. Filenames supply portable names unless the source defines one explicitly.
+
+</Step>
+<Step>
+
+### Normalize one `PortablePlugin`
+
+Markdown, frontmatter, TypeScript definitions, and referenced files become one in-memory object. Every requested harness receives this same model.
+
+</Step>
+<Step>
+
+### Select target adapters
+
+The compiler resolves targets from `--harness`, `plugin.config.ts`, or the registered adapter list. Each target is compiled independently.
+
+</Step>
+<Step>
+
+### Emit native files and diagnostics
+
+The adapter uses core capability helpers to decide whether each feature is supported, translated, dropped, or a hard failure. It returns files, warnings, and failures without writing to disk.
+
+</Step>
+<Step>
+
+### Validate and write artifacts
+
+The compiler normalizes every output path, excludes only targets with failures, and writes successful outputs beneath `.soubi-out/<target>/`.
+
+</Step>
+</Steps>
+
+## Package boundaries
+
+<Cards>
+  <Card title="Core" href="/docs/capability-map">
+    Portable types, capability data, diagnostics, routing, and frontmatter. This
+    source folder has no runtime dependencies.
+  </Card>
+  <Card title="Compiler" href="/docs/fallback-tiers">
+    Target selection, adapter orchestration, path validation, warnings, and
+    per-target exclusion.
+  </Card>
+  <Card title="Adapters" href="/docs/adapters">
+    Twenty-two emitters that translate the portable model into native layouts
+    and configuration.
+  </Card>
+</Cards>
+
+Install only `soubi`. The package exposes these boundaries as public subpaths:
 
 | Public import | Role |
 | --- | --- |
 | `soubi` | The `define*` and `file()` authoring helpers plus the `init` · `build` · `check` · `install` · `dev` CLI. |
-| `soubi/core` | Zero-dependency portable types, the [capability map](/docs/capability-map), the [file-system router](/docs/project-structure), and frontmatter helpers. |
-| `soubi/compiler` | Adapter orchestration, warnings/failures, and target exclusion. |
+| `soubi/core` | Portable types, the capability map, router, diagnostics, and frontmatter helpers. |
+| `soubi/compiler` | Adapter orchestration and target-level results. |
 | `soubi/runtime` | An explicit alias for the root authoring API. |
-| `soubi/adapters` | Named exports for the twenty-two production adapters. |
+| `soubi/adapters` | Named exports for the production adapters. |
 
 ## The adapter contract
 
-Every harness adapter implements a single method:
+Every adapter implements one method and returns data:
 
 ```ts
 interface HarnessAdapter {
   id: HarnessId;
   displayName: string;
-  emit(plugin: PortablePlugin): {
-    files: OutputFile[];
-    warnings: BuildWarning[];
-    failures: BuildFailure[];
-  };
+  emit(plugin: PortablePlugin): EmitResult;
+}
+
+interface EmitResult {
+  files: OutputFile[];
+  warnings: BuildWarning[];
+  failures: BuildFailure[];
 }
 ```
 
-`failures` carry `unsupported-hard` exclusions; their presence excludes the target. `warnings` carry `drop` / `degrade` diagnostics and never block.
+<Callout type="warn" title="Failures are target-local">
+  A non-empty `failures` array excludes that adapter's output. Warnings record
+  `degrade` and `drop` decisions but never block the other targets.
+</Callout>
 
-## Generated code
+## Static output and generated runtime
 
-Most output is static configuration or Markdown. Soubi generates runtime code when a harness exposes an SDK instead:
+<Tabs items={["Static configuration", "Generated runtime"]}>
+<Tab>
 
-- OpenCode and Kilo use TypeScript plugin modules.
-- Pi and OMP use TypeScript extensions.
-- Amp uses a TypeScript plugin.
-- Hermes uses a Python plugin.
-- Maki uses a Lua plugin.
+Most adapters emit Markdown, JSON, TOML, or YAML that the harness reads directly. The output has no dependency on Soubi and can be inspected before installation.
 
-Generated code is written beside the other artifacts and can be inspected before installation.
+</Tab>
+<Tab>
 
-See [Extending Soubi](/docs/extending) for how to add a new adapter.
+Harnesses with plugin SDKs receive generated runtime code:
+
+- OpenCode and Kilo receive TypeScript plugin modules.
+- Pi, OMP, and Amp receive TypeScript extensions.
+- Hermes receives a Python plugin.
+- Maki receives a Lua plugin.
+
+The generated source is written beside the rest of that harness's artifacts.
+
+</Tab>
+</Tabs>
+
+See [Add an Adapter](/docs/extending) to extend the pipeline with another target.
