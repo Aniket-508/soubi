@@ -115,7 +115,7 @@ const HighlightedPre = function HighlightedPre({
       {...props}
       className={cn(
         props.className,
-        "line-numbers overflow-x-hidden rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! [&_code]:grid [&_code]:w-full [&_code]:min-w-0 [&_.line]:whitespace-pre-wrap [&_.line]:[overflow-wrap:anywhere]"
+        "line-numbers overflow-x-hidden rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! text-sm [&_code]:grid [&_code]:w-full [&_code]:min-w-0 [&_.line]:whitespace-pre-wrap [&_.line]:[overflow-wrap:anywhere]"
       )}
     >
       {children}

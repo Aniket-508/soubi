@@ -1,5 +1,4 @@
 import { highlight } from "fumadocs-core/highlight";
-import Link from "next/link";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
@@ -98,16 +97,6 @@ export const NativeArtifacts = async function NativeArtifacts() {
             ))}
           </div>
         </div>
-
-        <p className="mx-auto mt-6 max-w-2xl text-center text-balance text-copy-14 text-gray-900">
-          One harness opting out never blocks the rest.{" "}
-          <Link
-            className="text-gray-1000 underline decoration-gray-400 underline-offset-2"
-            href="/docs/architecture"
-          >
-            See how compilation works
-          </Link>
-        </p>
       </div>
     </section>
   );
