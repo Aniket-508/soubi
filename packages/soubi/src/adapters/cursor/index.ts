@@ -1,124 +1,133 @@
 import {
   buildMcpServerMap,
-  describeHookHandler,
   emitAssets,
   emitPluginAssets,
   json,
-  managedInstructions,
-  recordUnsupported,
+  replacePluginRoot,
   toolGlueFiles,
+  withFrontmatter,
 } from "../../core/index.js";
 import type {
-  BuildFailure,
-  BuildWarning,
   EmitResult,
   HarnessAdapter,
-  OutputFile,
   PortablePlugin,
 } from "../../core/index.js";
+import { manifestOverrides, pluginManifest } from "../shared/manifest.js";
+import {
+  appendFoldedGuidance,
+  collectNativeHooks,
+  createAdapterContext,
+  emitAgentFiles,
+  emitSkillFiles,
+} from "../shared/markdown.js";
 
 const HARNESS = "cursor" as const;
+const PLUGIN_ROOT = `\${CURSOR_PLUGIN_ROOT}`;
 
-interface Ctx {
-  files: OutputFile[];
-  warnings: BuildWarning[];
-  failures: BuildFailure[];
-  foldedGuidance: string[];
-}
+type Ctx = ReturnType<typeof createAdapterContext>;
 
-const handleUnsupportedFeatures = (ctx: Ctx, plugin: PortablePlugin): void => {
-  for (const skill of plugin.skills) {
-    const tier = recordUnsupported(
-      ctx,
-      plugin,
-      HARNESS,
-      "skill",
-      skill.name,
-      `Cursor has no Agent Skills-compatible surface; skill "${skill.name}" was not emitted.`,
-      skill.onUnsupported
-    );
-    if (tier === "degrade") {
-      ctx.foldedGuidance.push(
-        `## Skill: ${skill.name}\n\n${skill.instructions}`
-      );
-    }
+const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
+  ctx.files.push({
+    contents: json(pluginManifest(plugin, HARNESS)),
+    path: ".cursor-plugin/plugin.json",
+  });
+};
+
+const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
+  if (!plugin.instructions && ctx.foldedGuidance.length === 0) {
+    return;
   }
-  for (const agent of plugin.agents) {
-    const tier = recordUnsupported(
-      ctx,
-      plugin,
-      HARNESS,
-      "agent",
-      agent.name,
-      `Cursor has no subagent primitive; agent "${agent.name}" was not emitted.`,
-      agent.onUnsupported
-    );
-    if (tier === "degrade") {
-      ctx.foldedGuidance.push(
-        `## Specialist role: ${agent.name}\n\n${agent.instructions}`
-      );
-    }
-  }
-  for (const hook of plugin.hooks) {
-    const tier = recordUnsupported(
-      ctx,
-      plugin,
-      HARNESS,
-      "hook",
-      hook.id,
-      `Cursor's hook event model has no safe mapping for "${hook.event}"; hook "${hook.id}" was not emitted.`,
-      hook.onUnsupported
-    );
-    if (tier === "degrade") {
-      ctx.foldedGuidance.push(
-        `On ${hook.event}, ${describeHookHandler(hook)}.`
-      );
-    }
-  }
+  const body = appendFoldedGuidance(
+    ctx,
+    plugin.instructions?.text ?? ""
+  ).trim();
+  ctx.files.push({
+    contents: withFrontmatter(
+      {
+        alwaysApply: true,
+        description:
+          plugin.instructions?.frontmatter.description ??
+          plugin.config.description ??
+          plugin.config.id,
+        ...plugin.instructions?.frontmatter,
+      },
+      body
+    ),
+    path: `rules/${plugin.config.id}.mdc`,
+  });
 };
 
 const emitCommands = (ctx: Ctx, plugin: PortablePlugin): void => {
   for (const command of plugin.commands) {
+    const override = command.harness?.cursor;
+    const path = `commands/${command.name}.md`;
     ctx.files.push({
-      contents: `${command.instructions.trimEnd()}\n`,
-      path: `.cursor/commands/${command.name}.md`,
+      contents: withFrontmatter(
+        {
+          ...(command.description ? { description: command.description } : {}),
+          ...(command.argumentHint
+            ? { "argument-hint": command.argumentHint }
+            : {}),
+          ...(command.allowedTools
+            ? { "allowed-tools": command.allowedTools.join(" ") }
+            : {}),
+          ...(override?.model ? { model: override.model } : {}),
+          ...command.frontmatter,
+        },
+        command.instructions
+      ),
+      path,
     });
-    emitAssets(
-      ctx.files,
-      command.assets,
-      `.cursor/commands/${command.name}.assets`
-    );
+    emitAssets(ctx.files, command.assets, path.replace(/\.md$/u, ".assets"));
   }
 };
 
-const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
-  const sections: string[] = [];
-  if (plugin.instructions) {
-    sections.push(plugin.instructions.text);
-  }
-  if (ctx.foldedGuidance.length > 0) {
-    sections.push(
-      ["## Soubi fallbacks (auto-generated)", "", ...ctx.foldedGuidance].join(
-        "\n\n"
-      )
-    );
-  }
-  if (sections.length > 0) {
-    ctx.files.push({
-      contents: managedInstructions(plugin.config.id, sections.join("\n\n")),
-      path: "AGENTS.md",
+const emitHooks = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const hooks = collectNativeHooks(ctx, plugin, HARNESS);
+  const byEvent: Record<string, unknown[]> = {};
+  for (const hook of hooks) {
+    if (!hook.command) {
+      continue;
+    }
+    const entries = byEvent[hook.event] ?? [];
+    entries.push({
+      command: replacePluginRoot(hook.command, PLUGIN_ROOT),
+      ...(hook.matcher ? { matcher: hook.matcher } : {}),
     });
+    byEvent[hook.event] = entries;
   }
+  if (Object.keys(byEvent).length === 0) {
+    return;
+  }
+  const override = manifestOverrides(plugin, HARNESS);
+  ctx.files.push({
+    contents: json({ hooks: byEvent, version: 1 }),
+    path:
+      typeof override.hooks === "string"
+        ? override.hooks.replace(/^\.\//u, "")
+        : "hooks/hooks.json",
+  });
 };
 
 const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
   const servers = buildMcpServerMap(plugin, HARNESS, {
-    rootVar: String.raw`\${workspaceFolder}`,
+    includeStdioType:
+      plugin.config.harnessDefaults?.cursor?.includeStdioType === true,
+    rootVar: PLUGIN_ROOT,
   });
   if (Object.keys(servers).length > 0) {
+    const override = manifestOverrides(plugin, HARNESS);
+    const { mcpPath: configuredMcpPath } =
+      plugin.config.harnessDefaults?.cursor ?? {};
+    let mcpPath = "mcp.json";
+    if (typeof override.mcpServers === "string") {
+      mcpPath = override.mcpServers.replace(/^\.\//u, "");
+    } else if (typeof configuredMcpPath === "string") {
+      mcpPath = configuredMcpPath;
+    }
     ctx.files.push({
       contents: json({ mcpServers: servers }),
-      path: ".cursor/mcp.json",
+      path: mcpPath,
     });
   }
   ctx.files.push(...toolGlueFiles(plugin));
@@ -127,24 +136,30 @@ const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
 export const cursorAdapter: HarnessAdapter = {
   displayName: "Cursor",
   emit(plugin: PortablePlugin): EmitResult {
-    const ctx: Ctx = {
-      failures: [],
-      files: [],
-      foldedGuidance: [],
-      warnings: [],
-    };
+    const ctx = createAdapterContext();
 
-    handleUnsupportedFeatures(ctx, plugin);
+    emitManifest(ctx, plugin);
+    emitSkillFiles(
+      ctx,
+      plugin,
+      HARNESS,
+      "skills",
+      "Cursor could not emit this Agent Skill."
+    );
     emitCommands(ctx, plugin);
-    emitInstructions(ctx, plugin);
+    emitAgentFiles(
+      ctx,
+      plugin,
+      HARNESS,
+      (agent) => `agents/${agent.name}.md`,
+      "Cursor could not emit this subagent."
+    );
+    emitHooks(ctx, plugin);
     emitMcpAndTools(ctx, plugin);
+    emitInstructions(ctx, plugin);
     emitPluginAssets(ctx.files, plugin);
 
-    return {
-      failures: ctx.failures,
-      files: ctx.files,
-      warnings: ctx.warnings,
-    };
+    return ctx;
   },
   id: HARNESS,
 };

@@ -1,27 +1,34 @@
 ---
 title: Cursor
-description: Cursor project instructions, commands, MCP configuration, tools, and explicit feature gaps.
+description: Cursor marketplace plugins with rules, skills, commands, subagents, hooks, MCP, and tools.
 icon: "adapter:cursor"
 ---
 
-Cursor has native project instructions, commands, and MCP configuration, but it does not expose portable equivalents for every plugin primitive. Soubi writes the supported files and reports the rest.
+Soubi emits the current Cursor marketplace plugin layout. Standard component directories are auto-discovered, while manifest overrides can point Cursor at custom hook or MCP paths when an existing marketplace package requires them.
 
 ## Native output
 
 ```text
-AGENTS.md
-.cursor/commands/<name>.md
-.cursor/mcp.json
+.cursor-plugin/plugin.json
+rules/<plugin-id>.mdc
+skills/<name>/SKILL.md
+commands/<name>.md
+agents/<name>.md
+hooks/hooks.json
+mcp.json
 ```
 
-Portable tools are added through a generated MCP stdio server registered in `.cursor/mcp.json`.
+Portable tools are added through a generated MCP stdio server registered in `mcp.json`.
 
 ## Translation details
 
-- Skills are dropped because Cursor has no Agent Skills-compatible plugin surface.
-- Subagent definitions are dropped because there is no portable subagent primitive.
-- Hooks are dropped when Cursor's event model has no safe semantic match.
-- Assets referenced by supported commands and instructions are preserved.
+- Instructions become an always-applied Cursor rule.
+- Skills, commands, and subagents retain their Markdown bodies and frontmatter.
+- Supported lifecycle and tool events are translated to Cursor's version 1 hook format.
+- `${PLUGIN_ROOT}` in hook and MCP commands becomes `${CURSOR_PLUGIN_ROOT}`.
+- Plugin and component assets retain their repository-relative paths.
+
+Use `harnessDefaults.cursor.manifest` only for marketplace-specific metadata or non-default component paths. `harnessDefaults.cursor.mcpPath` can select an MCP filename used by an existing package.
 
 ## Build this target
 
@@ -29,4 +36,4 @@ Portable tools are added through a generated MCP stdio server registered in `.cu
 pnpm soubi build ./my-plugin --harness cursor
 ```
 
-Set `onUnsupported: "fail"` only when a missing skill, agent, or hook should exclude Cursor from the build.
+Run `soubi check` when using hooks because support is resolved per event and handler type.

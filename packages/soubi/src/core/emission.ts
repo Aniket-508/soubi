@@ -30,6 +30,16 @@ export const compact = (
     Object.entries(value).filter(([, entry]) => entry !== undefined)
   );
 
+const PLUGIN_ROOT_PLACEHOLDER = `\${PLUGIN_ROOT}`;
+
+export const replacePluginRoot = (
+  value: string,
+  rootVar: string | undefined
+): string =>
+  rootVar === undefined
+    ? value
+    : value.replaceAll(PLUGIN_ROOT_PLACEHOLDER, rootVar);
+
 export const emitAssets = (
   files: OutputFile[],
   assets: AssetFile[],
@@ -172,6 +182,10 @@ export const applyHookOverride = (
   return {
     ...hook,
     event: override.event ?? hook.event,
+    handler:
+      override.command !== undefined && hook.handler.type === "command"
+        ? { ...hook.handler, command: override.command }
+        : hook.handler,
     matcher:
       override.matcher === null
         ? undefined
