@@ -5,6 +5,6 @@ export const ROUTES = {
   DOCS_CONTENT: "/llms.mdx/docs",
   DOCS_IMAGE: "/og/docs",
   HOME: "/",
-  OG_IMAGE: "/soubi-og.png",
+  OG_IMAGE: "/og/home",
   QUICKSTART: "/docs/quickstart",
 } as const;

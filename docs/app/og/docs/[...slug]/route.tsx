@@ -1,7 +1,7 @@
-import { generate as DefaultImage } from "fumadocs-ui/og";
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 
+import { OgImage, OG_IMAGE_SIZE } from "@/components/og-image";
 import { SITE } from "@/constants/site";
 import { getPageImage, source } from "@/lib/source";
 
@@ -18,15 +18,11 @@ export const GET = async (
   }
 
   return new ImageResponse(
-    <DefaultImage
-      description={page.data.description}
-      site={SITE.NAME}
+    <OgImage
+      description={page.data.description ?? SITE.DESCRIPTION}
       title={page.data.title}
     />,
-    {
-      height: 630,
-      width: 1200,
-    }
+    OG_IMAGE_SIZE
   );
 };
 

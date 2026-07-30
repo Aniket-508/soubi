@@ -36,9 +36,9 @@ export const getBaseMetadata = async (): Promise<Metadata> => {
       images: [
         {
           alt: SITE.TITLE,
-          height: 1024,
+          height: 630,
           url: ROUTES.OG_IMAGE,
-          width: 1536,
+          width: 1200,
         },
       ],
       locale: SITE.LOCALE,

@@ -1,6 +1,6 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 
-import { SoubiIcon } from "@/components/icons";
+import { Logo } from "@/components/logo";
 import { LINKS } from "@/constants/links";
 import { ROUTES } from "@/constants/routes";
 import { SITE } from "@/constants/site";
@@ -25,7 +25,7 @@ export const baseOptions = (): BaseLayoutProps => ({
   nav: {
     title: (
       <span className="soubi-nav-brand flex items-center gap-2">
-        <SoubiIcon className="size-6" />
+        <Logo className="size-6" />
         {SITE.NAME}
       </span>
     ),
