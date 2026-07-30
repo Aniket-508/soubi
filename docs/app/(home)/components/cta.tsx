@@ -8,7 +8,7 @@ export const CallToAction = function CallToAction() {
           Build your first portable plugin today.
         </h2>
         <Link
-          className="inline-flex h-12 w-fit items-center justify-center rounded-full bg-gray-1000 px-6 font-medium text-base text-white transition-colors hover:bg-gray-900"
+          className="inline-flex h-12 w-fit items-center justify-center rounded-full bg-gray-1000 px-6 font-medium text-background-100 text-base transition-colors hover:bg-gray-900"
           href="/docs/getting-started"
         >
           Get started
