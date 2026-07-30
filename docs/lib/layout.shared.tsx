@@ -18,8 +18,8 @@ export const baseOptions = (): BaseLayoutProps => ({
       url: ROUTES.ARCHITECTURE,
     },
     {
-      text: "Harnesses",
-      url: ROUTES.HARNESSES,
+      text: "Compatibility",
+      url: ROUTES.COMPATIBILITY,
     },
   ],
   nav: {

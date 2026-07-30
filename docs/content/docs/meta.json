@@ -17,7 +17,7 @@
     "mcp-and-tools",
     "assets",
     "---Targets---",
-    "harnesses",
+    "compatibility",
     "adapters",
     "capability-map",
     "fallback-tiers",
