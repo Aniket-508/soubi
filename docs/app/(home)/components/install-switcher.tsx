@@ -4,10 +4,8 @@ import { Check, Copy } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { INSTALL_COMMANDS } from "@/constants/commands";
 import { cn } from "@/lib/cn";
-
-const humanCommand = "npx soubi@latest init my-plugin";
-const agentCommand = "npx skills add tarkaworks/soubi";
 
 export type InstallAudience = "agents" | "humans";
 
@@ -25,7 +23,8 @@ export const InstallSwitcher = ({
   const measureRef = useRef<HTMLSpanElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const shouldReduceMotion = useReducedMotion();
-  const command = value === "humans" ? humanCommand : agentCommand;
+  const command =
+    value === "humans" ? INSTALL_COMMANDS.HUMAN : INSTALL_COMMANDS.AGENT;
 
   useLayoutEffect(() => {
     if (measureRef.current) {
@@ -51,7 +50,8 @@ export const InstallSwitcher = ({
   };
 
   const copy = async () => {
-    const copyText = value === "agents" ? agentCommand : humanCommand;
+    const copyText =
+      value === "agents" ? INSTALL_COMMANDS.AGENT : INSTALL_COMMANDS.HUMAN;
 
     await navigator.clipboard.writeText(copyText);
     setCopied(true);
