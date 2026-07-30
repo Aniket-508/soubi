@@ -2,8 +2,8 @@
   "title": "Adapters",
   "icon": "Blocks",
   "defaultOpen": false,
+  "pagesIndex": "index",
   "pages": [
-    "index",
     "claude",
     "codex",
     "gemini",

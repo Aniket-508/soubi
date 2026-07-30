@@ -2,7 +2,7 @@ import { generate as DefaultImage } from "fumadocs-ui/og";
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 
-import { appName } from "@/lib/shared";
+import { SITE } from "@/constants/site";
 import { getPageImage, source } from "@/lib/source";
 
 export const revalidate = false;
@@ -20,7 +20,7 @@ export const GET = async (
   return new ImageResponse(
     <DefaultImage
       description={page.data.description}
-      site={appName}
+      site={SITE.NAME}
       title={page.data.title}
     />,
     {

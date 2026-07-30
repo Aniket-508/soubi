@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { ROUTES } from "@/constants/routes";
 
 export const CallToAction = () => (
   <section className="px-4 py-10">
@@ -9,7 +10,7 @@ export const CallToAction = () => (
         Build your first portable plugin today.
       </h2>
       <Button asChild className="h-12 w-fit rounded-full text-base" size="lg">
-        <Link href="/docs/getting-started">Get started</Link>
+        <Link href={ROUTES.QUICKSTART}>Get started</Link>
       </Button>
     </div>
   </section>

@@ -92,7 +92,7 @@ Build only the targets you are testing:
 npx soubi build . --harness claude,codex,opencode
 ```
 
-That is a portable plugin. Add commands, specialist agents, hooks, MCP servers, executable tools, and companion assets as needed. Follow the [getting-started guide](./docs/content/docs/getting-started.mdx) for a complete walkthrough.
+That is a portable plugin. Add commands, specialist agents, hooks, MCP servers, executable tools, and companion assets as needed. Follow the [quickstart](./docs/content/docs/quickstart.mdx) for a complete walkthrough.
 
 ## Supported harnesses
 

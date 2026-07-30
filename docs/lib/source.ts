@@ -2,12 +2,11 @@ import { docs } from "collections/server";
 import { loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 
-import { resolveAdapterIcon } from "@/components/adapter-icon";
-
-import { docsContentRoute, docsImageRoute, docsRoute } from "./shared";
+import { resolveAdapterIcon } from "@/components/icons";
+import { ROUTES } from "@/constants/routes";
 
 export const source = loader({
-  baseUrl: docsRoute,
+  baseUrl: ROUTES.DOCS,
   icon: resolveAdapterIcon,
   plugins: [lucideIconsPlugin()],
   source: docs.toFumadocsSource(),
@@ -25,10 +24,10 @@ const getPageAsset = (page: Page, baseRoute: string, fileName: string) => {
 };
 
 export const getPageImage = (page: Page) =>
-  getPageAsset(page, docsImageRoute, "image.png");
+  getPageAsset(page, ROUTES.DOCS_IMAGE, "image.png");
 
 export const getPageMarkdownUrl = (page: Page) =>
-  getPageAsset(page, docsContentRoute, "content.md");
+  getPageAsset(page, ROUTES.DOCS_CONTENT, "content.md");
 
 export const getLLMText = async (page: Page) => {
   const processed = await page.data.getText("processed");
