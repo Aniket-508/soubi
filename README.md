@@ -1,91 +1,72 @@
 <div align="center">
-  <img src="./docs/public/soubi.svg" alt="Soubi logo" height="112" />
+  <a href="https://github.com/tarkaworks/soubi">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./docs/public/soubi.svg">
+      <img alt="Soubi logo" src="./docs/public/soubi.svg" height="128">
+    </picture>
+  </a>
   <h1>Soubi</h1>
-  <p><strong>Build one agent plugin directory. Ship native artifacts to twenty-two coding-agent harnesses.</strong></p>
-  <p>
-    <a href="https://www.npmjs.com/package/soubi"><img alt="npm version" src="https://img.shields.io/npm/v/soubi.svg?style=for-the-badge&labelColor=000000"></a>
-    <a href="https://github.com/tarkaworks/soubi"><img alt="GitHub repository" src="https://img.shields.io/badge/GitHub-tarkaworks%2Fsoubi-000000.svg?style=for-the-badge&logo=github"></a>
-  </p>
+
+<a href="https://github.com/tarkaworks"><img alt="Made by Tarka Works" src="https://img.shields.io/badge/MADE%20BY-Tarka%20Works-000000.svg?style=for-the-badge"></a> <a href="https://www.npmjs.com/package/soubi"><img alt="npm version" src="https://img.shields.io/npm/v/soubi.svg?style=for-the-badge&labelColor=000000"></a> <a href="./LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-000000.svg?style=for-the-badge"></a> <a href="https://github.com/tarkaworks/soubi/issues"><img alt="Join the community on GitHub" src="https://img.shields.io/badge/Join%20the%20community-blueviolet.svg?style=for-the-badge&logo=Github&labelColor=000000&logoWidth=20"></a>
+
 </div>
 
-Soubi is a filesystem-first compiler for portable coding-agent plugins. Keep instructions, skills, commands, agents, hooks, MCP servers, executable tools, and companion files together in one project; Soubi converts them into the native layout each target harness expects.
+[Soubi](https://github.com/tarkaworks/soubi) is a filesystem-first framework for portable coding-agent plugins. Author one inspectable directory of instructions, skills, commands, agents, hooks, tools, and companion files; Soubi compiles it into the native artifact each supported harness expects.
 
-There is no compatibility runtime between the harness and your plugin. The generated files are ordinary manifests, Markdown, configuration, scripts, and extensions that you can inspect before installing.
+## The filesystem is the authoring interface
 
-## Why Soubi
+A Soubi plugin can be as small as one `AGENTS.md` file and grows through conventional directories:
 
-- **One authoring model:** start with a config and an `AGENTS.md`, then add capabilities as folders when you need them.
-- **Native output:** every harness receives the files and configuration it loads directly.
-- **Honest portability:** every feature and harness pair resolves to an explicit support or fallback tier.
-- **Safe installation:** dry runs, ownership tracking, conflict detection, atomic writes, and recovery protect existing project files.
+```text
+my-plugin/
+├── AGENTS.md               # Always-on plugin instructions
+├── plugin.config.ts        # Optional identity and target configuration
+├── skills/                 # Reusable procedures loaded on demand
+│   └── review/
+│       └── SKILL.md
+├── commands/               # User-invoked workflows
+│   └── commit.ts
+├── agents/                 # Specialist agent definitions
+│   └── reviewer.ts
+├── hooks/                  # Lifecycle behavior
+│   └── pre-tool-use.ts
+├── tools.ts                # Executable tools
+├── assets/                 # Companion files
+└── scripts/                # Supporting programs
+```
+
+Read the [documentation](./docs/content/docs/index.mdx) for the full project layout, harness matrix, and guides.
 
 ## Quick start
 
 ```bash
 npx soubi@latest init my-plugin
-cd my-plugin
-npm run check
-npm run build
 ```
 
-The initializer creates the plugin, installs its dependencies, and initializes Git when appropriate. `npm run check` validates every target without writing output; `npm run build` writes the native artifacts to:
+This creates a new `my-plugin` directory, installs its dependencies, and initializes Git when appropriate.
 
-```text
-.soubi-out/
-├── claude/
-├── codex/
-├── gemini/
-├── opencode/
-└── ...18 more targets
-```
-
-Add Soubi to an existing project without replacing its files or scripts:
+To add Soubi to an existing project, pass its path:
 
 ```bash
 cd my-project
 npx soubi@latest init .
 ```
 
-Soubi always adds `soubi:build`, `soubi:check`, and `soubi:dev`. Existing `build`, `check`, and `dev` scripts remain untouched.
+Soubi preserves existing project files and scripts. Its commands remain available as `soubi:check`, `soubi:build`, and `soubi:dev`.
 
-> [!NOTE] The CLI and authoring API ship together in the single `soubi` package.
+> [!NOTE] The `soubi` package contains both the CLI and the authoring API.
 
-## The plugin is a directory
+### A minimal example
 
-Files in conventional locations are discovered automatically:
+Replace the generated `AGENTS.md` with:
 
-```text
-my-plugin/
-├── plugin.config.ts
-├── AGENTS.md
-├── skills/
-│   └── review/
-│       ├── SKILL.md
-│       └── checklist.json
-├── commands/
-│   └── commit.ts
-├── agents/
-│   └── reviewer.ts
-├── hooks/
-│   └── pre-tool-use.ts
-├── tools.ts
-├── assets/
-└── scripts/
+```md
+# Plugin instructions
+
+Review every change for correctness, security, and maintainability.
 ```
 
-The only required source file is `plugin.config.ts`:
-
-```ts
-import { defineConfig } from "soubi";
-
-export default defineConfig({
-  id: "my-plugin",
-  description: "A portable agent plugin.",
-  version: "0.1.0",
-});
-```
-
-Add a reusable skill by creating `skills/review/SKILL.md`:
+Add an optional skill at `skills/review/SKILL.md`:
 
 ```md
 ---
@@ -96,84 +77,43 @@ description: Review a change for correctness and maintainability
 Inspect the relevant changes and report concrete findings with file references.
 ```
 
-That is enough to build a native skill for every compatible harness. See [Authoring plugins](./docs/content/docs/authoring.mdx) for commands, agents, hooks, MCP servers, tools, assets, and per-harness overrides.
+Then validate and build the plugin:
 
-## Build, inspect, and install
+```bash
+npm run check
+npm run build
+```
 
-| Command | Purpose |
-| --- | --- |
-| `soubi init` | Create a plugin or add Soubi to an existing project. |
-| `soubi check` | Validate every target without writing output. |
-| `soubi build` | Compile native files into `.soubi-out/<harness>/`. |
-| `soubi install` | Merge artifacts into local or global harness directories. |
-| `soubi uninstall` | Remove only unchanged content owned by the plugin. |
-| `soubi dev` | Rebuild, and optionally live-install, when source files change. |
-| `soubi tools` | List or locally execute the plugin's custom tools. |
-| `soubi port` | Convert an existing Claude Code plugin into a Soubi project. |
+Soubi writes ordinary manifests, Markdown, configuration, scripts, and extensions to `.soubi-out/<harness>/`. There is no compatibility runtime between the harness and the generated plugin.
 
-Build only the targets you are actively testing:
+Build only the targets you are testing:
 
 ```bash
 npx soubi build . --harness claude,codex,opencode
 ```
 
-Preview installation before touching the selected project:
+That is a portable plugin. Add commands, specialist agents, hooks, MCP servers, executable tools, and companion assets as needed. Follow the [getting-started guide](./docs/content/docs/getting-started.mdx) for a complete walkthrough.
 
-```bash
-npx soubi install . --dry-run
-```
+## Supported harnesses
 
-Soubi refuses to overwrite unowned or user-modified content. Shared JSON configuration is merged by key, root instructions use managed blocks, and an interrupted install can be recovered on the next manifest-facing command.
+Soubi currently compiles native artifacts for twenty-two coding-agent harnesses:
 
-## Twenty-two native targets
-
-|             |                  |                    |
-| ----------- | ---------------- | ------------------ |
-| Claude Code | Codex CLI        | Gemini CLI         |
-| OpenCode    | Cursor Agent CLI | GitHub Copilot CLI |
-| Windsurf    | Pi               | Hermes Agent       |
-| Kiro CLI    | Amp              | Factory Droid      |
-| OMP         | Devin CLI        | Kimi Code CLI      |
-| Qoder CLI   | Kilo Code CLI    | MastraCode         |
-| Grok CLI    | Antigravity CLI  | Maki               |
-| Herdr       |                  |                    |
+Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor Agent CLI, GitHub Copilot CLI, Windsurf, Pi, Hermes Agent, Kiro CLI, Amp, Factory Droid, OMP, Devin CLI, Kimi Code CLI, Qoder CLI, Kilo Code CLI, MastraCode, Grok CLI, Antigravity CLI, Maki, and Herdr.
 
 See [Harness support](./docs/content/docs/harnesses.mdx) for native paths and the feature-by-feature support matrix.
 
-## Native output, explicit fallbacks
+## Community
 
-When a portable capability cannot map cleanly, the compiler reports the exact result:
-
-| Tier               | Result                                                  |
-| ------------------ | ------------------------------------------------------- |
-| `support`          | Emit the native representation.                         |
-| `degrade`          | Apply a functional fallback and report a warning.       |
-| `drop`             | Omit the feature for that harness and report a warning. |
-| `unsupported-hard` | Exclude only that target with a named failure.          |
-
-One target opting out never prevents the others from building. Authors can promote a load-bearing capability to a hard failure with `onUnsupported: "fail"`.
-
-## One package, explicit entry points
-
-| Import | Purpose |
-| --- | --- |
-| `soubi` | `define*`, `file()`, directory helpers, and the CLI |
-| `soubi/runtime` | Explicit authoring-runtime entry point |
-| `soubi/core` | Portable types, capability data, routing, and emission helpers |
-| `soubi/compiler` | Programmatic compilation and diagnostics |
-| `soubi/adapters` | The twenty-two built-in harness adapters |
-
-## Documentation
-
-- [Getting started](./docs/content/docs/getting-started.mdx)
-- [Folder conventions](./docs/content/docs/folder-conventions.mdx)
-- [Authoring plugins](./docs/content/docs/authoring.mdx)
-- [Harness support](./docs/content/docs/harnesses.mdx)
-- [CLI reference](./docs/content/docs/cli.mdx)
-- [Architecture](./docs/content/docs/architecture.mdx)
+The Soubi community lives on [GitHub](https://github.com/tarkaworks/soubi), where you can [report bugs, request features, and share ideas](https://github.com/tarkaworks/soubi/issues).
 
 ## Contributing
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for local setup and verification, then read [CONTRIBUTING.md](./CONTRIBUTING.md) for the contribution workflow.
+Contributions are welcome. See [DEVELOPMENT.md](./DEVELOPMENT.md) to run the repository locally and [CONTRIBUTING.md](./CONTRIBUTING.md) for the contribution workflow.
 
-Use [GitHub Issues](https://github.com/tarkaworks/soubi/issues) for bugs and feature requests.
+## Security
+
+Please do not open public issues for security vulnerabilities. Report them privately through [GitHub Security Advisories](https://github.com/tarkaworks/soubi/security/advisories/new).
+
+## License
+
+Soubi is available under the [Apache License 2.0](./LICENSE).
