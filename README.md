@@ -100,7 +100,7 @@ Soubi currently compiles native artifacts for twenty-two coding-agent harnesses:
 
 Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor Agent CLI, GitHub Copilot CLI, Windsurf, Pi, Hermes Agent, Kiro CLI, Amp, Factory Droid, OMP, Devin CLI, Kimi Code CLI, Qoder CLI, Kilo Code CLI, MastraCode, Grok CLI, Antigravity CLI, Maki, and Herdr.
 
-See [Harness support](./docs/content/docs/harnesses.mdx) for native paths and the feature-by-feature support matrix.
+See [Harness support](./docs/content/docs/compatibility.mdx) for native paths and the feature-by-feature support matrix.
 
 ## Community
 
