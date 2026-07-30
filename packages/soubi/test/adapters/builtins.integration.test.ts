@@ -3,18 +3,18 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ADAPTERS } from "../src/adapters.js";
-import { compile } from "../src/compiler/index.js";
+import { ADAPTERS, HARNESS_DEFINITIONS } from "../../src/adapters.js";
+import { compile } from "../../src/compiler/index.js";
 import {
   ALL_HARNESSES,
   CAPABILITIES,
   applyOverride,
-  scanPlugin,
-} from "../src/core/index.js";
-import type { HarnessAdapter, PortablePlugin } from "../src/core/index.js";
+} from "../../src/core/index.js";
+import type { HarnessAdapter, PortablePlugin } from "../../src/core/index.js";
+import { scanPlugin } from "../../src/discover/load-plugin.js";
 
 const root = path.dirname(
-  fileURLToPath(new URL("../../../package.json", import.meta.url))
+  fileURLToPath(new URL("../../../../package.json", import.meta.url))
 );
 const plugin = await scanPlugin(path.join(root, "examples", "diff-river"));
 const result = compile(plugin, ADAPTERS);
@@ -44,6 +44,15 @@ test("the built-in registry and capability map cover all twenty-two harnesses", 
   );
   assert.deepEqual(new Set(Object.keys(CAPABILITIES)), new Set(ALL_HARNESSES));
   assert.equal(ALL_HARNESSES.length, 22);
+  assert.deepEqual(
+    HARNESS_DEFINITIONS.map(({ id }) => id),
+    [...ALL_HARNESSES]
+  );
+  for (const definition of HARNESS_DEFINITIONS) {
+    assert.equal(definition.adapter.id, definition.id);
+    assert.equal(definition.capabilities.harness, definition.id);
+    assert.ok(definition.installDir.length > 0);
+  }
   assert.equal(applyOverride("support", "fail"), "support");
   assert.equal(applyOverride("drop", "fail"), "unsupported-hard");
 });
@@ -76,11 +85,10 @@ test("Claude and Codex use their current native plugin layouts", () => {
   assert.ok(paths("claude").has("CLAUDE.md"));
   assert.ok(paths("claude").has("hooks/hooks.json"));
   assert.ok(paths("claude").has(".mcp.json"));
-  assert.match(
-    contents("claude", "mcp/tools.ts"),
-    /from "\.\/_soubi_runtime\.mjs"/u
-  );
-  assert.doesNotMatch(contents("claude", "mcp/tools.ts"), /from "soubi"/u);
+  assert.ok(paths("claude").has("mcp/tools.mjs"));
+  assert.doesNotMatch(contents("claude", "mcp/tools.mjs"), /from "soubi"/u);
+  const claudeMcp = JSON.parse(contents("claude", ".mcp.json"));
+  assert.equal(claudeMcp.mcpServers["diff-river-tools"].command, "node");
 
   assert.ok(paths("codex").has(".codex-plugin/plugin.json"));
   assert.ok(paths("codex").has("skills/diff-review/SKILL.md"));
@@ -420,4 +428,46 @@ test("unsafe adapter output excludes only that target", () => {
     safeOutput.files.map((file) => file.path),
     ["safe.txt"]
   );
+});
+
+test("duplicate normalized adapter paths exclude only that target", () => {
+  const duplicate: HarnessAdapter = {
+    displayName: "Duplicate Claude",
+    emit: () => ({
+      failures: [],
+      files: [
+        { contents: "first", path: "same/file.txt" },
+        { contents: "second", path: "same\\file.txt" },
+      ],
+      warnings: [],
+    }),
+    id: "claude",
+  };
+  const safe: HarnessAdapter = {
+    displayName: "Safe Codex",
+    emit: () => ({
+      failures: [],
+      files: [{ contents: "safe", path: "safe.txt" }],
+      warnings: [],
+    }),
+    id: "codex",
+  };
+
+  const compiled = compile(plugin, [duplicate, safe]);
+  const duplicateOutput = compiled.outputs.find(
+    ({ harness }) => harness === "claude"
+  );
+  const safeOutput = compiled.outputs.find(
+    ({ harness }) => harness === "codex"
+  );
+
+  assert.ok(duplicateOutput);
+  assert.equal(duplicateOutput.excluded, true);
+  assert.deepEqual(duplicateOutput.files, []);
+  assert.match(
+    duplicateOutput.failures[0]?.message ?? "",
+    /duplicate artifact path "same\/file\.txt"/u
+  );
+  assert.ok(safeOutput);
+  assert.equal(safeOutput.excluded, false);
 });

@@ -1,12 +1,48 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion, complexity, no-await-in-loop, no-bitwise, no-use-before-define, prefer-destructuring, sort-keys, unicorn/no-await-expression-member, unicorn/prefer-structured-clone */
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import type { Dirent } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { isPathInside } from "./core/paths.js";
-import { resolveSafePath } from "./path-safety.js";
+import { isPathInside } from "../../core/paths.js";
+import { resolveSafePath } from "../filesystem/paths.js";
+import {
+  assertSnapshot,
+  atomicWrite,
+  canonicalizeTarget,
+  currentSnapshot,
+  fsyncDirectory,
+  hash,
+  modeBits,
+  readBuffer,
+  readJson,
+  realBase,
+  relativeTarget,
+  snapshotMatches,
+  snapshotMetadataMatches,
+  stateName,
+  statRegular,
+  transactionError,
+  writePrivateFile,
+} from "./snapshots.js";
+import type { PresentSnapshot, Snapshot } from "./snapshots.js";
+import type {
+  ExpectedFileState,
+  InstallLock,
+  TransactionMutation,
+  TransactionOptions,
+  TransactionPhase,
+} from "./types.js";
+
+export type {
+  ExpectedFileState,
+  InstallLock,
+  TransactionMutation,
+  TransactionOptions,
+  TransactionPhase,
+} from "./types.js";
+export { expectedFileState } from "./snapshots.js";
 
 const JOURNAL_VERSION = 1;
 const LOCK_VERSION = 1;
@@ -22,24 +58,6 @@ const UUID_PATTERN =
 
 type Operation = "install" | "uninstall";
 type JournalState = "prepared" | "applying" | "manifest-committed";
-
-interface AbsentSnapshot {
-  exists: false;
-}
-
-interface PresentSnapshot {
-  exists: true;
-  hash: string;
-  mode: number;
-  file: string;
-}
-
-type Snapshot = AbsentSnapshot | PresentSnapshot;
-type SnapshotState =
-  | { exists: false }
-  | { exists: true; hash: string; mode: number };
-
-export type ExpectedFileState = SnapshotState;
 
 interface JournalMutation {
   logicalPath: string;
@@ -74,30 +92,6 @@ interface LockRecord {
   startedAt: string;
 }
 
-export interface TransactionMutation {
-  logicalPath: string;
-  absolutePath: string;
-  expected: ExpectedFileState;
-  after: { contents: Buffer; mode: number } | null;
-}
-
-export interface TransactionPhase {
-  phase: string;
-  logicalPath?: string;
-  index?: number;
-}
-
-export interface TransactionOptions {
-  onPhase?: (event: TransactionPhase) => void | Promise<void>;
-}
-
-export interface InstallLock {
-  token: string;
-  lockPath: string;
-  claimedStalePath?: string;
-  claimedStaleToken?: string;
-}
-
 const exactKeys = (value: Record<string, unknown>, keys: string[]): boolean =>
   Object.keys(value).length === keys.length &&
   keys.every((key) => key in value);
@@ -111,137 +105,6 @@ const isHash = (value: unknown): value is string =>
 const isOpaqueFile = (value: unknown): value is string =>
   typeof value === "string" && /^[a-z][a-z0-9-]*$/u.test(value);
 
-const hash = (contents: Buffer): string =>
-  createHash("sha256").update(contents).digest("hex");
-
-export const expectedFileState = (
-  contents: Buffer | null,
-  mode?: number
-): ExpectedFileState => {
-  if (contents === null) {
-    if (mode !== undefined) {
-      throw new Error("an absent expected file cannot have a mode");
-    }
-    return { exists: false };
-  }
-  if (
-    mode === undefined ||
-    !Number.isInteger(mode) ||
-    mode < 0 ||
-    mode > 0o777
-  ) {
-    throw new Error("an expected file mode must contain permission bits");
-  }
-  return { exists: true, hash: hash(contents), mode };
-};
-
-const transactionError = (
-  phase: string,
-  logicalPath: string,
-  message: string,
-  cause?: unknown
-): Error =>
-  new Error(
-    `install transaction ${phase} failed at ${logicalPath}: ${message}`,
-    cause === undefined ? undefined : { cause }
-  );
-
-const readBuffer = async (file: string): Promise<Buffer | null> => {
-  try {
-    return await fs.readFile(file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
-};
-
-const readJson = async (file: string): Promise<unknown> => {
-  let raw: Buffer;
-  try {
-    raw = await fs.readFile(file);
-  } catch (error) {
-    throw transactionError("read", file, (error as Error).message, error);
-  }
-  try {
-    return JSON.parse(raw.toString()) as unknown;
-  } catch (error) {
-    throw transactionError(
-      "validate",
-      file,
-      `malformed JSON: ${(error as Error).message}`,
-      error
-    );
-  }
-};
-
-const fsyncDirectory = async (directory: string): Promise<void> => {
-  let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
-  try {
-    handle = await fs.open(directory, "r");
-    await handle.sync();
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== "EINVAL" && code !== "ENOTSUP") {
-      throw error;
-    }
-  } finally {
-    await handle?.close();
-  }
-};
-
-const writePrivateFile = async (
-  file: string,
-  contents: Buffer
-): Promise<void> => {
-  const handle = await fs.open(file, "wx", PRIVATE_FILE_MODE);
-  try {
-    await handle.writeFile(contents);
-    await handle.chmod(PRIVATE_FILE_MODE);
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-};
-
-const atomicWrite = async (
-  file: string,
-  contents: Buffer,
-  mode: number,
-  options?: TransactionOptions,
-  logicalPath?: string,
-  temporaryName?: string
-): Promise<void> => {
-  const directory = path.dirname(file);
-  await fs.mkdir(directory, { recursive: true });
-  const temporary = path.join(
-    directory,
-    temporaryName ?? `.soubi-tmp-${randomBytes(16).toString("hex")}`
-  );
-  let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
-  try {
-    handle = await fs.open(temporary, "wx", PRIVATE_FILE_MODE);
-    await handle.writeFile(contents);
-    if (logicalPath) {
-      await phase(options, { logicalPath, phase: "before-chmod" });
-    }
-    await handle.chmod(mode);
-    await handle.sync();
-    await handle.close();
-    handle = undefined;
-    if (logicalPath) {
-      await phase(options, { logicalPath, phase: "before-rename" });
-    }
-    await fs.rename(temporary, file);
-    await fsyncDirectory(directory);
-  } catch (error) {
-    await handle?.close();
-    await fs.rm(temporary, { force: true }).catch(() => false);
-    throw error;
-  }
-};
-
 const atomicJournalWrite = async (
   file: string,
   journal: TransactionJournal
@@ -254,190 +117,6 @@ const atomicJournalWrite = async (
     undefined,
     "journal.json.tmp"
   );
-};
-
-const modeBits = (mode: number | bigint): number => Number(mode) & 0o777;
-
-const statRegular = async (
-  file: string,
-  logicalPath: string
-): Promise<Awaited<ReturnType<typeof fs.stat>> | null> => {
-  try {
-    const state = await fs.stat(file);
-    if (!state.isFile()) {
-      throw transactionError(
-        "snapshot",
-        logicalPath,
-        "destination is not a regular file"
-      );
-    }
-    return state;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
-};
-
-const currentSnapshot = async (
-  file: string,
-  logicalPath: string
-): Promise<SnapshotState> => {
-  const state = await statRegular(file, logicalPath);
-  if (state === null) {
-    return { exists: false };
-  }
-  const contents = await fs.readFile(file);
-  return { exists: true, hash: hash(contents), mode: modeBits(state.mode) };
-};
-
-const snapshotMatches = (
-  actual: Awaited<ReturnType<typeof currentSnapshot>>,
-  expected: Snapshot
-): boolean =>
-  actual.exists === expected.exists &&
-  (!actual.exists ||
-    (expected.exists &&
-      actual.hash === expected.hash &&
-      actual.mode === expected.mode));
-
-const snapshotMetadataMatches = (
-  actual: Snapshot,
-  expected: ExpectedFileState
-): boolean =>
-  actual.exists === expected.exists &&
-  (!actual.exists ||
-    (expected.exists &&
-      actual.hash === expected.hash &&
-      actual.mode === expected.mode));
-
-const stateName = (snapshot: Snapshot | SnapshotState): string =>
-  snapshot.exists
-    ? `${snapshot.hash} mode ${snapshot.mode.toString(8)}`
-    : "absent";
-
-const assertSnapshot = async (
-  file: string,
-  logicalPath: string,
-  expected: Snapshot,
-  phase: string
-): Promise<void> => {
-  const actual = await currentSnapshot(file, logicalPath);
-  if (!snapshotMatches(actual, expected)) {
-    throw transactionError(
-      phase,
-      logicalPath,
-      `expected ${stateName(expected)}, found ${stateName(actual)}`
-    );
-  }
-};
-
-const realBase = async (base: string): Promise<string> => {
-  const resolved = path.resolve(base);
-  await fs.mkdir(resolved, { recursive: true });
-  return fs.realpath(resolved);
-};
-
-const canonicalizeTarget = async (
-  base: string,
-  absolutePath: string,
-  logicalPath: string,
-  seen = new Set<string>(),
-  reachedThroughSymlink = false
-): Promise<string> => {
-  const baseReal = await realBase(base);
-  const lexicalBase = path.resolve(base);
-  const lexical = path.resolve(absolutePath);
-  if (seen.has(lexical)) {
-    throw transactionError(
-      "containment",
-      logicalPath,
-      "symlink topology contains a cycle"
-    );
-  }
-  seen.add(lexical);
-  if (!reachedThroughSymlink && !isPathInside(lexicalBase, lexical)) {
-    throw transactionError(
-      "containment",
-      logicalPath,
-      `destination is outside base ${lexicalBase}`
-    );
-  }
-  try {
-    const lexicalState = await fs.lstat(lexical);
-    if (lexicalState.isSymbolicLink()) {
-      const link = await fs.readlink(lexical);
-      return canonicalizeTarget(
-        base,
-        path.resolve(path.dirname(lexical), link),
-        logicalPath,
-        seen,
-        true
-      );
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw transactionError(
-        "containment",
-        logicalPath,
-        (error as Error).message,
-        error
-      );
-    }
-  }
-  const suffix: string[] = [];
-  let cursor = lexical;
-  let resolvedAncestor: string | undefined;
-  while (resolvedAncestor === undefined) {
-    try {
-      resolvedAncestor = await fs.realpath(cursor);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-        throw transactionError(
-          "containment",
-          logicalPath,
-          (error as Error).message,
-          error
-        );
-      }
-      const parent = path.dirname(cursor);
-      if (parent === cursor) {
-        throw transactionError(
-          "containment",
-          logicalPath,
-          "cannot resolve an existing ancestor"
-        );
-      }
-      suffix.unshift(path.basename(cursor));
-      cursor = parent;
-    }
-  }
-  const target = path.resolve(resolvedAncestor, ...suffix);
-  if (!isPathInside(baseReal, target)) {
-    throw transactionError(
-      "containment",
-      logicalPath,
-      `canonical destination escapes base ${baseReal}`
-    );
-  }
-  return target;
-};
-
-const relativeTarget = async (
-  base: string,
-  target: string,
-  logicalPath: string
-): Promise<string> => {
-  const baseReal = await realBase(base);
-  if (!isPathInside(baseReal, target)) {
-    throw transactionError(
-      "containment",
-      logicalPath,
-      `canonical destination escapes base ${baseReal}`
-    );
-  }
-  return path.relative(baseReal, target).split(path.sep).join("/");
 };
 
 const targetFromJournal = async (

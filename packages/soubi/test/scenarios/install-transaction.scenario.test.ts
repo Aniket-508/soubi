@@ -8,18 +8,18 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+import { installPlugin, listInstalled } from "../../src/install/index.js";
 import {
   acquireInstallLock,
   expectedFileState,
   recoverInstallTransactions,
   releaseInstallLock,
   runInstallTransaction,
-} from "../src/install-transaction.js";
+} from "../../src/install/transaction/engine.js";
 import type {
   TransactionMutation,
   TransactionPhase,
-} from "../src/install-transaction.js";
-import { installPlugin, listInstalled } from "../src/install.js";
+} from "../../src/install/transaction/engine.js";
 
 const manifest = (plugins: Record<string, unknown> = {}): Buffer =>
   Buffer.from(`${JSON.stringify({ plugins, version: 2 }, null, 2)}\n`);
@@ -579,8 +579,10 @@ const crashChild = async (
     | "before-rename"
     | "journal-prepared"
 ): Promise<ReturnType<typeof spawn>> => {
-  const moduleUrl = new URL("../src/install-transaction.ts", import.meta.url)
-    .href;
+  const moduleUrl = new URL(
+    "../../src/install/transaction/engine.ts",
+    import.meta.url
+  ).href;
   const source = `
     import { promises as fs } from "node:fs";
     import { expectedFileState, runInstallTransaction, withInstallLock } from ${JSON.stringify(moduleUrl)};

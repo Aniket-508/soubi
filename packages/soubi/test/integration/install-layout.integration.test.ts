@@ -3,17 +3,17 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ADAPTERS } from "../src/adapters.js";
-import { compile } from "../src/compiler/index.js";
-import { scanPlugin } from "../src/core/index.js";
+import { ADAPTERS } from "../../src/adapters.js";
+import { compile } from "../../src/compiler/index.js";
+import { scanPlugin } from "../../src/discover/load-plugin.js";
 import {
   formatInstalledPath,
   installDirFor,
   resolveInstallTarget,
-} from "../src/install-layout.js";
+} from "../../src/install-layout.js";
 
 const root = path.dirname(
-  fileURLToPath(new URL("../../../package.json", import.meta.url))
+  fileURLToPath(new URL("../../../../package.json", import.meta.url))
 );
 const plugin = await scanPlugin(path.join(root, "examples", "diff-river"));
 const result = compile(plugin, ADAPTERS, {
@@ -62,7 +62,7 @@ test("root-oriented built-ins resolve actual output files from the selected base
   }
 });
 
-test("the other nine install roots and contained custom fallback stay stable", () => {
+test("the other nine install roots stay stable and unknown targets fail", () => {
   assert.deepEqual(
     {
       amp: installDirFor("amp"),
@@ -88,10 +88,8 @@ test("the other nine install roots and contained custom fallback stay stable", (
     }
   );
 
-  const base = path.join(root, "fixture-install-base");
-  assert.equal(
-    resolveInstallTarget(base, "custom"),
-    path.join(base, ".custom")
+  assert.throws(
+    () => resolveInstallTarget(root, "custom"),
+    /unknown built-in harness "custom"/u
   );
-  assert.throws(() => resolveInstallTarget(base, "/escape"), /unsafe/u);
 });

@@ -12,12 +12,18 @@ Soubi compiles one file-based plugin definition into the native artifact each ag
 packages/
   soubi/       the only package
     src/
-      core/      zero-dependency: types, capability map, router, frontmatter
-      compiler/  adapter orchestration, diagnostics, and exclusions
+      core/      zero-dependency portable types, capabilities, and emission helpers
+      discover/  source manifest discovery, loading, normalization, and diagnostics
+      compiler/  adapter orchestration, output invariants, and target exclusion
       runtime/   define* / file() authoring helpers
-      adapters/  production adapters for all twenty-two harnesses
-      *.ts       init · build · check · install · dev and public entry points
-    test/        initializer, install, scaffolding, and harness regressions
+      adapters/  production emitters for all twenty-two harnesses
+      cli/       argument parsing, shared project services, and command modules
+      install/   manifest ownership, planning, filesystem safety, and transactions
+    test/
+      unit/        pure discovery, compiler, and CLI contracts
+      adapters/    built-in harness conformance
+      integration/ filesystem and marketplace boundaries
+      scenarios/   initializer and transactional installation
 examples/
   diff-river/  the canonical example plugin (alp-river-shaped)
 docs/          fumadocs (Next.js) documentation site
@@ -44,7 +50,7 @@ pnpm docs:dev                                        # run the docs site
 
 ## Adding a harness adapter
 
-See `docs/content/docs/extending.mdx` (or the rendered `/docs/extending`). It's two steps: declare capabilities in core, then implement `emit()` in a new `packages/soubi/src/adapters/<id>` source folder and register it in `packages/soubi/src/adapters.ts`.
+See `docs/content/docs/extending.mdx` (or the rendered `/docs/extending`). Declare capabilities in core, implement `emit()` under `packages/soubi/src/adapters/<id>`, then add one descriptor to `HARNESS_DEFINITIONS` in `packages/soubi/src/adapters.ts`.
 
 ## Before you finish
 

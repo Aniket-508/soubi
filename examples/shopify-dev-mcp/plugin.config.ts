@@ -1,14 +1,9 @@
-import path from "node:path";
-
-import { defineConfig, readDir } from "soubi";
-
-const here = import.meta.dirname;
+import { defineConfig } from "soubi";
 
 const config = defineConfig({
   author: { name: "Shopify" },
   description:
     "Shopify developer tools for Claude Code — search Shopify docs, generate and validate GraphQL, Liquid, and UI extension code",
-  files: readDir(path.join(here, "assets"), { prefix: "assets" }),
   harnessDefaults: {
     claude: {
       includeStdioType: true,

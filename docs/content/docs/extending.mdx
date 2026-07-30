@@ -4,26 +4,11 @@ description: Add a harness by declaring its capabilities, implementing its emitt
 icon: Blocks
 ---
 
-An adapter translates one `PortablePlugin` into the files and diagnostics a harness understands. Add a built-in adapter when the target should ship with Soubi; register a plugin-local adapter when only one project needs it.
-
-## Choose a registration mode
-
-<Tabs items={["Built into Soubi", "Plugin-local"]}>
-<Tab>
+An adapter translates one `PortablePlugin` into the files and diagnostics a harness understands. Soubi `0.0.1` supports built-in adapters only; the previous plugin-local registry was removed because arbitrary adapter IDs did not have a complete capability or installation contract.
 
 A built-in adapter lives under `packages/soubi/src/adapters/`, has a capability-map entry, participates in the CLI registry, and is covered by the harness regression suite.
 
 Use this path for a production target that every Soubi installation should recognize.
-
-</Tab>
-<Tab>
-
-A plugin-local adapter lives in `soubi.adapters.ts` beside the plugin source. It is loaded before compilation and does not require changes to Soubi core.
-
-Use this path for internal harnesses, experiments, or adapters that should travel with one plugin.
-
-</Tab>
-</Tabs>
 
 ## Add a built-in adapter
 
@@ -43,11 +28,10 @@ The command creates `packages/soubi/src/adapters/myharness/` with a named stub. 
 
 ### Add the harness ID and capability data
 
-Add `"myharness"` to `HarnessId` and `ALL_HARNESSES` in `packages/soubi/src/core/types.ts`, then define the target in `packages/soubi/src/core/capabilities.ts`:
+Add `"myharness"` to `ALL_HARNESSES` in `packages/soubi/src/core/types.ts` (the `HarnessId` union is derived from that tuple), then define the target in `packages/soubi/src/core/capabilities.ts`:
 
 ```ts
 const MY_HARNESS: HarnessCapabilities = {
-  displayName: "My Harness",
   features: {
     agent: { tier: "unsupported-hard", note: "No native subagents." },
     asset: { tier: "support" },
@@ -111,7 +95,7 @@ Do not write files from `emit()`. The compiler validates returned paths and owns
 
 ### Register native paths
 
-Import the adapter in `packages/soubi/src/adapters.ts`, add it to `ADAPTERS`, and declare its installation base in `INSTALL_DIRS`.
+Import the adapter in `packages/soubi/src/adapters.ts` and add one `defineHarness()` entry to `HARNESS_DEFINITIONS`. The descriptor owns its installation base and JSON merge containers; the adapter and installation registries are derived from it.
 
 Use `"."` when the adapter emits complete repository-relative paths across multiple top-level directories. Use a harness directory such as `".myharness"` when every emitted path belongs beneath one native root.
 
@@ -120,7 +104,7 @@ Use `"."` when the adapter emits complete repository-relative paths across multi
 
 ### Add coverage and verify the target
 
-Extend `packages/soubi/test/harnesses.test.ts` with the native paths and translations the new adapter guarantees. Then run:
+Extend `packages/soubi/test/adapters/builtins.integration.test.ts` with the native paths and translations the new adapter guarantees. Then run:
 
 ```bash
 pnpm exec tsc --build packages/soubi/tsconfig.json
@@ -133,34 +117,8 @@ Document the adapter under `/docs/adapters/` once the emitted layout and fallbac
 </Step>
 </Steps>
 
-## Register a plugin-local adapter
-
-Create `soubi.adapters.ts` in the plugin root and call `registerHarness`:
-
-```ts title="soubi.adapters.ts"
-import { registerHarness } from "soubi/core";
-
-registerHarness({
-  id: "myharness",
-  displayName: "My Harness",
-  emit(plugin) {
-    return {
-      failures: [],
-      files: [{ path: "MY.md", contents: `# ${plugin.config.id}\n` }],
-      warnings: [],
-    };
-  },
-});
-```
-
-The loader merges registered adapters with the built-in list before target selection:
-
-```bash
-pnpm soubi build --harness myharness
-```
-
 <Callout type="warn" title="Keep failures explicit">
-  If an experimental adapter cannot represent a load-bearing feature, return a
-  named `unsupported-hard` failure. Do not emit an empty artifact that appears
+  If an adapter cannot represent a load-bearing feature, return a named
+  `unsupported-hard` failure. Do not emit an empty artifact that appears
   successful.
 </Callout>

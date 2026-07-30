@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import type { OutputFile } from "./core/index.js";
-import { resolveSafePath } from "./path-safety.js";
+import { resolveSafePath } from "./install/filesystem/paths.js";
 
 export const writeFiles = async (
   destDir: string,

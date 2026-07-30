@@ -55,8 +55,8 @@ export const scaffoldHarness = async (
   return {
     adapterDir,
     nextSteps: [
-      `Add "${id}" to HarnessId and a capabilities block in packages/soubi/src/core/capabilities.ts.`,
-      `Import ${camel}Adapter and add it to ADAPTERS + INSTALL_DIRS in packages/soubi/src/adapters.ts.`,
+      `Add "${id}" to ALL_HARNESSES and declare its capabilities in packages/soubi/src/core/capabilities.ts.`,
+      `Import ${camel}Adapter and add one defineHarness() descriptor in packages/soubi/src/adapters.ts.`,
       "Run `pnpm typecheck` and `pnpm test`.",
     ],
     wrote,

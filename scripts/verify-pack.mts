@@ -17,14 +17,17 @@ const requiredArchiveFiles = [
   "package/README.md",
   "package/dist/index.js",
   "package/dist/index.d.ts",
-  "package/dist/runtime.js",
-  "package/dist/runtime.d.ts",
-  "package/dist/core.js",
-  "package/dist/core.d.ts",
   "package/dist/compiler.js",
   "package/dist/compiler.d.ts",
+];
+
+const forbiddenArchiveFiles = [
   "package/dist/adapters.js",
   "package/dist/adapters.d.ts",
+  "package/dist/core.js",
+  "package/dist/core.d.ts",
+  "package/dist/runtime.js",
+  "package/dist/runtime.d.ts",
 ];
 
 const execFileAsync = promisify(execFile);
@@ -131,6 +134,11 @@ const assertArchive = async (tarball: string): Promise<void> => {
   for (const required of requiredArchiveFiles) {
     if (!entries.has(required)) {
       throw new Error(`Packed archive is missing required file: ${required}`);
+    }
+  }
+  for (const forbidden of forbiddenArchiveFiles) {
+    if (entries.has(forbidden)) {
+      throw new Error(`Packed archive exposes an internal file: ${forbidden}`);
     }
   }
   for (const entry of entries) {
@@ -249,24 +257,61 @@ const main = async (): Promise<void> => {
       consumerDir
     );
 
+    await writeFile(
+      path.join(fixtureDir, "plugin.config.ts"),
+      `import { defineConfig } from "soubi";
+
+export default defineConfig({
+  id: "packed-smoke",
+  harnesses: ["claude"],
+});
+`
+    );
+    await writeFile(
+      path.join(fixtureDir, "tools.ts"),
+      `import { defineTools } from "soubi";
+
+export default defineTools([
+  {
+    description: "Echo a value",
+    execute: async ({ value }) => ({ content: [{ type: "text", text: value }] }),
+    inputSchema: {
+      properties: { value: { type: "string" } },
+      required: ["value"],
+      type: "object",
+    },
+    name: "echo",
+  },
+]);
+`
+    );
+
     console.log("exports: importing public package surfaces");
     const probePath = path.join(consumerDir, "probe.mjs");
     await writeFile(
       probePath,
       `import { defineConfig } from "soubi";
-import { definePlugin } from "soubi/runtime";
-import { registeredHarnesses } from "soubi/core";
-import { compile } from "soubi/compiler";
-import { claudeAdapter } from "soubi/adapters";
+import { compileProject } from "soubi/compiler";
 
 for (const [name, value] of Object.entries({
   defineConfig,
-  definePlugin,
-  registeredHarnesses,
-  compile,
-  claudeAdapter,
+  compileProject,
 })) {
   if (!value) throw new Error(\`Missing public export: \${name}\`);
+}
+
+const result = await compileProject(${JSON.stringify(fixtureDir)}, {
+  only: ["claude"],
+});
+if (result.pluginId !== "packed-smoke" || result.outputs.length !== 1) {
+  throw new Error("compileProject did not compile the TypeScript fixture");
+}
+const outputPaths = result.outputs[0]?.files.map((file) => file.path) ?? [];
+if (
+  !outputPaths.includes("mcp/tools.mjs") ||
+  !outputPaths.includes("mcp/tools-server.mjs")
+) {
+  throw new Error("compileProject did not bundle the TypeScript tool runtime");
 }
 `
     );
@@ -288,16 +333,6 @@ for (const [name, value] of Object.entries({
     assertOutput(help, "Installed soubi --help", /soubi/iu);
 
     console.log("cli: checking a minimal installed plugin");
-    await writeFile(
-      path.join(fixtureDir, "plugin.config.mjs"),
-      `import { defineConfig } from "soubi";
-
-export default defineConfig({
-  id: "packed-smoke",
-  harnesses: ["claude"],
-});
-`
-    );
     const checked = await run(
       process.execPath,
       [installedCli, "check", "--cwd", fixtureDir, "--harness", "claude"],

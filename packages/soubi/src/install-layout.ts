@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { INSTALL_DIRS } from "./adapters.js";
+import { HARNESS_BY_ID } from "./adapters.js";
 import type { HarnessId } from "./core/index.js";
 import {
   isPathInside,
@@ -8,8 +8,13 @@ import {
   resolveContainedPath,
 } from "./core/paths.js";
 
-export const installDirFor = (harness: string): string =>
-  INSTALL_DIRS[harness as HarnessId] ?? `.${harness}`;
+export const installDirFor = (harness: string): string => {
+  const definition = HARNESS_BY_ID[harness as HarnessId];
+  if (!definition) {
+    throw new Error(`unknown built-in harness ${JSON.stringify(harness)}`);
+  }
+  return definition.installDir;
+};
 
 export const resolveInstallTarget = (base: string, harness: string): string => {
   const absoluteBase = path.resolve(base);

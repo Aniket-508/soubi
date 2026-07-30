@@ -4,22 +4,23 @@ description: How the single Soubi package is organized and how a PortablePlugin 
 icon: Workflow
 ---
 
-Soubi has one normalized plugin model and one adapter boundary. File-system concerns stay in the router; harness-specific concerns stay in adapters.
+Soubi has one normalized plugin model and explicit boundaries for discovery, loading, compilation, harness emission, and installation.
 
 ## Compilation pipeline
 
 ```mermaid
 flowchart TD
   source["Plugin directory<br/>Markdown, TypeScript, assets"]
-  router["Router<br/>scan by convention"]
+  discovery["Discovery<br/>versioned source manifest + diagnostics"]
+  loader["Loader<br/>imports and normalization"]
   model["PortablePlugin<br/>one normalized model"]
-  compiler["Compiler<br/>select requested targets"]
-  adapter["Harness adapter<br/>emit(plugin)"]
+  compiler["Compiler<br/>target selection + output invariants"]
+  adapter["Harness descriptor<br/>capabilities + install policy + emit"]
   capabilities["Capability map<br/>support, degrade, drop, hard"]
   result["OutputFile[]<br/>warnings and failures"]
   artifacts[".soubi-out/target/<br/>native artifacts"]
 
-  source --> router --> model --> compiler --> adapter --> result --> artifacts
+  source --> discovery --> loader --> model --> compiler --> adapter --> result --> artifacts
   capabilities --> adapter
 ```
 
@@ -33,23 +34,23 @@ flowchart TD
 <Steps>
 <Step>
 
-### Scan the plugin directory
+### Discover the plugin directory
 
-The router recognizes paths such as `AGENTS.md`, `skills/*/SKILL.md`, `commands/`, `agents/`, `hooks/`, `tools.ts`, `mcp.ts`, and `assets/`. Filenames supply portable names unless the source defines one explicitly.
+Discovery recognizes paths such as `AGENTS.md`, `skills/*/SKILL.md`, `commands/`, `agents/`, `hooks/`, `tools.ts`, `mcp.ts`, and `assets/`. It does not import authored modules and reports ambiguous singleton sources with stable diagnostic codes.
 
 </Step>
 <Step>
 
-### Normalize one `PortablePlugin`
+### Load and normalize one `PortablePlugin`
 
-Markdown, frontmatter, TypeScript definitions, and referenced files become one in-memory object. Every requested harness receives this same model.
+The loader imports the discovered TypeScript definitions and combines Markdown, frontmatter, referenced files, and bundled tools into one in-memory object. Every requested harness receives this same model.
 
 </Step>
 <Step>
 
 ### Select target adapters
 
-The compiler resolves targets from `--harness`, `plugin.config.ts`, or the registered adapter list. Each target is compiled independently.
+The compiler resolves targets from `--harness`, `plugin.config.ts`, or the built-in harness descriptors. Each target is compiled independently.
 
 </Step>
 <Step>
@@ -63,7 +64,7 @@ The adapter uses core capability helpers to decide whether each feature is suppo
 
 ### Validate and write artifacts
 
-The compiler normalizes every output path, excludes only targets with failures, and writes successful outputs beneath `.soubi-out/<target>/`.
+The compiler normalizes every output path, rejects duplicate normalized destinations, excludes only targets with failures, and writes successful outputs beneath `.soubi-out/<target>/`.
 
 </Step>
 </Steps>
@@ -72,8 +73,12 @@ The compiler normalizes every output path, excludes only targets with failures, 
 
 <Cards>
   <Card title="Core" href="/docs/capability-map">
-    Portable types, capability data, diagnostics, routing, and frontmatter. This
+    Portable types, capability data, emission helpers, and frontmatter. This
     source folder has no runtime dependencies.
+  </Card>
+  <Card title="Discovery" href="/docs/project-structure">
+    Source classification, stable diagnostics, authored-module loading, and
+    normalization.
   </Card>
   <Card title="Compiler" href="/docs/fallback-tiers">
     Target selection, adapter orchestration, path validation, warnings, and
@@ -85,15 +90,12 @@ The compiler normalizes every output path, excludes only targets with failures, 
   </Card>
 </Cards>
 
-Install only `soubi`. The package exposes these boundaries as public subpaths:
+Install only `soubi`. Internal architecture is deliberately not exposed as a catch-all API:
 
 | Public import | Role |
 | --- | --- |
 | `soubi` | The `define*` and `file()` authoring helpers plus the `init` · `build` · `check` · `install` · `dev` CLI. |
-| `soubi/core` | Portable types, the capability map, router, diagnostics, and frontmatter helpers. |
-| `soubi/compiler` | Adapter orchestration and target-level results. |
-| `soubi/runtime` | An explicit alias for the root authoring API. |
-| `soubi/adapters` | Named exports for the production adapters. |
+| `soubi/compiler` | The focused `compileProject()` programmatic build API and result types. |
 
 ## The adapter contract
 
@@ -128,7 +130,7 @@ Most adapters emit Markdown, JSON, TOML, or YAML that the harness reads directly
 </Tab>
 <Tab>
 
-Harnesses with plugin SDKs receive generated runtime code:
+Harnesses with plugin SDKs receive generated runtime code. Portable tools are bundled into self-contained ESM and execute with Node; generated targets do not fetch `tsx` at runtime.
 
 - OpenCode and Kilo receive TypeScript plugin modules.
 - Pi, OMP, and Amp receive TypeScript extensions.

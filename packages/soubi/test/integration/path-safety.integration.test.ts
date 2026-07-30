@@ -8,9 +8,9 @@ import {
   isPathInside,
   normalizeArtifactPath,
   resolveContainedPath,
-} from "../src/core/paths.js";
-import { uninstallPlugin } from "../src/install.js";
-import { writeFiles } from "../src/io.js";
+} from "../../src/core/paths.js";
+import { uninstallPlugin } from "../../src/install/index.js";
+import { writeFiles } from "../../src/io.js";
 
 test("artifact paths normalize portable safe segments", () => {
   assert.equal(normalizeArtifactPath(".config/file.txt"), ".config/file.txt");

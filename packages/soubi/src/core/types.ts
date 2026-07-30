@@ -1,28 +1,4 @@
-export type HarnessId =
-  | "claude"
-  | "codex"
-  | "gemini"
-  | "opencode"
-  | "cursor"
-  | "copilot"
-  | "windsurf"
-  | "pi"
-  | "hermes"
-  | "kiro"
-  | "amp"
-  | "droid"
-  | "omp"
-  | "devin"
-  | "kimi"
-  | "qoder"
-  | "kilo"
-  | "mastracode"
-  | "grok"
-  | "antigravity"
-  | "maki"
-  | "herdr";
-
-export const ALL_HARNESSES: readonly HarnessId[] = [
+export const ALL_HARNESSES = [
   "claude",
   "codex",
   "gemini",
@@ -46,6 +22,8 @@ export const ALL_HARNESSES: readonly HarnessId[] = [
   "maki",
   "herdr",
 ] as const;
+
+export type HarnessId = (typeof ALL_HARNESSES)[number];
 
 export type FeatureKind =
   | "instructions"
@@ -252,8 +230,7 @@ export interface ToolDefinition {
   sourcePath?: string;
 }
 
-export interface ToolsModule {
-  relativePath: string;
+export interface ToolBundle {
   sourcePath: string;
   contents: string;
 }
@@ -297,7 +274,7 @@ export interface PortablePlugin {
   hooks: HookDefinition[];
   tools: ToolDefinition[];
   mcpServers: McpServerDefinition[];
-  toolsModule?: ToolsModule;
+  toolBundle?: ToolBundle;
   assets: AssetFile[];
   rootDir: string;
 }

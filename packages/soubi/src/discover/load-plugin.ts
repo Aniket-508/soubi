@@ -2,8 +2,10 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { parseFrontmatter } from "./frontmatter.js";
-import { isFileRef } from "./types.js";
+import { build } from "esbuild";
+
+import { parseFrontmatter } from "../core/frontmatter.js";
+import { isFileRef } from "../core/types.js";
 import type {
   AgentSpec,
   AssetFile,
@@ -23,16 +25,22 @@ import type {
   SubagentDefinition,
   ToolDefinition,
   ToolSpec,
-  ToolsModule,
-} from "./types.js";
-
-const MODULE_EXTS = [".ts", ".tsx", ".mts", ".js", ".mjs"];
-const INSTRUCTION_FILE_CANDIDATES = [
-  "AGENTS.md",
-  "CLAUDE.md",
-  "GEMINI.md",
-  "instructions.md",
-];
+  ToolBundle,
+} from "../core/types.js";
+import { discoverPlugin } from "./discover-plugin.js";
+import { ProjectDiscoveryError } from "./manifest.js";
+import type { SourceReference } from "./manifest.js";
+import {
+  normalizeAgent,
+  normalizeCommand,
+  normalizeHook,
+  normalizeSkill,
+  sourceName,
+  splitKnownFrontmatter,
+  toStringArray,
+} from "./normalize.js";
+import { diskProjectSource } from "./project-source.js";
+import { validatePortablePlugin } from "./validate-plugin.js";
 
 export interface ScanOptions {
   fresh?: boolean;
@@ -47,16 +55,6 @@ const importModule = async (
   return (await import(url)) as Record<string, unknown>;
 };
 
-const baseName = (fileName: string): string =>
-  fileName.replace(/\.[^.]+$/u, "");
-
-const isModuleFile = (name: string): boolean => {
-  if (name.endsWith(".d.ts")) {
-    return false;
-  }
-  return MODULE_EXTS.some((ext) => name.endsWith(ext));
-};
-
 const exists = async (p: string): Promise<boolean> => {
   try {
     await fs.access(p);
@@ -66,16 +64,6 @@ const exists = async (p: string): Promise<boolean> => {
   }
 };
 
-const firstExisting = async (
-  dir: string,
-  candidates: string[]
-): Promise<string | undefined> => {
-  const fulls = candidates.map((c) => path.join(dir, c));
-  const results = await Promise.all(fulls.map(exists));
-  const idx = results.findIndex(Boolean);
-  return idx === -1 ? undefined : fulls[idx];
-};
-
 const isExecutable = async (p: string): Promise<boolean> => {
   try {
     await fs.access(p, fs.constants.X_OK);
@@ -83,50 +71,6 @@ const isExecutable = async (p: string): Promise<boolean> => {
   } catch {
     return false;
   }
-};
-
-const toStringArray = (value: unknown): string[] | undefined => {
-  if (Array.isArray(value)) {
-    return value.map(String);
-  }
-  if (typeof value === "string") {
-    return value
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  return undefined;
-};
-
-interface KnownFrontmatter {
-  description?: string;
-  allowedTools?: string[];
-  onUnsupported?: "drop" | "degrade" | "fail";
-  rest: Record<string, unknown>;
-}
-
-const splitKnownFrontmatter = (
-  fm: Record<string, unknown>
-): KnownFrontmatter => {
-  const {
-    _name,
-    description,
-    "allowed-tools": at1,
-    allowedTools: at2,
-    onUnsupported,
-    ...rest
-  } = fm;
-  return {
-    allowedTools: toStringArray(at2 ?? at1),
-    description: typeof description === "string" ? description : undefined,
-    onUnsupported:
-      onUnsupported === "drop" ||
-      onUnsupported === "degrade" ||
-      onUnsupported === "fail"
-        ? onUnsupported
-        : undefined,
-    rest,
-  };
 };
 
 const collectAssets = async (
@@ -211,109 +155,100 @@ const loadDefaultSpec = async <S>(
   expectedKind: string
 ): Promise<S | undefined> => {
   const mod = await importModule(full, options);
-  const spec = (mod.default ?? mod.spec) as (S & { kind?: string }) | undefined;
-  if (spec?.kind && spec.kind !== expectedKind) {
+  const spec = (mod.default ?? mod.spec) as
+    | (S & { kind?: unknown })
+    | undefined;
+  if (!spec || typeof spec !== "object") {
     throw new Error(
-      `Expected a ${expectedKind} definition in ${full}, got kind="${spec.kind}".`
+      `Expected a default-exported ${expectedKind} definition in ${full}.`
+    );
+  }
+  if (spec.kind !== expectedKind) {
+    throw new Error(
+      `Expected a ${expectedKind} definition in ${full}, got kind=${JSON.stringify(spec.kind)}.`
     );
   }
   return spec;
 };
 
-const normalizeHook = (
-  spec: HookSpec,
-  fileName: string,
-  full: string
-): HookDefinition => ({
-  description: spec.description,
-  event: spec.event,
-  handler: spec.handler,
-  harness: spec.harness,
-  id: spec.id ?? baseName(fileName),
-  kind: "hook",
-  matcher: spec.matcher,
-  onUnsupported: spec.onUnsupported,
-  scopeAgent: spec.scopeAgent,
-  sourcePath: full,
-});
+const loadFailure = (
+  sourcePath: string,
+  error: unknown
+): ProjectDiscoveryError => {
+  if (error instanceof ProjectDiscoveryError) {
+    return error;
+  }
+  return new ProjectDiscoveryError([
+    {
+      code: "source/load-failed",
+      message: `cannot load ${sourcePath}: ${(error as Error).message}`,
+      severity: "error",
+      sourcePath,
+    },
+  ]);
+};
 
-const normalizeHookSpec = (
-  spec: HookSpec,
-  sourcePath: string
-): HookDefinition => ({
-  description: spec.description,
-  event: spec.event,
-  handler: spec.handler,
-  harness: spec.harness,
-  id: spec.id ?? `${spec.event}`,
-  kind: "hook",
-  matcher: spec.matcher,
-  onUnsupported: spec.onUnsupported,
-  scopeAgent: spec.scopeAgent,
-  sourcePath,
-});
+const loadReferences = async <T>(
+  sources: SourceReference[],
+  load: (source: SourceReference) => Promise<T | undefined>
+): Promise<T[]> => {
+  const settled = await Promise.allSettled(sources.map(load));
+  const diagnostics = settled.flatMap((result, index) => {
+    if (result.status === "fulfilled") {
+      return [];
+    }
+    return loadFailure(
+      sources[index]?.absolutePath ?? "<unknown source>",
+      result.reason
+    ).diagnostics;
+  });
+  if (diagnostics.length > 0) {
+    throw new ProjectDiscoveryError(diagnostics);
+  }
+  return settled.flatMap((result): T[] =>
+    result.status === "fulfilled" && result.value !== undefined
+      ? [result.value]
+      : []
+  );
+};
 
-const normalizeCommand = async (
+const loadCommandDefinition = async (
   spec: CommandSpec,
   fileName: string,
   full: string
 ): Promise<CommandDefinition> => {
   const dir = path.dirname(full);
-  return {
-    allowedTools: spec.allowedTools,
-    argumentHint: spec.argumentHint,
-    assets: await resolveAssetPaths(spec.assets ?? [], dir),
-    description: spec.description,
-    frontmatter: spec.frontmatter ?? {},
-    harness: spec.harness,
-    instructions: await resolveInstructions(spec.instructions, dir),
-    kind: "command",
-    name: spec.name ?? baseName(fileName),
-    onUnsupported: spec.onUnsupported,
-    sourcePath: full,
-  };
+  const [instructions, assets] = await Promise.all([
+    resolveInstructions(spec.instructions, dir),
+    resolveAssetPaths(spec.assets ?? [], dir),
+  ]);
+  return normalizeCommand(spec, fileName, full, instructions, assets);
 };
 
-const normalizeSkill = async (
+const loadSkillDefinition = async (
   spec: SkillSpec,
   name: string,
   sourcePath: string
 ): Promise<SkillDefinition> => {
   const dir = path.dirname(sourcePath);
-  return {
-    allowedTools: spec.allowedTools,
-    assets: await resolveAssetPaths(spec.assets ?? [], dir),
-    description: spec.description,
-    frontmatter: spec.frontmatter ?? {},
-    instructions: await resolveInstructions(spec.instructions, dir),
-    kind: "skill",
-    name,
-    onUnsupported: spec.onUnsupported,
-    sourcePath,
-  };
+  const [instructions, assets] = await Promise.all([
+    resolveInstructions(spec.instructions, dir),
+    resolveAssetPaths(spec.assets ?? [], dir),
+  ]);
+  return normalizeSkill(spec, name, sourcePath, instructions, assets);
 };
 
-const normalizeAgent = async (
+const loadAgentDefinition = async (
   spec: AgentSpec,
   name: string,
   sourcePath: string
 ): Promise<SubagentDefinition> => {
   const dir = path.dirname(sourcePath);
-  return {
-    allowedTools: spec.allowedTools,
-    assets: await resolveAssetPaths(spec.assets ?? [], dir),
-    description: spec.description,
-    filePatterns: spec.filePatterns,
-    frontmatter: spec.frontmatter ?? {},
-    harness: spec.harness,
-    hooks: (spec.hooks ?? []).map((h) => normalizeHookSpec(h, sourcePath)),
-    instructions: await resolveInstructions(spec.instructions, dir),
-    kind: "agent",
-    model: spec.model,
-    name,
-    onUnsupported: spec.onUnsupported,
-    sourcePath,
-  };
+  const [instructions, assets] = await Promise.all([
+    resolveInstructions(spec.instructions, dir),
+    resolveAssetPaths(spec.assets ?? [], dir),
+  ]);
+  return normalizeAgent(spec, name, sourcePath, instructions, assets);
 };
 
 const loadSkillFromMarkdown = async (
@@ -363,7 +298,7 @@ const loadAgentFromMarkdown = async (
     name:
       typeof frontmatter.name === "string"
         ? frontmatter.name
-        : baseName(fileName),
+        : sourceName(fileName),
     onUnsupported,
     sourcePath: full,
   };
@@ -371,15 +306,13 @@ const loadAgentFromMarkdown = async (
 
 const loadConfig = async (
   rootDir: string,
+  source: SourceReference | undefined,
   options: ScanOptions
 ): Promise<PluginConfig> => {
-  const file = await firstExisting(
-    rootDir,
-    MODULE_EXTS.map((ext) => `plugin.config${ext}`)
-  );
-  if (!file) {
+  if (!source) {
     return { id: path.basename(rootDir) };
   }
+  const file = source.absolutePath;
   const mod = await importModule(file, options);
   const value = (mod.default ?? mod.config) as PluginConfig | undefined;
   if (!value || typeof value !== "object") {
@@ -387,149 +320,129 @@ const loadConfig = async (
       `plugin.config must default-export (or export \`config\`) a PluginConfig object: ${file}`
     );
   }
-  if (!value.id) {
+  if (typeof value.id !== "string" || value.id.length === 0) {
     throw new Error(`plugin.config is missing required \`id\`: ${file}`);
   }
   return value;
 };
 
 const loadInstructions = async (
-  rootDir: string
+  source: SourceReference | undefined
 ): Promise<InstructionsDoc | undefined> => {
-  const files = INSTRUCTION_FILE_CANDIDATES.map((candidate) => ({
-    candidate,
-    file: path.join(rootDir, candidate),
-  }));
-  const results = await Promise.all(
-    files.map(async ({ candidate, file }) => {
-      if (await exists(file)) {
-        const raw = await fs.readFile(file, "utf-8");
-        const { frontmatter, body } = parseFrontmatter(raw);
-        return {
-          frontmatter,
-          id: path.basename(candidate, ".md"),
-          kind: "instructions" as const,
-          sourcePath: file,
-          text: body.trim(),
-        };
-      }
-    })
-  );
-  return results.find(Boolean);
-};
-
-const loadSkills = async (
-  rootDir: string,
-  options: ScanOptions
-): Promise<SkillDefinition[]> => {
-  const dir = path.join(rootDir, "skills");
-  if (!(await exists(dir))) {
-    return [];
+  if (!source) {
+    return undefined;
   }
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  const results = await Promise.all(
-    entries.map(async (entry) => {
-      if (entry.isDirectory()) {
-        const skillDir = path.join(dir, entry.name);
-        const skillMd = path.join(skillDir, "SKILL.md");
-        if (await exists(skillMd)) {
-          return loadSkillFromMarkdown(entry.name, skillMd, skillDir);
-        }
-        return;
-      }
-      if (entry.isFile() && isModuleFile(entry.name)) {
-        const spec = await loadDefaultSpec<SkillSpec>(
-          path.join(dir, entry.name),
-          options,
-          "skill"
-        );
-        if (spec) {
-          const name = spec.name ?? baseName(entry.name);
-          return normalizeSkill(spec, name, path.join(dir, entry.name));
-        }
-      }
-    })
-  );
-  return results.filter(Boolean) as SkillDefinition[];
+  const raw = await fs.readFile(source.absolutePath, "utf-8");
+  const { frontmatter, body } = parseFrontmatter(raw);
+  return {
+    frontmatter,
+    id: path.basename(source.relativePath, ".md"),
+    kind: "instructions",
+    sourcePath: source.absolutePath,
+    text: body.trim(),
+  };
 };
 
-const loadAgents = async (
-  rootDir: string,
+const loadSkills = (
+  sources: SourceReference[],
   options: ScanOptions
-): Promise<SubagentDefinition[]> => {
-  const dir = path.join(rootDir, "agents");
-  if (!(await exists(dir))) {
-    return [];
-  }
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  const results = await Promise.all(
-    entries.map(async (entry) => {
-      if (!entry.isFile()) {
-        return;
-      }
-      const full = path.join(dir, entry.name);
-      if (entry.name.endsWith(".md")) {
-        return loadAgentFromMarkdown(entry.name, full);
-      }
-      if (isModuleFile(entry.name)) {
-        const spec = await loadDefaultSpec<AgentSpec>(full, options, "agent");
-        if (spec) {
-          return normalizeAgent(spec, spec.name ?? baseName(entry.name), full);
-        }
-      }
-    })
-  );
-  return results.filter(Boolean) as SubagentDefinition[];
-};
+): Promise<SkillDefinition[]> =>
+  loadReferences(sources, async (source) => {
+    if (source.format === "markdown") {
+      const skillDir = path.dirname(source.absolutePath);
+      return loadSkillFromMarkdown(
+        path.basename(skillDir),
+        source.absolutePath,
+        skillDir
+      );
+    }
+    const spec = await loadDefaultSpec<SkillSpec>(
+      source.absolutePath,
+      options,
+      "skill"
+    );
+    if (spec) {
+      const name = spec.name ?? sourceName(path.basename(source.relativePath));
+      return loadSkillDefinition(spec, name, source.absolutePath);
+    }
+  });
 
-const loadModuleDir = async <S, D>(
-  rootDir: string,
-  dirName: string,
+const loadAgents = (
+  sources: SourceReference[],
+  options: ScanOptions
+): Promise<SubagentDefinition[]> =>
+  loadReferences(sources, async (source) => {
+    const fileName = path.basename(source.relativePath);
+    if (source.format === "markdown") {
+      return loadAgentFromMarkdown(fileName, source.absolutePath);
+    }
+    const spec = await loadDefaultSpec<AgentSpec>(
+      source.absolutePath,
+      options,
+      "agent"
+    );
+    if (spec) {
+      return loadAgentDefinition(
+        spec,
+        spec.name ?? sourceName(fileName),
+        source.absolutePath
+      );
+    }
+  });
+
+const loadModuleDir = <S, D>(
+  sources: SourceReference[],
   options: ScanOptions,
+  expectedKind: string,
   normalize: (spec: S, fileName: string, full: string) => Promise<D> | D
-): Promise<D[]> => {
-  const dir = path.join(rootDir, dirName);
-  if (!(await exists(dir))) {
-    return [];
-  }
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  const results = await Promise.all(
-    entries
-      .filter((entry) => entry.isFile() && isModuleFile(entry.name))
-      .map(async (entry) => {
-        const full = path.join(dir, entry.name);
-        const mod = await importModule(full, options);
-        const spec = (mod.default ?? mod.spec) as S | undefined;
-        if (spec) {
-          return normalize(spec, entry.name, full);
-        }
-      })
-  );
-  return results.filter(Boolean) as D[];
-};
+): Promise<D[]> =>
+  loadReferences(sources, async (source) => {
+    const spec = await loadDefaultSpec<S>(
+      source.absolutePath,
+      options,
+      expectedKind
+    );
+    if (spec) {
+      return normalize(
+        spec,
+        path.basename(source.relativePath),
+        source.absolutePath
+      );
+    }
+  });
 
 interface ToolsResult {
   tools: ToolDefinition[];
-  module?: ToolsModule;
+  bundle?: ToolBundle;
 }
 
 const loadTools = async (
-  rootDir: string,
+  source: SourceReference | undefined,
   options: ScanOptions
 ): Promise<ToolsResult> => {
-  const file = await firstExisting(
-    rootDir,
-    MODULE_EXTS.map((ext) => `tools${ext}`)
-  );
-  if (!file) {
+  if (!source) {
     return { tools: [] };
   }
+  const file = source.absolutePath;
   const mod = await importModule(file, options);
   const raw = (mod.default ?? mod.tools) as ToolSpec | ToolSpec[] | undefined;
   if (!raw) {
     return { tools: [] };
   }
   const specs = Array.isArray(raw) ? raw : [raw];
+  for (const spec of specs) {
+    if (
+      !spec ||
+      typeof spec !== "object" ||
+      spec.kind !== "tool" ||
+      typeof spec.name !== "string" ||
+      spec.name.length === 0
+    ) {
+      throw new Error(
+        `Expected every tool in ${file} to have kind="tool" and a non-empty name.`
+      );
+    }
+  }
   const tools: ToolDefinition[] = specs.map((spec) => ({
     description: spec.description,
     inputSchema: spec.inputSchema,
@@ -538,16 +451,31 @@ const loadTools = async (
     onUnsupported: spec.onUnsupported,
     sourcePath: file,
   }));
-  const moduleObj: ToolsModule = {
-    contents: await fs.readFile(file, "utf-8"),
-    relativePath: path.basename(file),
+  const bundleResult = await build({
+    bundle: true,
+    entryPoints: [file],
+    format: "esm",
+    legalComments: "none",
+    outfile: "tools.mjs",
+    platform: "node",
+    sourcemap: "inline",
+    target: "node20",
+    treeShaking: true,
+    write: false,
+  });
+  const [output] = bundleResult.outputFiles;
+  if (!output) {
+    throw new Error(`tool bundler produced no output for ${file}`);
+  }
+  const bundle: ToolBundle = {
+    contents: output.text,
     sourcePath: file,
   };
-  return { module: moduleObj, tools };
+  return { bundle, tools };
 };
 
 const loadMcpServers = async (
-  rootDir: string,
+  source: SourceReference | undefined,
   config: PluginConfig,
   options: ScanOptions
 ): Promise<McpServerDefinition[]> => {
@@ -555,11 +483,8 @@ const loadMcpServers = async (
     ...config.mcpServers,
   };
 
-  const file = await firstExisting(
-    rootDir,
-    MODULE_EXTS.map((ext) => `mcp${ext}`)
-  );
-  if (file) {
+  if (source) {
+    const file = source.absolutePath;
     const mod = await importModule(file, options);
     const raw = (mod.default ?? mod.mcpServers) as unknown;
     if (Array.isArray(raw)) {
@@ -582,11 +507,12 @@ const loadMcpServers = async (
 
 const loadPluginAssets = async (
   rootDir: string,
-  config: PluginConfig
+  config: PluginConfig,
+  assetSource: SourceReference | undefined
 ): Promise<AssetFile[]> => {
   const out: AssetFile[] = [];
-  const assetDir = path.join(rootDir, "assets");
-  if (await exists(assetDir)) {
+  if (assetSource) {
+    const assetDir = assetSource.absolutePath;
     out.push(...(await collectAssets(assetDir, [], "assets")));
   }
   const assetResults = await Promise.all(
@@ -628,38 +554,75 @@ export const scanPlugin = async (
   options: ScanOptions = {}
 ): Promise<PortablePlugin> => {
   const abs = path.resolve(rootDir);
-  const config = await loadConfig(abs, options);
+  const discovery = await discoverPlugin(diskProjectSource, abs);
+  const errors = discovery.diagnostics.filter(
+    ({ severity }) => severity === "error"
+  );
+  if (!discovery.manifest || errors.length > 0) {
+    throw new ProjectDiscoveryError(discovery.diagnostics);
+  }
+  const { manifest } = discovery;
+  let config: PluginConfig;
+  try {
+    config = await loadConfig(abs, manifest.config, options);
+  } catch (error) {
+    throw loadFailure(manifest.config?.absolutePath ?? abs, error);
+  }
 
-  const [
-    instructions,
-    skills,
-    commands,
-    agents,
-    hooks,
-    toolsResult,
-    assets,
-    mcpServers,
-  ] = await Promise.all([
-    loadInstructions(abs),
-    loadSkills(abs, options),
+  const loads = [
+    loadInstructions(manifest.instructions),
+    loadSkills(manifest.skills, options),
     loadModuleDir<CommandSpec, CommandDefinition>(
-      abs,
-      "commands",
+      manifest.commands,
       options,
-      normalizeCommand
+      "command",
+      loadCommandDefinition
     ),
-    loadAgents(abs, options),
+    loadAgents(manifest.agents, options),
     loadModuleDir<HookSpec, HookDefinition>(
-      abs,
-      "hooks",
+      manifest.hooks,
       options,
+      "hook",
       normalizeHook
     ),
-    loadTools(abs, options),
-    loadPluginAssets(abs, config),
-    loadMcpServers(abs, config, options),
-  ]);
-  const { tools, module: toolsModule } = toolsResult;
+    loadTools(manifest.tools, options),
+    loadPluginAssets(abs, config, manifest.assets),
+    loadMcpServers(manifest.mcp, config, options),
+  ] as const;
+  const settled = await Promise.allSettled(loads);
+  const sourcePaths = [
+    manifest.instructions?.absolutePath ?? abs,
+    path.join(abs, "skills"),
+    path.join(abs, "commands"),
+    path.join(abs, "agents"),
+    path.join(abs, "hooks"),
+    manifest.tools?.absolutePath ?? abs,
+    manifest.assets?.absolutePath ?? abs,
+    manifest.mcp?.absolutePath ?? abs,
+  ];
+  const loadDiagnostics = settled.flatMap((result, index) =>
+    result.status === "rejected"
+      ? loadFailure(sourcePaths[index] ?? abs, result.reason).diagnostics
+      : []
+  );
+  if (loadDiagnostics.length > 0) {
+    throw new ProjectDiscoveryError(loadDiagnostics);
+  }
+  const values = settled.map((result) => {
+    if (result.status !== "fulfilled") {
+      throw new Error("unreachable rejected plugin load");
+    }
+    return result.value;
+  });
+  const instructions = values[0] as InstructionsDoc | undefined;
+  const skills = values[1] as SkillDefinition[];
+  const commands = values[2] as CommandDefinition[];
+  const agents = values[3] as SubagentDefinition[];
+  const hooks = values[4] as HookDefinition[];
+  const toolsResult = values[5] as ToolsResult;
+  const assets = values[6] as AssetFile[];
+  const mcpServers = values[7] as McpServerDefinition[];
+  const { bundle: toolBundle, tools } = toolsResult;
 
   const agentScopedHooks: HookDefinition[] = [];
   for (const agent of agents) {
@@ -668,7 +631,7 @@ export const scanPlugin = async (
     }
   }
 
-  return {
+  const plugin: PortablePlugin = {
     agents,
     assets,
     commands,
@@ -678,7 +641,12 @@ export const scanPlugin = async (
     mcpServers,
     rootDir: abs,
     skills,
+    toolBundle,
     tools,
-    toolsModule,
   };
+  const validationDiagnostics = validatePortablePlugin(plugin);
+  if (validationDiagnostics.length > 0) {
+    throw new ProjectDiscoveryError(validationDiagnostics);
+  }
+  return plugin;
 };

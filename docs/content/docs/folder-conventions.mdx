@@ -4,7 +4,7 @@ description: The files and directories Soubi recognizes when it scans a plugin.
 icon: FolderTree
 ---
 
-The router scans a plugin directory and returns one `PortablePlugin`. Recognized paths become instructions, skills, commands, agents, hooks, tools, MCP servers, or pass-through assets.
+Discovery classifies a plugin directory into a versioned source manifest before authored modules are imported. The loader turns recognized paths into one `PortablePlugin`.
 
 ## The full layout
 
@@ -36,7 +36,7 @@ my-plugin/
 | Path | Becomes | Notes |
 | --- | --- | --- |
 | `plugin.config.ts` | `PluginConfig` | Default export (or `config`). Falls back to the folder name as `id`. |
-| `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` | top-level instructions | First match wins; YAML frontmatter is parsed and passed through. |
+| `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` | top-level instructions | Keep one; multiple candidates produce a discovery error. YAML frontmatter is parsed and passed through. |
 | `skills/<name>/SKILL.md` | a skill | Sibling files become assets automatically. |
 | `skills/<name>.ts` | a skill | Via `defineSkill()`. |
 | `commands/<name>.{ts,tsx,mts,js,mjs}` | a command | Modules default-export `defineCommand()`. |
@@ -45,20 +45,20 @@ my-plugin/
 | `tools.ts` | tools | `defineTool()` specs with real `execute()`; compiled to a generated MCP server. |
 | `mcp.ts` | MCP servers | Default-export `defineMcpServers({...})` (merged with `plugin.config.ts` `mcpServers`). |
 | `assets/**` | pass-through files | Shipped to every target. |
-| `soubi.adapters.ts` | runtime adapters | Optional; calls `registerHarness()` to add targets without editing core. |
 
 ## How TypeScript files are loaded
 
-`commands/`, `agents/`, `hooks/`, and `tools.ts` are loaded with dynamic `import()`, which is why the CLI runs under `tsx`. Each `define*` helper returns a tagged spec object. The router resolves `file()` references, reads assets, and defaults names from filenames.
+`commands/`, `agents/`, `hooks/`, and `tools.ts` are loaded with dynamic `import()`, which is why the CLI runs under `tsx`. Each `define*` helper returns a tagged spec object. Discovery reports ambiguous singleton sources before import; loading resolves `file()` references, reads assets, and defaults names from filenames.
 
-<Callout type="info">
-  The router is exposed from the zero-dependency `soubi/core` subpath. It uses a
-  hand-rolled frontmatter parser so core can stay dependency-free.
+<Callout type="info" title="Internal boundaries stay internal">
+  Discovery and loading are CLI/compiler implementation details. Plugin authors
+  use the root `soubi` authoring API; programmatic builds use `compileProject()`
+  from `soubi/compiler`.
 </Callout>
 
 ## Component-level hooks
 
-A subagent can declare its own hooks (e.g. a `Stop` hook that logs when the reviewer finishes). The router lifts these into the flat hook list tagged with their `scopeAgent`, so adapters can emit them either inline (Claude subagent frontmatter) or as scoped top-level hooks.
+A subagent can declare its own hooks (e.g. a `Stop` hook that logs when the reviewer finishes). Loading lifts these into the flat hook list tagged with their `scopeAgent`, so adapters can emit them either inline (Claude subagent frontmatter) or as scoped top-level hooks.
 
 ```ts title="agents/pr-reviewer.ts"
 import { defineAgent, defineHook } from "soubi";

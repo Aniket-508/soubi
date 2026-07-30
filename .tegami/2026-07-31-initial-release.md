@@ -18,9 +18,12 @@ Soubi 0.0.1 is the first public release of the filesystem-first framework for po
 - Scaffold complete plugins with `soubi init`, then build, validate, watch, and inspect them with `build`, `check`, `dev`, `tools`, and `port`.
 - Install and uninstall generated artifacts locally or globally while preserving shared configuration and user-owned content.
 - Protect filesystem changes with path validation, collision detection, ownership tracking, transactional writes, rollback, and interrupted-operation recovery.
-- Add project-local harness adapters with `add-harness` without modifying Soubi core.
+- Scaffold new built-in harness adapters for Soubi contributors with `add-harness`.
 
-### One package with complete documentation
+### Stable architecture and public contract
 
-- Publish the CLI, authoring runtime, compiler, core, and all built-in adapters together as `soubi`, with public subpath exports for runtime, compiler, core, and adapter APIs.
+- Publish the CLI and authoring helpers from `soubi`, plus the focused `compileProject()` API from `soubi/compiler`; implementation-only core, adapter, discovery, and installation contracts remain private.
+- Discover plugin sources into a versioned manifest with structured diagnostics before loading authored modules.
+- Validate adapter paths and collisions before writing, and bundle executable tools into self-contained ESM that runs directly with Node.
+- Derive built-in adapter and installation registries from harness descriptors, with tiered unit, adapter, integration, and transactional scenario suites.
 - Provide a documented example plugin, harness-by-harness compatibility guidance, live documentation, and page-specific social preview images.

@@ -4,13 +4,14 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ADAPTER_BY_ID } from "../src/adapters.js";
-import { compile } from "../src/compiler/index.js";
-import { parseFrontmatter, scanPlugin } from "../src/core/index.js";
+import { ADAPTER_BY_ID } from "../../src/adapters.js";
+import { compile } from "../../src/compiler/index.js";
+import { parseFrontmatter } from "../../src/core/index.js";
+import { scanPlugin } from "../../src/discover/load-plugin.js";
 import type { HarnessId, OutputFile } from "../src/core/index.js";
 
 const root = path.dirname(
-  fileURLToPath(new URL("../../../package.json", import.meta.url))
+  fileURLToPath(new URL("../../../../package.json", import.meta.url))
 );
 
 const read = (filePath: string): Promise<string> => readFile(filePath, "utf-8");

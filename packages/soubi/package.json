@@ -56,25 +56,10 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./runtime": {
-      "types": "./dist/runtime.d.ts",
-      "import": "./dist/runtime.js",
-      "default": "./dist/runtime.js"
-    },
-    "./core": {
-      "types": "./dist/core.d.ts",
-      "import": "./dist/core.js",
-      "default": "./dist/core.js"
-    },
     "./compiler": {
       "types": "./dist/compiler.d.ts",
       "import": "./dist/compiler.js",
       "default": "./dist/compiler.js"
-    },
-    "./adapters": {
-      "types": "./dist/adapters.d.ts",
-      "import": "./dist/adapters.js",
-      "default": "./dist/adapters.js"
     },
     "./package.json": "./package.json"
   },
@@ -85,10 +70,15 @@
     "build": "tsup",
     "prepack": "pnpm run build",
     "pretest": "pnpm run build",
-    "test": "tsx --test test/**/*.test.ts",
+    "test": "pnpm run test:unit && pnpm run test:adapters && pnpm run test:integration && pnpm run test:scenarios",
+    "test:adapters": "tsx --test test/adapters/**/*.test.ts",
+    "test:integration": "tsx --test test/integration/**/*.test.ts",
+    "test:scenarios": "tsx --test test/scenarios/**/*.test.ts",
+    "test:unit": "tsx --test test/unit/**/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "esbuild": "^0.28.1",
     "tsx": "^4.19.2"
   },
   "devDependencies": {

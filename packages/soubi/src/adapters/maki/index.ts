@@ -94,7 +94,7 @@ const renderTool = (
     handler = function(input)
       local input_json, encode_err = maki.json.encode(input)
       if encode_err then return { llm_output = encode_err, is_error = true } end
-      local job = maki.fn.jobstart('npx -y tsx "$SOUBI_MAKI_RUNNER" "$SOUBI_TOOL_NAME"', {
+      local job = maki.fn.jobstart('node "$SOUBI_MAKI_RUNNER" "$SOUBI_TOOL_NAME"', {
         env = {
           SOUBI_MAKI_RUNNER = maki.env.config_dir() .. ${luaString(`/${runnerPath}`)},
           SOUBI_TOOL_INPUT = input_json,
@@ -156,8 +156,8 @@ const renderAgent = (
   end,
 })`;
 
-const toolRunner = `#!/usr/bin/env npx tsx
-import mod from "./mcp/tools.ts";
+const toolRunner = `#!/usr/bin/env node
+import mod from "./mcp/tools.mjs";
 
 const tools = Array.isArray(mod) ? mod : (mod?.tools ?? []);
 const tool = tools.find((candidate) => candidate?.name === process.env.SOUBI_TOOL_NAME);

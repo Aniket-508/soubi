@@ -9,12 +9,9 @@ export default defineConfig({
     },
   },
   entry: {
-    adapters: "src/public-adapters.ts",
     cli: "src/index.ts",
     compiler: "src/public-compiler.ts",
-    core: "src/public-core.ts",
     index: "src/public.ts",
-    runtime: "src/public-runtime.ts",
   },
   format: ["esm"],
   outDir: "dist",

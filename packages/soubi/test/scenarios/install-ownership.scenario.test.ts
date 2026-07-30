@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { managedInstructions } from "../src/core/emission.js";
-import { installPlugin, uninstallPlugin } from "../src/install.js";
+import { managedInstructions } from "../../src/core/emission.js";
+import { installPlugin, uninstallPlugin } from "../../src/install/index.js";
 
 const json = (server: unknown): string =>
   `${JSON.stringify({ "amp.mcpServers": { server } })}\n`;
@@ -260,25 +260,29 @@ test("selected harnesses preflight and coalesce shared destinations as one batch
       installPlugin(root, "one", [
         {
           dir: root,
-          displayName: "Cursor",
+          displayName: "Claude Code",
           files: [
             {
-              contents: json({ command: "cursor" }),
-              path: ".amp/settings.json",
+              contents: JSON.stringify({
+                mcpServers: { server: { command: "claude" } },
+              }),
+              path: ".mcp.json",
             },
           ],
-          harness: "cursor",
+          harness: "claude",
         },
         {
           dir: root,
-          displayName: "Windsurf",
+          displayName: "Qoder CLI",
           files: [
             {
-              contents: json({ command: "windsurf" }),
-              path: ".amp/settings.json",
+              contents: JSON.stringify({
+                mcpServers: { server: { command: "qoder" } },
+              }),
+              path: ".mcp.json",
             },
           ],
-          harness: "windsurf",
+          harness: "qoder",
         },
       ]),
       /differing JSON value server/u
@@ -287,32 +291,32 @@ test("selected harnesses preflight and coalesce shared destinations as one batch
     await installPlugin(root, "one", [
       {
         dir: root,
-        displayName: "Cursor",
+        displayName: "Claude Code",
         files: [
           {
-            contents: `${JSON.stringify({ "amp.mcpServers": { cursor: { command: "same" } } })}\n`,
-            path: ".amp/settings.json",
+            contents: `${JSON.stringify({ mcpServers: { claude: { command: "same" } } })}\n`,
+            path: ".mcp.json",
           },
         ],
-        harness: "cursor",
+        harness: "claude",
       },
       {
         dir: root,
-        displayName: "Windsurf",
+        displayName: "Qoder CLI",
         files: [
           {
-            contents: `${JSON.stringify({ "amp.mcpServers": { windsurf: { command: "same" } } })}\n`,
-            path: ".amp/settings.json",
+            contents: `${JSON.stringify({ mcpServers: { qoder: { command: "same" } } })}\n`,
+            path: ".mcp.json",
           },
         ],
-        harness: "windsurf",
+        harness: "qoder",
       },
     ]);
-    const mergedJson = await read(path.join(root, ".amp", "settings.json"));
-    assert.match(mergedJson, /cursor/u);
-    assert.match(mergedJson, /windsurf/u);
+    const mergedJson = await read(path.join(root, ".mcp.json"));
+    assert.match(mergedJson, /claude/u);
+    assert.match(mergedJson, /qoder/u);
     await uninstallPlugin(root, "one");
-    await assert.rejects(read(path.join(root, ".amp", "settings.json")));
+    await assert.rejects(read(path.join(root, ".mcp.json")));
   } finally {
     await fs.rm(root, { force: true, recursive: true });
   }

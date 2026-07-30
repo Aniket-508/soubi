@@ -12,7 +12,7 @@ export const HomeContent = () => (
     <div className="bg-background-200 pb-32">
       <div className="mx-auto w-full max-w-[1080px]">
         <section className="relative isolate flex min-h-[80vh] flex-col items-center justify-center gap-y-5 px-4 pt-24 pb-12 text-center sm:px-12 sm:pb-16 sm:pt-42">
-          <HeroAudience tagline={SITE.TAGLINE} />
+          <HeroAudience tagline={SITE.DESCRIPTION} />
         </section>
         <FileTree />
         <NativeArtifacts />

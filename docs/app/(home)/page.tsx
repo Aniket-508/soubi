@@ -7,7 +7,7 @@ import { HomeContent } from "./components/home-content";
 export const generateMetadata = () =>
   createPageMetadata({
     absoluteTitle: true,
-    description: SITE.TAGLINE,
+    description: SITE.DESCRIPTION,
     path: ROUTES.HOME,
     title: SITE.NAME,
   });

@@ -22,7 +22,6 @@ export interface HookEventCapability {
 
 export interface HarnessCapabilities {
   harness: HarnessId;
-  displayName: string;
   features: Record<FeatureKind, FeatureCapability>;
   hooks: Partial<Record<HookEvent, HookEventCapability>>;
 }
@@ -40,7 +39,6 @@ const claudeHook = (
 });
 
 const CLAUDE: HarnessCapabilities = {
-  displayName: "Claude Code",
   features: {
     agent: { tier: "support" },
     asset: { tier: "support" },
@@ -104,7 +102,6 @@ const codexHook = (nativeName: string): HookEventCapability => ({
 });
 
 const CODEX: HarnessCapabilities = {
-  displayName: "Codex CLI",
   features: {
     agent: { note: "Emitted as a TOML agent definition.", tier: "support" },
     asset: { tier: "support" },
@@ -142,7 +139,6 @@ const opencodeHook = (
 });
 
 const OPENCODE: HarnessCapabilities = {
-  displayName: "OpenCode",
   features: {
     agent: { tier: "support" },
     asset: { tier: "support" },
@@ -169,7 +165,6 @@ const OPENCODE: HarnessCapabilities = {
 };
 
 const GEMINI: HarnessCapabilities = {
-  displayName: "Gemini CLI",
   features: {
     agent: { note: "Emitted as a Markdown subagent.", tier: "support" },
     asset: { tier: "support" },
@@ -246,7 +241,6 @@ const cursorHook = (
 });
 
 const CURSOR: HarnessCapabilities = {
-  displayName: "Cursor",
   features: {
     agent: { note: "Emitted as a Cursor subagent.", tier: "support" },
     asset: { tier: "support" },
@@ -283,7 +277,6 @@ const copilotHook = (nativeName: string): HookEventCapability => ({
 });
 
 const COPILOT: HarnessCapabilities = {
-  displayName: "GitHub Copilot",
   features: {
     agent: { note: "Emitted as a custom agent.", tier: "support" },
     asset: { tier: "support" },
@@ -308,7 +301,6 @@ const COPILOT: HarnessCapabilities = {
 };
 
 const WINDSURF: HarnessCapabilities = {
-  displayName: "Windsurf",
   features: {
     agent: {
       note: "Windsurf has no subagent primitive; dropped.",
@@ -339,7 +331,6 @@ const WINDSURF: HarnessCapabilities = {
 };
 
 const PI: HarnessCapabilities = {
-  displayName: "Pi",
   features: {
     agent: {
       note: "Pi has no subagent primitive; the agent is dropped with a warning.",
@@ -382,7 +373,6 @@ const hermesHook = (nativeName: string): HookEventCapability => ({
 });
 
 const HERMES: HarnessCapabilities = {
-  displayName: "Hermes Agent",
   features: {
     agent: {
       note: "Hermes has no declarative reusable subagent file; emitted as an invocable bundled skill.",
@@ -438,7 +428,6 @@ const kiroHook = (
 });
 
 const KIRO: HarnessCapabilities = {
-  displayName: "Kiro CLI",
   features: {
     agent: {
       note: "Emitted as a .kiro/agents JSON definition.",
@@ -486,7 +475,6 @@ const ampHook = (
 });
 
 const AMP: HarnessCapabilities = {
-  displayName: "Amp",
   features: {
     agent: {
       note: "Codegen'd as an Amp delegation tool backed by a built-in agent handle.",
@@ -530,7 +518,6 @@ const droidHook = (nativeName: string): HookEventCapability => ({
 });
 
 const DROID: HarnessCapabilities = {
-  displayName: "Factory Droid",
   features: {
     agent: { note: "Emitted as a custom Droid.", tier: "support" },
     asset: { tier: "support" },
@@ -558,7 +545,6 @@ const DROID: HarnessCapabilities = {
 };
 
 const OMP: HarnessCapabilities = {
-  displayName: "OMP",
   features: {
     agent: {
       note: "OMP has no declarative subagent profile; the role is folded into AGENTS.md.",
@@ -606,7 +592,6 @@ const devinHook = (nativeName: string): HookEventCapability => ({
 });
 
 const DEVIN: HarnessCapabilities = {
-  displayName: "Devin CLI",
   features: {
     agent: { note: "Emitted as a plugin custom subagent.", tier: "support" },
     asset: { tier: "support" },
@@ -649,7 +634,6 @@ const kimiHook = (
 });
 
 const KIMI: HarnessCapabilities = {
-  displayName: "Kimi Code CLI",
   features: {
     agent: {
       note: "Plugin manifests do not load custom-agent directories; emitted as invocable specialist skills.",
@@ -701,7 +685,6 @@ const qoderHook = (
 });
 
 const QODER: HarnessCapabilities = {
-  displayName: "Qoder CLI",
   features: {
     agent: { note: "Emitted as a project custom agent.", tier: "support" },
     asset: { tier: "support" },
@@ -730,7 +713,6 @@ const QODER: HarnessCapabilities = {
 
 const KILO: HarnessCapabilities = {
   ...OPENCODE,
-  displayName: "Kilo Code CLI",
   harness: "kilo",
 };
 
@@ -745,7 +727,6 @@ const mastraHook = (
 });
 
 const MASTRACODE: HarnessCapabilities = {
-  displayName: "MastraCode",
   features: {
     agent: {
       note: "Custom subagents require programmatic createMastraCode() configuration; emitted as specialist skills.",
@@ -788,7 +769,6 @@ const grokHook = (
 });
 
 const GROK: HarnessCapabilities = {
-  displayName: "Grok CLI",
   features: {
     agent: { note: "Emitted as a plugin subagent profile.", tier: "support" },
     asset: { tier: "support" },
@@ -835,7 +815,6 @@ const antigravityHook = (nativeName: string): HookEventCapability => ({
 });
 
 const ANTIGRAVITY: HarnessCapabilities = {
-  displayName: "Antigravity CLI",
   features: {
     agent: {
       note: "Emitted into the workspace custom-agent directory alongside the plugin.",
@@ -869,7 +848,6 @@ const ANTIGRAVITY: HarnessCapabilities = {
 };
 
 const MAKI: HarnessCapabilities = {
-  displayName: "Maki",
   features: {
     agent: {
       note: "Codegen'd as a delegation tool backed by maki.agent.session().",
@@ -921,7 +899,6 @@ const MAKI: HarnessCapabilities = {
 };
 
 const HERDR: HarnessCapabilities = {
-  displayName: "Herdr",
   features: {
     agent: {
       note: "Herdr orchestrates agent panes but does not consume reusable subagent definitions; emitted as a readable action.",

@@ -59,8 +59,8 @@ These are emitted natively per target:
 
 Custom tools (`tools.ts`) carry a real `execute` function. Because a live function can't be serialized into a config file, Soubi:
 
-1. copies your `tools` module verbatim into the target (rewiring its `soubi` import to a tiny local identity shim so it's self-contained),
-2. generates `mcp/tools-server.mjs`, a small MCP stdio server that imports the module and dispatches `tools/call` to your `execute`,
+1. bundles the module and its imports into a self-contained `mcp/tools.mjs`,
+2. generates `mcp/tools-server.mjs`, a small Node MCP stdio server that imports the bundle and dispatches `tools/call` to your `execute`,
 3. registers that server in the target's MCP config as `<plugin-id>-tools`.
 
 MCP-capable harnesses launch that generated server. Pi, OMP, and Amp register tools through generated TypeScript extensions/plugins; Hermes uses its native Python plugin API, and Maki uses its native Lua plugin API. Herdr explicitly drops model-callable tools because its actions are user-invoked multiplexer controls. Run a tool locally to test:
@@ -71,7 +71,7 @@ pnpm soubi tools ./my-plugin --call diff-stats --args '{"base":"main"}'
 
 ### Keep `execute` portable
 
-The generated server runs under `npx tsx`, so restrict `execute` to Node built-ins (e.g. `node:child_process`) rather than harness-specific globals. That keeps the copied module runnable everywhere without a bundler.
+The generated server runs directly with the installed Node runtime. Package imports are bundled at build time, but harness-specific globals are not portable; prefer Node APIs and ordinary package dependencies.
 
 ## Install-time merge
 

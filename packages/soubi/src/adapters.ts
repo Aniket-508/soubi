@@ -20,62 +20,78 @@ import { opencodeAdapter } from "./adapters/opencode/index.js";
 import { piAdapter } from "./adapters/pi/index.js";
 import { qoderAdapter } from "./adapters/qoder/index.js";
 import { windsurfAdapter } from "./adapters/windsurf/index.js";
-import type { HarnessAdapter, HarnessId } from "./core/index.js";
+import { CAPABILITIES } from "./core/capabilities.js";
+import type { HarnessCapabilities } from "./core/capabilities.js";
+import type { HarnessAdapter, HarnessId } from "./core/types.js";
 
-export const ADAPTERS: HarnessAdapter[] = [
-  claudeAdapter,
-  codexAdapter,
-  geminiAdapter,
-  opencodeAdapter,
-  cursorAdapter,
-  copilotAdapter,
-  windsurfAdapter,
-  piAdapter,
-  hermesAdapter,
-  kiroAdapter,
-  ampAdapter,
-  droidAdapter,
-  ompAdapter,
-  devinAdapter,
-  kimiAdapter,
-  qoderAdapter,
-  kiloAdapter,
-  mastracodeAdapter,
-  grokAdapter,
-  antigravityAdapter,
-  makiAdapter,
-  herdrAdapter,
+export interface HarnessDefinition {
+  adapter: HarnessAdapter;
+  capabilities: HarnessCapabilities;
+  id: HarnessId;
+  installDir: string;
+  jsonMergeContainers: Readonly<Record<string, string>>;
+}
+
+const defineHarness = (
+  adapter: HarnessAdapter,
+  installDir: string,
+  jsonMergeContainers: Readonly<Record<string, string>> = {}
+): HarnessDefinition => {
+  const capabilities = CAPABILITIES[adapter.id];
+  if (capabilities.harness !== adapter.id) {
+    throw new Error(`inconsistent built-in harness definition: ${adapter.id}`);
+  }
+  return {
+    adapter,
+    capabilities,
+    id: adapter.id,
+    installDir,
+    jsonMergeContainers,
+  };
+};
+
+export const HARNESS_DEFINITIONS: readonly HarnessDefinition[] = [
+  defineHarness(claudeAdapter, ".claude", { ".mcp.json": "mcpServers" }),
+  defineHarness(codexAdapter, ".codex", { ".mcp.json": "mcpServers" }),
+  defineHarness(geminiAdapter, ".gemini"),
+  defineHarness(opencodeAdapter, ".opencode", { "opencode.json": "mcp" }),
+  defineHarness(cursorAdapter, ".", {
+    ".cursor/mcp.json": "mcpServers",
+    "mcp.json": "mcpServers",
+  }),
+  defineHarness(copilotAdapter, "."),
+  defineHarness(windsurfAdapter, "."),
+  defineHarness(piAdapter, ".pi"),
+  defineHarness(hermesAdapter, "."),
+  defineHarness(kiroAdapter, ".", {
+    ".kiro/settings/mcp.json": "mcpServers",
+  }),
+  defineHarness(ampAdapter, ".", {
+    ".amp/settings.json": "amp.mcpServers",
+  }),
+  defineHarness(droidAdapter, ".factory", { "mcp.json": "mcpServers" }),
+  defineHarness(ompAdapter, ".omp"),
+  defineHarness(devinAdapter, "."),
+  defineHarness(kimiAdapter, "."),
+  defineHarness(qoderAdapter, ".", { ".mcp.json": "mcpServers" }),
+  defineHarness(kiloAdapter, ".", { "kilo.json": "mcp" }),
+  defineHarness(mastracodeAdapter, ".", {
+    ".mastracode/mcp.json": "mcpServers",
+  }),
+  defineHarness(grokAdapter, "."),
+  defineHarness(antigravityAdapter, "."),
+  defineHarness(makiAdapter, ".config/maki"),
+  defineHarness(herdrAdapter, "."),
 ];
 
-export const ADAPTER_BY_ID: Record<HarnessId, HarnessAdapter> =
-  Object.fromEntries(ADAPTERS.map((a) => [a.id, a])) as Record<
-    HarnessId,
-    HarnessAdapter
-  >;
+export const ADAPTERS: HarnessAdapter[] = HARNESS_DEFINITIONS.map(
+  ({ adapter }) => adapter
+);
 
-export const INSTALL_DIRS: Record<HarnessId, string> = {
-  amp: ".",
-  antigravity: ".",
-  claude: ".claude",
-  codex: ".codex",
-  // These adapters emit complete repository-relative paths spanning the root
-  // and multiple top-level directories, so their selected install root is ".".
-  copilot: ".",
-  cursor: ".",
-  devin: ".",
-  droid: ".factory",
-  gemini: ".gemini",
-  grok: ".",
-  herdr: ".",
-  hermes: ".",
-  kilo: ".",
-  kimi: ".",
-  kiro: ".",
-  maki: ".config/maki",
-  mastracode: ".",
-  omp: ".omp",
-  opencode: ".opencode",
-  pi: ".pi",
-  qoder: ".",
-  windsurf: ".",
-};
+export const ADAPTER_BY_ID = Object.fromEntries(
+  HARNESS_DEFINITIONS.map(({ adapter, id }) => [id, adapter])
+) as Record<HarnessId, HarnessAdapter>;
+
+export const HARNESS_BY_ID = Object.fromEntries(
+  HARNESS_DEFINITIONS.map((definition) => [definition.id, definition])
+) as Record<HarnessId, HarnessDefinition>;

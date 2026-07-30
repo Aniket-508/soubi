@@ -41,11 +41,11 @@ The compiler preserves these guarantees:
 ## How it fits together
 
 ```text
-plugin folder ─► router ─► PortablePlugin ─► compiler ─► adapter.emit() ─► .soubi-out/<harness>/
-  (on disk)     (scan)      (one object)    (per target)  (per harness)      (native artifacts)
+plugin folder ─► discovery manifest ─► PortablePlugin ─► compiler ─► harness descriptor ─► native artifacts
+  (on disk)       (diagnostics)          (one model)    (invariants)      (capabilities + emit)
 ```
 
-A plugin folder is scanned by convention into a single `PortablePlugin` object. The compiler runs that object through each requested harness adapter, collecting warnings and exclusions along the way.
+A plugin folder is classified without importing authored modules. The loader then normalizes valid sources into one `PortablePlugin`; the compiler validates every requested harness output and collects warnings and exclusions.
 
 ## Next steps
 

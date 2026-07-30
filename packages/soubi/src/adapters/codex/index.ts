@@ -38,7 +38,7 @@ interface Ctx {
 const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
   const hasMcp =
     plugin.mcpServers.length > 0 ||
-    (plugin.tools.length > 0 && Boolean(plugin.toolsModule));
+    (plugin.tools.length > 0 && Boolean(plugin.toolBundle));
   ctx.files.push({
     contents: json({
       author: plugin.config.author,

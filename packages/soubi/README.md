@@ -16,8 +16,7 @@ The CLI and authoring helpers are included in this one package:
 
 ```ts
 import { defineConfig, defineSkill } from "soubi";
-import { compile } from "soubi/compiler";
-import { claudeAdapter } from "soubi/adapters";
+import { compileProject } from "soubi/compiler";
 ```
 
 Add Soubi to an existing project without replacing its files or scripts:

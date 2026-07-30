@@ -8,7 +8,7 @@ import {
   installPlugin,
   listInstalled,
   uninstallPlugin,
-} from "../src/install.js";
+} from "../../src/install/index.js";
 
 interface McpFile {
   "amp.mcpServers"?: Record<string, { command?: string }>;

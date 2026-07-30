@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { initPlugin } from "../src/init.js";
-import { scaffoldHarness } from "../src/scaffold.js";
+import { initPlugin } from "../../src/init.js";
+import { scaffoldHarness } from "../../src/scaffold.js";
 
 test("init creates a runnable Soubi plugin without installing when requested", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soubi-init-"));

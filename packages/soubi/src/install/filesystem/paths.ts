@@ -5,7 +5,7 @@ import {
   isPathInside,
   normalizeArtifactPath,
   resolveContainedPath,
-} from "./core/paths.js";
+} from "../../core/paths.js";
 
 const pathError = (root: string, value: string, detail: string): Error =>
   new Error(

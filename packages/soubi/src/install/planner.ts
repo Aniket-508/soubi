@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-dynamic-delete, @typescript-eslint/no-non-null-assertion, complexity, import/consistent-type-specifier-style, no-await-in-loop, prefer-destructuring, sort-keys, unicorn/no-array-sort, unicorn/no-await-expression-member, unicorn/no-useless-undefined, unicorn/prefer-structured-clone */
-import { promises as fs } from "node:fs";
 import path from "node:path";
 
-import type { HarnessId, OutputFile } from "./core/index.js";
-import { normalizeArtifactPath } from "./core/paths.js";
+import { HARNESS_BY_ID } from "../adapters.js";
+import type { HarnessId, OutputFile } from "../core/index.js";
+import { normalizeArtifactPath } from "../core/paths.js";
+import { resolveSafeDirectory, resolveSafePath } from "./filesystem/paths.js";
 import {
   findOtherArtifactOwners,
   findOtherJsonOwners,
@@ -15,8 +16,7 @@ import {
   removeManagedBlock,
   sha256,
   spliceManagedBlock,
-  validateManifest,
-} from "./install-ownership.js";
+} from "./manifest/ownership.js";
 import type {
   InstalledTargetV2,
   LegacyTargetV1,
@@ -26,106 +26,51 @@ import type {
   OwnedJsonContainer,
   OwnedJsonValue,
   OwnedTargetV2,
-} from "./install-ownership.js";
+} from "./manifest/ownership.js";
 import {
-  expectedFileState,
+  manifestBytes,
+  parseJsonObject,
+  readFileIfPresent as readFile,
+  readManifest,
+  readManifestState,
+} from "./manifest/store.js";
+import {
+  addPlanningOwner,
+  addTargetOwnership,
+  applyPlanVirtually,
+  createVirtualFiles,
+  emptyClaimedOwnership,
+  maskPriorOwnership,
+  planningManifestFor,
+  virtualMutations,
+} from "./planning/state.js";
+import type { ReadCurrent } from "./planning/state.js";
+import {
   runInstallTransaction,
   withInstallLock,
-} from "./install-transaction.js";
+} from "./transaction/engine.js";
 import type {
-  ExpectedFileState,
-  TransactionMutation,
-} from "./install-transaction.js";
-import { resolveSafeDirectory, resolveSafePath } from "./path-safety.js";
+  InstallSummary,
+  InstallTargetInput,
+  UninstallSummary,
+} from "./types.js";
 
-const MANIFEST_REL = ".soubi/manifest.json";
-
-const MERGEABLE: Record<string, string> = {
-  ".amp/settings.json": "amp.mcpServers",
-  ".cursor/mcp.json": "mcpServers",
-  ".kiro/settings/mcp.json": "mcpServers",
-  ".mastracode/mcp.json": "mcpServers",
-  ".mcp.json": "mcpServers",
-  "kilo.json": "mcp",
-  "mcp.json": "mcpServers",
-  "opencode.json": "mcp",
-};
+export type {
+  InstallSummary,
+  InstallTargetInput,
+  UninstallSummary,
+} from "./types.js";
 
 const normalize = normalizeArtifactPath;
 
+const mergeContainerFor = (
+  harness: HarnessId,
+  artifactPath: string
+): string | undefined =>
+  HARNESS_BY_ID[harness].jsonMergeContainers[artifactPath];
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-
-const parseJsonObject = (
-  file: string,
-  contents: string | Buffer
-): Record<string, unknown> => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(contents.toString());
-  } catch (error) {
-    throw new Error(
-      `cannot parse JSON at ${file}: ${(error as Error).message}`,
-      { cause: error }
-    );
-  }
-  if (!isRecord(parsed)) {
-    throw invalidInstallState(file, "expected a JSON object");
-  }
-  return parsed;
-};
-
-const readFile = async (file: string): Promise<Buffer | null> => {
-  try {
-    return await fs.readFile(file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return null;
-    }
-    throw new Error(`cannot read ${file}: ${(error as Error).message}`, {
-      cause: error,
-    });
-  }
-};
-
-type ReadCurrent = (file: string) => Promise<Buffer | null>;
-
-interface ReadManifestState {
-  contents: Buffer | null;
-  expected: ExpectedFileState;
-  manifest: ManifestV2;
-}
-
-const readManifestState = async (base: string): Promise<ReadManifestState> => {
-  const file = await resolveSafePath(base, MANIFEST_REL);
-  const raw = await readFile(file);
-  if (raw === null) {
-    return {
-      contents: null,
-      expected: expectedFileState(null),
-      manifest: { version: 2, plugins: {} },
-    };
-  }
-  let mode: number;
-  try {
-    mode = (await fs.stat(file)).mode % 0o1000;
-  } catch (error) {
-    throw new Error(`cannot inspect ${file}: ${(error as Error).message}`, {
-      cause: error,
-    });
-  }
-  return {
-    contents: raw,
-    expected: expectedFileState(raw, mode),
-    manifest: validateManifest(file, parseJsonObject(file, raw)),
-  };
-};
-
-const readManifest = async (base: string): Promise<ManifestV2> =>
-  (await readManifestState(base)).manifest;
-
-const manifestBytes = (manifest: ManifestV2): Buffer =>
-  Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
 
 const containerOf = (
   file: string,
@@ -223,22 +168,6 @@ const validateStoredTarget = async (
         ];
   await ensureTargetPaths(base, target, paths);
 };
-
-export interface InstallTargetInput {
-  harness: HarnessId;
-  displayName: string;
-  dir: string;
-  files: OutputFile[];
-}
-
-export interface InstallSummary {
-  harness: HarnessId;
-  displayName: string;
-  dir: string;
-  written: number;
-  merged: number;
-  removed: number;
-}
 
 interface Write {
   file: string;
@@ -754,7 +683,7 @@ const planTarget = async (
 
   for (const file of input.files) {
     const rel = normalize(file.path);
-    const container = MERGEABLE[rel];
+    const container = mergeContainerFor(input.harness, rel);
     if (container) {
       const planned = await planJson(
         manifest,
@@ -1158,7 +1087,7 @@ const validateBatch = async (
       }
       targetFiles.add(full);
       addClaim(claims.files, full, targetIndex);
-      const container = MERGEABLE[rel];
+      const container = mergeContainerFor(target.harness, rel);
       let intent: BatchIntent;
       if (
         typeof file.contents === "string" &&
@@ -1419,207 +1348,6 @@ const validateBatch = async (
   return claims;
 };
 
-interface ClaimedOwnership {
-  artifacts: Set<string>;
-  files: Set<string>;
-  jsonTopLevel: Set<string>;
-  jsonValues: Set<string>;
-}
-
-const emptyClaimedOwnership = (): ClaimedOwnership => ({
-  artifacts: new Set(),
-  files: new Set(),
-  jsonTopLevel: new Set(),
-  jsonValues: new Set(),
-});
-
-const addTargetOwnership = async (
-  claimed: ClaimedOwnership,
-  target: OwnedTargetV2
-): Promise<void> => {
-  for (const artifact of target.artifacts) {
-    const full = await resolveSafePath(target.dir, artifact.path);
-    claimed.artifacts.add(full);
-    claimed.files.add(full);
-  }
-  for (const entry of target.json) {
-    const full = await resolveSafePath(target.dir, entry.file);
-    claimed.files.add(full);
-    for (const value of entry.values) {
-      claimed.jsonValues.add(claimKey(full, entry.container, value.key));
-    }
-    for (const value of entry.topLevel) {
-      claimed.jsonTopLevel.add(claimKey(full, value.key));
-    }
-  }
-};
-
-const maskPriorOwnership = async (
-  prior: InstalledTargetV2 | undefined,
-  claimed: ClaimedOwnership
-): Promise<InstalledTargetV2 | undefined> => {
-  if (!prior || prior.format === "legacy-v1") {
-    return prior;
-  }
-  const artifacts: OwnedArtifact[] = [];
-  for (const artifact of prior.artifacts) {
-    const full = await resolveSafePath(prior.dir, artifact.path);
-    if (!claimed.files.has(full)) {
-      artifacts.push(artifact);
-    }
-  }
-  const json: OwnedJsonContainer[] = [];
-  for (const entry of prior.json) {
-    const full = await resolveSafePath(prior.dir, entry.file);
-    if (claimed.artifacts.has(full)) {
-      continue;
-    }
-    json.push({
-      ...entry,
-      topLevel: entry.topLevel.filter(
-        (value) => !claimed.jsonTopLevel.has(claimKey(full, value.key))
-      ),
-      values: entry.values.filter(
-        (value) =>
-          !claimed.jsonValues.has(claimKey(full, entry.container, value.key))
-      ),
-    });
-  }
-  return { ...prior, artifacts, json };
-};
-
-interface VirtualFiles {
-  current: Map<string, Buffer | null>;
-  initial: Map<string, Buffer | null>;
-  initialModes: Map<string, number>;
-  modes: Map<string, 0o644 | 0o755>;
-  touched: Set<string>;
-}
-
-const createVirtualFiles = (): {
-  files: VirtualFiles;
-  readCurrent: ReadCurrent;
-} => {
-  const files: VirtualFiles = {
-    current: new Map(),
-    initial: new Map(),
-    initialModes: new Map(),
-    modes: new Map(),
-    touched: new Set(),
-  };
-  const readCurrent: ReadCurrent = async (file) => {
-    if (!files.current.has(file)) {
-      const contents = await readFile(file);
-      files.initial.set(file, contents);
-      files.current.set(file, contents);
-      if (contents !== null) {
-        const state = await fs.stat(file);
-        files.initialModes.set(file, state.mode % 0o1000);
-      }
-    }
-    return files.current.get(file) ?? null;
-  };
-  return { files, readCurrent };
-};
-
-const applyPlanVirtually = async (
-  plan: { deletes: string[]; writes: Write[] },
-  files: VirtualFiles,
-  readCurrent: ReadCurrent
-): Promise<void> => {
-  for (const write of plan.writes) {
-    await readCurrent(write.file);
-    files.current.set(write.file, Buffer.from(write.contents));
-    files.touched.add(write.file);
-    if (write.mode !== undefined) {
-      files.modes.set(write.file, write.mode);
-    }
-  }
-  for (const file of plan.deletes) {
-    await readCurrent(file);
-    files.current.set(file, null);
-    files.touched.add(file);
-    files.modes.delete(file);
-  }
-};
-
-const virtualMutations = (
-  base: string,
-  files: VirtualFiles
-): TransactionMutation[] => {
-  const mutations: TransactionMutation[] = [];
-  for (const file of files.touched) {
-    const initial = files.initial.get(file) ?? null;
-    const current = files.current.get(file) ?? null;
-    const initialMode = files.initialModes.get(file);
-    const finalMode = files.modes.get(file) ?? initialMode ?? 0o644;
-    const logicalPath = path
-      .relative(path.resolve(base), path.resolve(file))
-      .split(path.sep)
-      .join("/");
-    if (current === null) {
-      if (initial !== null) {
-        mutations.push({
-          absolutePath: file,
-          after: null,
-          expected: expectedFileState(initial, initialMode),
-          logicalPath,
-        });
-      }
-      continue;
-    }
-    if (
-      initial === null ||
-      !initial.equals(current) ||
-      initialMode !== finalMode
-    ) {
-      mutations.push({
-        absolutePath: file,
-        after: { contents: current, mode: finalMode },
-        expected: expectedFileState(initial, initialMode),
-        logicalPath,
-      });
-    }
-  }
-  return mutations.toSorted((left, right) =>
-    left.logicalPath.localeCompare(right.logicalPath)
-  );
-};
-
-const planningManifestFor = (
-  manifest: ManifestV2,
-  pluginId: string,
-  selected: Set<HarnessId>
-): ManifestV2 => {
-  const plugins = Object.fromEntries(
-    Object.entries(manifest.plugins).filter(([id]) => id !== pluginId)
-  );
-  const siblings =
-    manifest.plugins[pluginId]?.targets.filter(
-      (target) => !selected.has(target.harness)
-    ) ?? [];
-  if (siblings.length > 0) {
-    let alias = `${pluginId}#soubi-siblings`;
-    while (plugins[alias] !== undefined) {
-      alias = `${alias}#`;
-    }
-    plugins[alias] = { targets: siblings };
-  }
-  return { plugins, version: 2 };
-};
-
-const addPlanningOwner = (
-  manifest: ManifestV2,
-  target: OwnedTargetV2,
-  index: number
-): void => {
-  let alias = `#soubi-batch-${index}`;
-  while (manifest.plugins[alias] !== undefined) {
-    alias = `${alias}#`;
-  }
-  manifest.plugins[alias] = { targets: [target] };
-};
-
 const installPluginUnlocked = async (
   base: string,
   pluginId: string,
@@ -1717,13 +1445,6 @@ export const installPlugin = (
   targets: InstallTargetInput[]
 ): Promise<InstallSummary[]> =>
   withInstallLock(base, () => installPluginUnlocked(base, pluginId, targets));
-
-export interface UninstallSummary {
-  harness: HarnessId;
-  dir: string;
-  removed: number;
-  preserved: number;
-}
 
 interface UninstallPlan {
   target: OwnedTargetV2;

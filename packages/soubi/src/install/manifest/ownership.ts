@@ -2,9 +2,9 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import { managedInstructionMarkers } from "./core/emission.js";
-import type { HarnessId } from "./core/index.js";
-import { normalizeArtifactPath } from "./core/paths.js";
+import { managedInstructionMarkers } from "../../core/emission.js";
+import type { HarnessId } from "../../core/index.js";
+import { normalizeArtifactPath } from "../../core/paths.js";
 
 export type Origin = "plugin" | "preexisting";
 

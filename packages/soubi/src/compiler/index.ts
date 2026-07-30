@@ -28,6 +28,21 @@ export interface CompileOptions {
   only?: HarnessId[];
 }
 
+const normalizeOutputFiles = (files: OutputFile[]): OutputFile[] => {
+  const normalized = files.map((file) => ({
+    ...file,
+    path: normalizeArtifactPath(file.path),
+  }));
+  const paths = new Set<string>();
+  for (const file of normalized) {
+    if (paths.has(file.path)) {
+      throw new Error(`adapter emitted duplicate artifact path "${file.path}"`);
+    }
+    paths.add(file.path);
+  }
+  return normalized;
+};
+
 const resolveHarnesses = (
   plugin: PortablePlugin,
   adapters: HarnessAdapter[],
@@ -62,10 +77,7 @@ export const compile = (
       result = adapter.emit(plugin);
       result = {
         ...result,
-        files: result.files.map((file) => ({
-          ...file,
-          path: normalizeArtifactPath(file.path),
-        })),
+        files: normalizeOutputFiles(result.files),
       };
     } catch (error) {
       const failure: BuildFailure = {
