@@ -1,0 +1,167 @@
+---
+title: Adapter index
+description: Native output formats and translation rules for every harness Soubi supports.
+icon: Blocks
+---
+
+import { AdapterIcon } from "@/components/adapter-icon";
+
+An adapter turns the portable plugin model into the files one harness already knows how to load. These pages document the final paths, the translations Soubi performs, and the features that do not map cleanly.
+
+Use the [compatibility tables](/docs/harnesses) when you need to compare harnesses. Use an adapter page when you need to inspect one target in detail.
+
+<Cards>
+  <Card
+    icon={<AdapterIcon id="claude" />}
+    title="Claude Code"
+    href="/docs/adapters/claude"
+  >
+    Plugin manifest, skills, agents, commands, hooks, and MCP.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="codex" />}
+    title="Codex CLI"
+    href="/docs/adapters/codex"
+  >
+    Codex plugin metadata, Agent Skills, TOML agents, prompts, and hooks.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="gemini" />}
+    title="Gemini CLI"
+    href="/docs/adapters/gemini"
+  >
+    A Gemini extension with commands, agents, hooks, and MCP servers.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="opencode" />}
+    title="OpenCode"
+    href="/docs/adapters/opencode"
+  >
+    Native Markdown surfaces plus a generated TypeScript plugin.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="cursor" />}
+    title="Cursor"
+    href="/docs/adapters/cursor"
+  >
+    Project instructions, commands, MCP, generated tools, and explicit drops.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="copilot" />}
+    title="GitHub Copilot"
+    href="/docs/adapters/copilot"
+  >
+    Skills, prompt files, custom agents, hooks, and VS Code MCP config.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="windsurf" />}
+    title="Windsurf"
+    href="/docs/adapters/windsurf"
+  >
+    AGENTS.md, Agent Skills, workflows, and global MCP config.
+  </Card>
+  <Card icon={<AdapterIcon id="pi" />} title="Pi" href="/docs/adapters/pi">
+    A Pi package with prompt templates and a generated extension.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="hermes" />}
+    title="Hermes Agent"
+    href="/docs/adapters/hermes"
+  >
+    A Python plugin with bundled skills, commands, hooks, and tools.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="kiro" />}
+    title="Kiro CLI"
+    href="/docs/adapters/kiro"
+  >
+    Steering, skills, prompts, agents, v1 hooks, and MCP settings.
+  </Card>
+  <Card icon={<AdapterIcon id="amp" />} title="Amp" href="/docs/adapters/amp">
+    Agent Skills and a generated Amp TypeScript plugin.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="droid" />}
+    title="Factory Droid"
+    href="/docs/adapters/droid"
+  >
+    A complete Factory plugin bundle with skills, commands, droids, and hooks.
+  </Card>
+  <Card icon={<AdapterIcon id="omp" />} title="OMP" href="/docs/adapters/omp">
+    An OMP package with prompts, skills, tools, and lifecycle callbacks.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="devin" />}
+    title="Devin CLI"
+    href="/docs/adapters/devin"
+  >
+    A Devin plugin with agents, skills, hooks, and MCP.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="kimi" />}
+    title="Kimi Code CLI"
+    href="/docs/adapters/kimi"
+  >
+    One plugin manifest containing commands, hooks, MCP, and skill instructions.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="qoder" />}
+    title="Qoder CLI"
+    href="/docs/adapters/qoder"
+  >
+    Project instructions, skills, commands, agents, hooks, and MCP.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="kilo" />}
+    title="Kilo Code CLI"
+    href="/docs/adapters/kilo"
+  >
+    Kilo-native paths backed by its OpenCode-compatible plugin contract.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="mastracode" />}
+    title="MastraCode"
+    href="/docs/adapters/mastracode"
+  >
+    Project skills, commands, hooks, MCP, and specialist-agent fallbacks.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="grok" />}
+    title="Grok CLI"
+    href="/docs/adapters/grok"
+  >
+    A Grok plugin with skills, agents, hooks, and MCP.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="antigravity" />}
+    title="Antigravity CLI"
+    href="/docs/adapters/antigravity"
+  >
+    Plugin rules, skills, hooks, MCP, and workspace agents.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="maki" />}
+    title="Maki"
+    href="/docs/adapters/maki"
+  >
+    A generated Lua plugin and native Maki MCP configuration.
+  </Card>
+  <Card
+    icon={<AdapterIcon id="herdr" />}
+    title="Herdr"
+    href="/docs/adapters/herdr"
+  >
+    Multiplexer actions for readable plugin content, with explicit runtime
+    drops.
+  </Card>
+</Cards>
+
+## Build one adapter
+
+Pass a comma-separated list to any build, check, install, or dev command:
+
+```bash
+pnpm soubi build ./my-plugin --harness claude,codex
+```
+
+The output lands under `.soubi-out/<harness>/`. Paths shown on the adapter pages are relative to that harness directory.

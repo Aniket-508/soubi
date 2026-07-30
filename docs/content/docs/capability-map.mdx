@@ -1,11 +1,10 @@
 ---
 title: Capability map
-description: The structured, data-driven description of what every harness can and can't represent — the single source of truth Soubi compiles against.
+description: The source of truth for feature and hook support across every adapter.
+icon: Grid3X3
 ---
 
-The **capability map** is the heart of Soubi. It declares, as structured data, what each harness can represent. Adapters consult it instead of hard-coding assumptions, and teaching Soubi about a harness change is usually a one-line edit to a cell rather than an adapter rewrite.
-
-It lives in `packages/soubi/src/core/capabilities.ts`.
+`packages/soubi/src/core/capabilities.ts` records what each harness can represent. The compiler reads this data before an adapter emits files, so unsupported behavior is reported consistently instead of being hidden inside adapter branches.
 
 ## Feature capabilities
 
@@ -33,7 +32,7 @@ Portable feature kinds are: `instructions`, `skill`, `command`, `agent`, `hook`,
 
 ## Hook capabilities
 
-Hooks need finer granularity, so each harness maps the **canonical event vocabulary** (a superset modeled on Claude Code's surface) onto its own native event names, with three extra dimensions:
+Hooks need finer granularity. Each harness maps Soubi's canonical events to native event names and records flow control and executable handler types:
 
 ```ts
 PreToolUse: {
@@ -44,9 +43,9 @@ PreToolUse: {
 }
 ```
 
-### The "third state": `observe-only`
+### Observe-only events
 
-Some events fire but ignore flow-control fields (`continue` / `decision`) — they can observe, but not block or modify. Gemini CLI's pre-compaction and post-stream-chunk hooks are the documented examples. This is modeled explicitly rather than collapsed into supported/unsupported:
+Some events fire but ignore flow-control fields such as `continue` and `decision`. Gemini CLI's pre-compaction and post-stream-chunk hooks can observe work but cannot block it, so the map records them as `observe-only`:
 
 ```ts
 PreCompact: {
@@ -60,14 +59,13 @@ PreCompact: {
 
 ### Handler-type granularity
 
-Event support is not the same as handler support. Codex CLI runs `command` handlers but parses-then-skips `prompt`- and `agent`-type handlers. The map encodes `handlerTypes` per event, and `resolveHookTier()` demotes a supported event to `degrade` when the specific handler type isn't executable there — so a prompt handler on Codex folds into instructions and warns, instead of appearing to work.
+Event support is not the same as handler support. Codex CLI runs `command` handlers but skips `prompt` and `agent` handlers. `resolveHookTier()` changes the result to `degrade` when the event exists but the selected handler type cannot execute.
 
 ## Inspecting the matrix
 
-`capabilityMatrix()` returns a flat, inspectable view — one row per `(feature × harness × tier)` — useful for tooling and audits.
+`capabilityMatrix()` returns one row per feature and harness. The CLI uses the same data when it prints compatibility diagnostics.
 
-<Callout type="warn" title="Capability data is a snapshot">
-  Harness surfaces — especially hooks — change frequently. The shipped values
-  are a "verified-as-of" seed. Because the map is the single source of truth,
-  reconfirming against official docs is localized to this one file.
+<Callout type="warn" title="Check hook behavior before relying on it">
+  Harness hook APIs change more often than their file formats. Run `soubi check`
+  for the exact plugin and targets you plan to ship.
 </Callout>

@@ -13,6 +13,7 @@
     "authoring",
     "mcp-and-tools",
     "harnesses",
+    "adapters",
     "cli",
     "---Extending---",
     "porting",

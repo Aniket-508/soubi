@@ -1,0 +1,33 @@
+---
+title: Factory Droid
+description: A complete Factory Droid plugin bundle generated from a Soubi plugin.
+icon: "adapter:droid"
+---
+
+Factory Droid receives a self-contained plugin bundle. Skills, commands, custom droids, hooks, MCP servers, generated tools, and assets remain inside that bundle.
+
+## Native output
+
+```text
+.factory-plugin/plugin.json
+skills/<name>/SKILL.md
+commands/<name>.md
+droids/<name>.md
+hooks/hooks.json
+mcp.json
+```
+
+## Translation details
+
+- Commands become Droid slash commands.
+- Agent definitions become custom droids.
+- Always-on instructions become a plugin skill because Droid does not expose an equivalent plugin-root instruction file.
+- Tools run through a generated MCP stdio server registered in `mcp.json`.
+
+## Build this target
+
+```bash
+pnpm soubi build ./my-plugin --harness droid
+```
+
+The instruction-to-skill conversion is reported as a degradation; the remaining top-level features are native or lossless generated output.

@@ -1,0 +1,32 @@
+---
+title: Cursor
+description: Cursor project instructions, commands, MCP configuration, tools, and explicit feature gaps.
+icon: "adapter:cursor"
+---
+
+Cursor has native project instructions, commands, and MCP configuration, but it does not expose portable equivalents for every plugin primitive. Soubi writes the supported files and reports the rest.
+
+## Native output
+
+```text
+AGENTS.md
+.cursor/commands/<name>.md
+.cursor/mcp.json
+```
+
+Portable tools are added through a generated MCP stdio server registered in `.cursor/mcp.json`.
+
+## Translation details
+
+- Skills are dropped because Cursor has no Agent Skills-compatible plugin surface.
+- Subagent definitions are dropped because there is no portable subagent primitive.
+- Hooks are dropped when Cursor's event model has no safe semantic match.
+- Assets referenced by supported commands and instructions are preserved.
+
+## Build this target
+
+```bash
+pnpm soubi build ./my-plugin --harness cursor
+```
+
+Set `onUnsupported: "fail"` only when a missing skill, agent, or hook should exclude Cursor from the build.

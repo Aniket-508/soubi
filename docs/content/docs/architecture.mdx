@@ -1,6 +1,7 @@
 ---
 title: Architecture
 description: How the single Soubi package is organized and how a PortablePlugin flows from disk to native artifacts.
+icon: Workflow
 ---
 
 ## The pipeline
@@ -40,8 +41,16 @@ interface HarnessAdapter {
 
 `failures` carry `unsupported-hard` exclusions; their presence excludes the target. `warnings` carry `drop` / `degrade` diagnostics and never block.
 
-## Codegen vs. static files
+## Generated code
 
-Most adapters emit static files. **OpenCode**, **Pi**, and **Amp** codegen TypeScript plugin or extension modules, while **Hermes** codegens a Python plugin. A portable `PreToolUse` command hook becomes `tool.execute.before`, `tool_call`, `tool.call`, or `pre_tool_call` on those targets. This structural difference is a first-class emission model.
+Most output is static configuration or Markdown. Soubi generates runtime code when a harness exposes an SDK instead:
+
+- OpenCode and Kilo use TypeScript plugin modules.
+- Pi and OMP use TypeScript extensions.
+- Amp uses a TypeScript plugin.
+- Hermes uses a Python plugin.
+- Maki uses a Lua plugin.
+
+Generated code is written beside the other artifacts and can be inspected before installation.
 
 See [Extending Soubi](/docs/extending) for how to add a new adapter.

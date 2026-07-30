@@ -1,6 +1,7 @@
 ---
 title: Getting started
 description: Create a portable agent plugin with one command, then build it for all twenty-two harnesses.
+icon: Rocket
 ---
 
 ## Quick start
@@ -10,6 +11,7 @@ Create a working plugin with the `soubi` package:
 ```bash
 npx soubi@latest init my-plugin
 cd my-plugin
+npm run check
 npm run build
 ```
 
@@ -35,7 +37,7 @@ Soubi · my-plugin
   Codex CLI        …
   Gemini CLI       …
   ...
-  Summary: 12 built
+  Summary: 22 built
 ```
 
 <Callout title="Adding Soubi to an existing project">
@@ -74,6 +76,8 @@ npm run check
 npx soubi install . --dry-run
 npm run dev
 ```
+
+Run the dry-run before installation to inspect every destination without writing files. Soubi tracks the content it owns, detects conflicts with existing or user-modified files, and removes only unchanged plugin-origin content during uninstall.
 
 Restrict any command to specific harnesses with `--harness`:
 

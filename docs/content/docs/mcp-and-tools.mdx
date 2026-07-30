@@ -1,9 +1,10 @@
 ---
 title: MCP servers & tools
 description: Declare MCP servers once and let Soubi generate the tool glue each harness needs.
+icon: Plug
 ---
 
-Soubi treats MCP as a first-class, portable surface. You declare servers once and author tools as plain functions; the compiler emits the native MCP config each harness expects and, for tools, generates the server that runs them.
+Declare MCP servers once and Soubi writes each harness's native configuration. Portable tools keep their `execute` functions and are exposed through generated server or plugin code.
 
 ## Declaring MCP servers
 
@@ -39,7 +40,7 @@ These are emitted natively per target:
 | GitHub Copilot | `.vscode/mcp.json` (`servers`)                      |
 | Windsurf       | `mcp_config.json` (`mcpServers`)                    |
 | Pi             | dropped with a warning — no native MCP client       |
-| Hermes Agent   | `mcp-servers.yaml` merge fragment for global config |
+| Hermes Agent   | `mcp-config-fragment.yaml` for global config        |
 | Kiro CLI       | `.kiro/settings/mcp.json` (`mcpServers`)            |
 | Amp            | `.amp/settings.json` (`amp.mcpServers`)             |
 | Factory Droid  | plugin-root `mcp.json` (`mcpServers`)               |
@@ -59,7 +60,7 @@ These are emitted natively per target:
 Custom tools (`tools.ts`) carry a real `execute` function. Because a live function can't be serialized into a config file, Soubi:
 
 1. copies your `tools` module verbatim into the target (rewiring its `soubi` import to a tiny local identity shim so it's self-contained),
-2. generates `mcp/tools-server.mjs` — a minimal MCP stdio server (newline- delimited JSON-RPC 2.0) that imports the module and dispatches `tools/call` to your `execute`,
+2. generates `mcp/tools-server.mjs`, a small MCP stdio server that imports the module and dispatches `tools/call` to your `execute`,
 3. registers that server in the target's MCP config as `<plugin-id>-tools`.
 
 MCP-capable harnesses launch that generated server. Pi, OMP, and Amp register tools through generated TypeScript extensions/plugins; Hermes uses its native Python plugin API, and Maki uses its native Lua plugin API. Herdr explicitly drops model-callable tools because its actions are user-invoked multiplexer controls. Run a tool locally to test:

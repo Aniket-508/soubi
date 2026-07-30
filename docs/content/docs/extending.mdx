@@ -1,9 +1,10 @@
 ---
 title: Extending Soubi
-description: Add a new harness adapter in two steps — declare its capabilities, then implement emit().
+description: Add a harness by declaring its capabilities and implementing its emitter.
+icon: Blocks
 ---
 
-Adding a target is **additive** and touches two places: capability data and emission logic.
+Adding a target requires a capability entry, an adapter implementation, and registration with the CLI.
 
 ## Scaffold it in one command
 
@@ -13,7 +14,7 @@ Adding a target is **additive** and touches two places: capability data and emis
 pnpm soubi add-harness myharness --name "My Harness"
 ```
 
-That emits `packages/soubi/src/adapters/myharness/` as a stub adapter. Then follow the two steps below to make it real.
+That creates `packages/soubi/src/adapters/myharness/` with a stub emitter. Complete the capability and emission steps below before registering it.
 
 ## 1. Declare its capabilities (data, in core)
 
