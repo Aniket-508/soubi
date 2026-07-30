@@ -2,11 +2,14 @@ import { docs } from "collections/server";
 import { loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 
+import { resolveAdapterIcon } from "@/components/adapter-icon";
+
 import { docsContentRoute, docsImageRoute, docsRoute } from "./shared";
 
 // See https://fumadocs.dev/docs/headless/source-api for more info
 export const source = loader({
   baseUrl: docsRoute,
+  icon: resolveAdapterIcon,
   plugins: [lucideIconsPlugin()],
   source: docs.toFumadocsSource(),
 });

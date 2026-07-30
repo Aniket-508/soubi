@@ -1,6 +1,7 @@
 ---
 title: CLI reference
 description: init, build, check, install, uninstall, tools, port, add-harness, and dev.
+icon: Terminal
 ---
 
 Run the published CLI with `npx soubi@latest <command>`. Inside a project created by `soubi init`, use the local binary with `npx soubi <command>` or the generated npm scripts.
@@ -32,7 +33,7 @@ Soubi always adds `soubi:build`, `soubi:check`, and `soubi:dev` scripts. In a ne
 
 ## Sources
 
-`build`, `check`, `install`, and `tools` accept a positional **source** (or the `--cwd` flag). A source is one of:
+`build`, `check`, `install`, `uninstall`, and `tools` accept a positional **source** (or the `--cwd` flag). A source is one of:
 
 | Form                    | Resolves to                      |
 | ----------------------- | -------------------------------- |
@@ -47,7 +48,7 @@ Remote sources are fetched into a temp dir with the system `git` / `npm` and cle
 
 | Flag | Applies to | Description |
 | --- | --- | --- |
-| `--cwd <dir>` | all | The plugin root (always local). Defaults to `.`. |
+| `--cwd <dir>` | build/check/install/uninstall/tools/dev | The plugin root (always local). Defaults to `.`. |
 | `--harness <a,b>` | build/check/install/dev | Restrict to specific harnesses. |
 | `--out <dir>` | build, dev | Output root, relative to the plugin dir. Defaults to `.soubi-out`. |
 

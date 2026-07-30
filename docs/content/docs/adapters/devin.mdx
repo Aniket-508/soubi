@@ -1,0 +1,33 @@
+---
+title: Devin CLI
+description: A Devin plugin with instructions, skills, agents, hooks, MCP, and generated tools.
+icon: "adapter:devin"
+---
+
+Devin CLI receives a plugin bundle with native rules, skills, agents, hooks, and MCP configuration. Commands use Devin's plugin skill surface instead of a separate prompt-file type.
+
+## Native output
+
+```text
+.devin-plugin/plugin.json
+AGENTS.md
+skills/<name>/SKILL.md
+agents/<name>.md
+hooks.json
+mcp_config.json
+```
+
+## Translation details
+
+- Always-on instructions become the plugin's `AGENTS.md` rule.
+- Commands become namespaced plugin skills, which Devin exposes as slash commands.
+- Agent definitions remain custom subagents.
+- Tools run through a generated MCP stdio server.
+
+## Build this target
+
+```bash
+pnpm soubi build ./my-plugin --harness devin
+```
+
+The command-to-skill conversion is reported as a degradation. See Devin's [plugin overview](https://docs.devin.ai/cli/extensibility/plugins/overview) for the upstream loading model.

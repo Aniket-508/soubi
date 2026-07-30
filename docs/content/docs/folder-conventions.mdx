@@ -1,9 +1,10 @@
 ---
 title: Folder conventions
-description: The file-system layout Soubi's router understands — drop a file on disk and it's registered, no manual wiring.
+description: The files and directories Soubi recognizes when it scans a plugin.
+icon: FolderTree
 ---
 
-Soubi's router is the "app-router" of the framework. It walks your plugin folder and turns the tree into a single `PortablePlugin` object purely by convention. Dropping `skills/diff-review/SKILL.md` on disk registers a skill, exactly like `app/about/page.tsx` registers a route in Next.js.
+The router scans a plugin directory and returns one `PortablePlugin`. Recognized paths become instructions, skills, commands, agents, hooks, tools, MCP servers, or pass-through assets.
 
 ## The full layout
 
@@ -48,7 +49,7 @@ my-plugin/
 
 ## How TypeScript files are loaded
 
-`commands/`, `agents/`, `hooks/`, and `tools.ts` are loaded with dynamic `import()`, which is why the CLI runs under `tsx`. Each `define*` helper returns a tagged spec object; the router normalizes it — resolving `file()` references, reading asset bytes, and defaulting names from filenames.
+`commands/`, `agents/`, `hooks/`, and `tools.ts` are loaded with dynamic `import()`, which is why the CLI runs under `tsx`. Each `define*` helper returns a tagged spec object. The router resolves `file()` references, reads assets, and defaults names from filenames.
 
 <Callout type="info">
   The router is exposed from the zero-dependency `soubi/core` subpath. It uses a

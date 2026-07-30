@@ -1,0 +1,31 @@
+---
+title: GitHub Copilot
+description: GitHub Copilot skills, prompts, custom agents, hooks, and MCP output.
+icon: "adapter:copilot"
+---
+
+The GitHub Copilot adapter writes repository-scoped Copilot files and VS Code MCP configuration. All top-level Soubi features have native or lossless generated support.
+
+## Native output
+
+```text
+.github/skills/<name>/SKILL.md
+.github/prompts/<name>.prompt.md
+.github/agents/<name>.agent.md
+.github/copilot/hooks.json
+.vscode/mcp.json
+```
+
+## Translation details
+
+- Commands become Copilot prompt files.
+- Agents become Copilot custom agents.
+- Hook event names are converted to Copilot's PascalCase vocabulary.
+- Copilot hooks do not expose a matcher slot, so portable matchers cannot be carried over.
+- Tools run through a generated MCP stdio server.
+
+## Build this target
+
+```bash
+pnpm soubi build ./my-plugin --harness copilot
+```

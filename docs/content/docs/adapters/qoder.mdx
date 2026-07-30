@@ -1,0 +1,34 @@
+---
+title: Qoder CLI
+description: Qoder project instructions, skills, commands, agents, hooks, MCP, and generated tools.
+icon: "adapter:qoder"
+---
+
+Qoder has project-level files for each major Soubi concept. The adapter keeps those files separate and uses Qoder's grouped settings schema for lifecycle hooks.
+
+## Native output
+
+```text
+AGENTS.md
+.qoder/skills/<name>/SKILL.md
+.qoder/commands/<name>.md
+.qoder/agents/<name>.md
+.qoder/settings.json
+.mcp.json
+```
+
+## Translation details
+
+- Instructions remain project guidance in `AGENTS.md`.
+- Skills, commands, and custom agents stay in their dedicated Qoder directories.
+- Hooks are grouped by event in `.qoder/settings.json`.
+- MCP servers use the `mcpServers` wrapper in `.mcp.json`.
+- Tools run through a generated MCP stdio server.
+
+## Build this target
+
+```bash
+pnpm soubi build ./my-plugin --harness qoder
+```
+
+See Qoder's [hook documentation](https://docs.qoder.com/cli/using-cli/hooks) for its event and settings schema.

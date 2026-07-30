@@ -1,6 +1,7 @@
 ---
 title: Fallback tiers
 description: Explicit, per-feature, author-overridable behavior for every harness.
+icon: GitBranch
 ---
 
 Soubi declares one of four dispositions for every **portable feature × harness** pair.
@@ -14,7 +15,7 @@ Soubi declares one of four dispositions for every **portable feature × harness*
 | `drop` | no representation exists | omit the artifact, emit a **warning**, keep building the rest |
 | `unsupported-hard` | feature is load-bearing and can't be faked | **exclude the whole target** with a named **failure** |
 
-The crucial rule, enforced in the compiler:
+The compiler applies failures per target:
 
 <Callout type="info">
   A `drop` or `degrade` never blocks a build. A single `unsupported-hard`
@@ -24,16 +25,16 @@ The crucial rule, enforced in the compiler:
 
 ## Degrade in practice
 
-`degrade` is where most of the interesting work happens. Examples from the shipped adapters:
+Current adapter translations include:
 
-- An unsupported hook event's intent is **folded into the instructions** as manual guidance.
-- An unsupported subagent is **flattened into an instructions section** (Codex has no subagent primitive).
-- A file-pattern-gated reviewer's gate is **folded into the agent's instructions** (no native subagent file-gating on Claude).
-- An observability-only hook is **still emitted**, with a warning that it can observe but not block.
+- Kimi and MastraCode agents become invocable specialist skills.
+- Amp and Maki agents become delegation tools backed by their plugin APIs.
+- Herdr instructions, skills, commands, and agents become readable actions.
+- Gemini observe-only hooks are emitted with a warning that they cannot block.
 
 ## Author override: `onUnsupported`
 
-Only the author knows whether a feature is cosmetic or load-bearing for _their_ plugin. Every skill, hook, and agent accepts an override:
+Every skill, hook, and agent accepts an override for behavior that must not be translated or dropped:
 
 ```ts
 defineHook({
@@ -53,6 +54,4 @@ defineHook({
 
 Use `'fail'` for load-bearing behavior; use `'degrade'` / `'drop'` to soften an otherwise-hard default.
 
-## Why this matters
-
-Without explicit fallback behavior, an unsupported feature can disappear silently or leave a plugin looking installed while behaving incorrectly. Soubi makes the outcome visible and **author-controllable** per feature.
+The build output and `soubi check` report every applied fallback, including the target, feature, and replacement.
