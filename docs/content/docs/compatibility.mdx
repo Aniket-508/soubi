@@ -13,10 +13,10 @@ Use this page to compare targets. The [adapter index](/docs/adapters) has emitte
 | Feature | Claude | Codex | Gemini | OpenCode | Cursor | Copilot | Windsurf | Pi | Hermes | Kiro | Amp | Droid |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | instructions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ |
-| skill | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| skill | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | command | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| agent | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | — | ◐ | ✅ | ◐ | ✅ |
-| hook | ✅ | ✅ | ✅ | ✅¹ | — | ✅ | — | ✅¹ | ✅² | ✅ | ✅¹ | ✅ |
+| agent | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ◐ | ✅ | ◐ | ✅ |
+| hook | ✅ | ✅ | ✅ | ✅¹ | ✅ | ✅ | — | ✅¹ | ✅² | ✅ | ✅¹ | ✅ |
 | MCP | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ | ✅ | ✅ | ✅ |
 | tool | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | asset | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -62,7 +62,7 @@ Custom agents are the least portable feature:
 - Amp and Maki turn agents into delegation tools backed by their runtime APIs.
 - OMP folds the role into instructions.
 - Herdr exposes the definition as a readable action.
-- Cursor, Windsurf, and Pi drop it because there is no safe equivalent.
+- Windsurf and Pi drop it because there is no safe equivalent.
 
 If the agent is load-bearing, set `onUnsupported: "fail"` on that definition. Only incompatible targets are excluded.
 

@@ -1,3 +1,4 @@
+import { replacePluginRoot } from "./emission.js";
 import { isHttpMcpServer } from "./types.js";
 import type { HarnessId, McpServerConfig, PortablePlugin } from "./types.js";
 
@@ -7,6 +8,7 @@ export const TOOL_MODULE_FILE = `${MCP_DIR}/tools.ts`;
 export const RUNTIME_SHIM_FILE = `${MCP_DIR}/_soubi_runtime.mjs`;
 
 export interface McpJsonOptions {
+  includeStdioType?: boolean;
   rootVar?: string;
 }
 
@@ -227,6 +229,32 @@ const STDIO_SERVER_CONVERTERS: Partial<
   }),
 };
 
+const resolveStdioRoot = (
+  config: StdioMcpServer,
+  rootVar: string | undefined
+): StdioMcpServer => ({
+  ...config,
+  command: replacePluginRoot(config.command, rootVar),
+  ...(config.args
+    ? {
+        args: config.args.map((argument) =>
+          replacePluginRoot(argument, rootVar)
+        ),
+      }
+    : {}),
+  ...(config.cwd ? { cwd: replacePluginRoot(config.cwd, rootVar) } : {}),
+  ...(config.env
+    ? {
+        env: Object.fromEntries(
+          Object.entries(config.env).map(([key, value]) => [
+            key,
+            replacePluginRoot(value, rootVar),
+          ])
+        ),
+      }
+    : {}),
+});
+
 export const convertMcpServer = (
   config: McpServerConfig,
   target: McpTarget
@@ -248,7 +276,14 @@ export const buildMcpServerMap = (
   const servers: Record<string, unknown> = {};
 
   for (const server of plugin.mcpServers) {
-    servers[server.name] = convertMcpServer(server.config, target);
+    const config = isHttpMcpServer(server.config)
+      ? server.config
+      : resolveStdioRoot(server.config, options.rootVar);
+    const converted = convertMcpServer(config, target);
+    servers[server.name] =
+      options.includeStdioType && !isHttpMcpServer(config)
+        ? { type: "stdio", ...converted }
+        : converted;
   }
 
   if (plugin.tools.length > 0 && plugin.toolsModule) {

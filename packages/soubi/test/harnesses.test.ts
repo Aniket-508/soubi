@@ -121,13 +121,13 @@ test("Gemini and Copilot emit native manifests, hooks, and MCP shapes", () => {
 });
 
 test("Cursor, Windsurf, Pi, and OpenCode emit their native extension surfaces", () => {
-  assert.ok(paths("cursor").has("AGENTS.md"));
-  assert.ok(paths("cursor").has(".cursor/commands/commit.md"));
-  assert.ok(paths("cursor").has(".cursor/mcp.json"));
-  assert.equal(
-    [...paths("cursor")].some((filePath) => filePath.includes("/skills/")),
-    false
-  );
+  assert.ok(paths("cursor").has(".cursor-plugin/plugin.json"));
+  assert.ok(paths("cursor").has("rules/diff-river.mdc"));
+  assert.ok(paths("cursor").has("skills/diff-review/SKILL.md"));
+  assert.ok(paths("cursor").has("commands/commit.md"));
+  assert.ok(paths("cursor").has("agents/pr-reviewer.md"));
+  assert.ok(paths("cursor").has("hooks/hooks.json"));
+  assert.ok(paths("cursor").has("mcp.json"));
 
   assert.ok(paths("windsurf").has(".windsurf/skills/diff-review/SKILL.md"));
   assert.ok(paths("windsurf").has(".windsurf/workflows/commit.md"));

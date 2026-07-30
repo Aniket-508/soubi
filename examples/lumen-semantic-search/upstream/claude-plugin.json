@@ -1,0 +1,26 @@
+{
+  "name": "lumen",
+  "version": "0.0.41",
+  "description": "Precise local semantic code search via MCP. Indexes your codebase with Go AST parsing, embeds with Ollama or LM Studio, and exposes vector search to Claude through an MCP server — no cloud, no npm.",
+  "author": {
+    "name": "Ory Corp",
+    "url": "https://github.com/ory"
+  },
+  "homepage": "https://github.com/ory/lumen",
+  "repository": "https://github.com/ory/lumen",
+  "license": "Apache-2.0",
+  "keywords": [
+    "semantic-search",
+    "code-index",
+    "mcp",
+    "embeddings",
+    "ollama",
+    "rag"
+  ],
+  "mcpServers": {
+    "lumen": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/run",
+      "args": ["stdio"]
+    }
+  }
+}

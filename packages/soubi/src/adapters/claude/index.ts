@@ -1,10 +1,12 @@
 import {
+  applyHookOverride,
   buildMcpServers,
   CLAUDE_COMPONENT_HOOK_EVENTS,
   failHard,
   hookCapability,
   json,
   managedInstructions,
+  replacePluginRoot,
   resolveHookCommand,
   resolveHookTier,
   rewriteArgsToZeroBased,
@@ -23,8 +25,10 @@ import type {
   PortablePlugin,
   SubagentDefinition,
 } from "../../core/index.js";
+import { manifestOverrides, pluginManifest } from "../shared/manifest.js";
 
 const HARNESS = "claude" as const;
+const CLAUDE_PLUGIN_ROOT = `\${CLAUDE_PLUGIN_ROOT}`;
 
 interface Ctx {
   files: OutputFile[];
@@ -63,7 +67,10 @@ const commandHookEntry = (hook: HookDefinition): Record<string, unknown> => {
     return { command: "", type: "command" };
   }
   return {
-    command: resolveHookCommand(hook.handler.command, "unix"),
+    command: replacePluginRoot(
+      resolveHookCommand(hook.handler.command, "unix"),
+      CLAUDE_PLUGIN_ROOT
+    ),
     type: "command",
     ...(hook.handler.timeoutMs
       ? { timeout: Math.round(hook.handler.timeoutMs / 1000) }
@@ -76,21 +83,6 @@ const matcherGroup = (hook: HookDefinition): Record<string, unknown> => ({
   ...(hook.matcher ? { matcher: hook.matcher } : {}),
   hooks: [commandHookEntry(hook)],
 });
-
-const applyHookOverride = (hook: HookDefinition): HookDefinition => {
-  const override = hook.harness?.claude;
-  if (!override) {
-    return hook;
-  }
-  return {
-    ...hook,
-    event: override.event ?? hook.event,
-    matcher:
-      override.matcher === null
-        ? undefined
-        : (override.matcher ?? hook.matcher),
-  };
-};
 
 const collectAgentFrontmatterHooks = (
   ctx: Ctx,
@@ -152,9 +144,14 @@ const emitPluginAssets = (ctx: Ctx, plugin: PortablePlugin): void => {
 
 const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
   const servers = buildMcpServers(plugin, {
-    rootVar: `\${CLAUDE_PLUGIN_ROOT}`,
+    includeStdioType:
+      plugin.config.harnessDefaults?.claude?.includeStdioType === true,
+    rootVar: CLAUDE_PLUGIN_ROOT,
   });
-  if (Object.keys(servers).length > 0) {
+  if (
+    plugin.config.harnessDefaults?.claude?.mcp !== "manifest" &&
+    Object.keys(servers).length > 0
+  ) {
     ctx.files.push({
       contents: `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`,
       path: ".mcp.json",
@@ -170,7 +167,10 @@ const emitHooks = (ctx: Ctx, plugin: PortablePlugin): void => {
   const byEvent: Record<string, unknown[]> = {};
 
   for (const raw of topLevel) {
-    const hook = applyHookOverride(raw);
+    if (raw.harness?.claude?.enabled === false) {
+      continue;
+    }
+    const hook = applyHookOverride(raw, HARNESS);
     const cap = hookCapability(HARNESS, hook.event);
     const { tier } = resolveHookTier(
       HARNESS,
@@ -351,13 +351,14 @@ const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
 
 const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
   const { config } = plugin;
-  const manifest: Record<string, unknown> = {
-    description: config.description,
-    name: config.id,
-    version: config.version ?? "0.0.0",
-    ...(config.author ? { author: config.author } : {}),
-    ...config.marketplace,
-  };
+  const manifest = pluginManifest(plugin, HARNESS);
+  if (config.harnessDefaults?.claude?.mcp === "manifest") {
+    manifest.mcpServers = buildMcpServers(plugin, {
+      includeStdioType: config.harnessDefaults.claude.includeStdioType === true,
+      rootVar: CLAUDE_PLUGIN_ROOT,
+    });
+  }
+  Object.assign(manifest, manifestOverrides(plugin, HARNESS));
   ctx.files.push({
     contents: json(manifest),
     path: ".claude-plugin/plugin.json",

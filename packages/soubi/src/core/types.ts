@@ -133,6 +133,8 @@ export interface AgentHarnessOptions {
 }
 
 export interface HookHarnessOptions {
+  command?: HookCommand;
+  enabled?: boolean;
   event?: HookEvent;
   matcher?: string | null;
   [key: string]: unknown;
@@ -260,7 +262,13 @@ export interface PluginConfig {
   id: string;
   description?: string;
   version?: string;
-  author?: string;
+  author?:
+    | string
+    | {
+        name: string;
+        email?: string;
+        url?: string;
+      };
   marketplace?: Record<string, unknown>;
   harnesses?: HarnessId[];
   harnessDefaults?: Partial<Record<HarnessId, HarnessDefaults>>;

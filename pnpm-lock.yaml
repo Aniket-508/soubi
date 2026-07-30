@@ -118,6 +118,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/soubi
 
+  examples/lumen-semantic-search:
+    devDependencies:
+      soubi:
+        specifier: workspace:*
+        version: link:../../packages/soubi
+
+  examples/shopify-dev-mcp:
+    devDependencies:
+      soubi:
+        specifier: workspace:*
+        version: link:../../packages/soubi
+
   packages/soubi:
     dependencies:
       tsx:
