@@ -26,7 +26,7 @@ export const Footer = () => (
       <p className="flex shrink-0 items-center justify-center gap-3 text-center sm:justify-end sm:text-right">
         <span>
           © {SITE.COPYRIGHT_YEAR}{" "}
-          <Link className={footerLinkClassName} href={LINKS.TARKA_WORKS}>
+          <Link className={footerLinkClassName} href={LINKS.TARKAWORKS}>
             {SITE.ORGANIZATION}
           </Link>
         </span>
@@ -36,9 +36,9 @@ export const Footer = () => (
           size="icon-sm"
           variant="ghost"
         >
-          <Link aria-label="Tarka Works on X" href={LINKS.X}>
+          <Link aria-label="Tarkaworks on X" href={LINKS.X}>
             <XIcon />
-            <span className="sr-only">Tarka Works on X</span>
+            <span className="sr-only">Tarkaworks on X</span>
           </Link>
         </Button>
       </p>

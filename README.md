@@ -4,7 +4,7 @@
   </a>
   <h1>Soubi</h1>
 
-<a href="https://github.com/tarkaworks"><img alt="Made by Tarka Works" src="https://img.shields.io/badge/MADE%20BY-Tarka%20Works-6B7280.svg?style=for-the-badge&labelColor=000000"></a> <a href="https://www.npmjs.com/package/soubi"><img alt="npm version" src="https://img.shields.io/npm/v/soubi.svg?style=for-the-badge&labelColor=000000&color=CB3837&logo=npm&logoColor=white"></a> <a href="./LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-3DA639.svg?style=for-the-badge&labelColor=000000"></a> <a href="https://github.com/tarkaworks/soubi/issues"><img alt="Join the community on GitHub" src="https://img.shields.io/badge/Join%20the%20community-blueviolet.svg?style=for-the-badge&logo=Github&labelColor=000000&logoWidth=20"></a>
+<a href="https://github.com/tarkaworks"><img alt="Made by Tarkaworks" src="https://shieldcn.dev/badge/Made_by-Tarkaworks-171717.svg?size=xs"></a> <a href="https://www.npmjs.com/package/soubi"><img alt="npm version" src="https://shieldcn.dev/npm/soubi.svg?variant=branded&size=xs"></a> <a href="./LICENSE"><img alt="Apache 2.0 license" src="https://shieldcn.dev/badge/license-Apache_2.0.svg?theme=green&size=xs"></a> <a href="https://github.com/tarkaworks/soubi/issues"><img alt="Join the community on GitHub" src="https://shieldcn.dev/badge/Join_the_community-GitHub.svg?logo=github&variant=branded&size=xs"></a>
 
 </div>
 
@@ -99,7 +99,7 @@ Soubi currently compiles native artifacts for twenty-two coding-agent harnesses:
 | [Codex CLI](./docs/content/docs/adapters/codex.mdx) | `codex` | Plugin metadata, Agent Skills, TOML agents, prompts, and hooks |
 | [Gemini CLI](./docs/content/docs/adapters/gemini.mdx) | `gemini` | Gemini extension with commands, agents, hooks, and MCP servers |
 | [OpenCode](./docs/content/docs/adapters/opencode.mdx) | `opencode` | Native Markdown surfaces and a generated TypeScript plugin |
-| [Cursor](./docs/content/docs/adapters/cursor.mdx) | `cursor` | Project instructions, commands, MCP, and generated tools |
+| [Cursor](./docs/content/docs/adapters/cursor.mdx) | `cursor` | Marketplace manifest, rules, skills, commands, subagents, hooks, and MCP |
 | [GitHub Copilot](./docs/content/docs/adapters/copilot.mdx) | `copilot` | Skills, prompts, custom agents, hooks, and VS Code MCP config |
 | [Windsurf](./docs/content/docs/adapters/windsurf.mdx) | `windsurf` | AGENTS.md, Agent Skills, workflows, and global MCP config |
 | [Pi](./docs/content/docs/adapters/pi.mdx) | `pi` | Pi package with prompt templates and a generated extension |

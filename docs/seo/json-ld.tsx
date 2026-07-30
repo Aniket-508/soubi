@@ -54,8 +54,8 @@ export const JsonLdScripts = async () => {
           "@context": "https://schema.org",
           "@type": "Organization",
           name: SITE.ORGANIZATION,
-          sameAs: [LINKS.TARKA_WORKS, LINKS.X],
-          url: LINKS.TARKA_WORKS,
+          sameAs: [LINKS.TARKAWORKS, LINKS.X],
+          url: LINKS.TARKAWORKS,
         }}
         id="organization-json-ld"
       />
