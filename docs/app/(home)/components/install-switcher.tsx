@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 const humanCommand = "npx soubi@latest init my-plugin";
-const agentCommand = "Read /llms.txt and add Soubi to this project.";
+const agentCommand = "npx skills add tarkaworks/soubi";
 
 export type InstallAudience = "agents" | "humans";
 
@@ -51,10 +51,7 @@ export const InstallSwitcher = ({
   };
 
   const copy = async () => {
-    const copyText =
-      value === "agents"
-        ? `Read ${window.location.origin}/llms.txt and add Soubi to this project.`
-        : humanCommand;
+    const copyText = value === "agents" ? agentCommand : humanCommand;
 
     await navigator.clipboard.writeText(copyText);
     setCopied(true);
