@@ -1,0 +1,26 @@
+export const ADAPTER_IDS = [
+  "claude",
+  "codex",
+  "gemini",
+  "opencode",
+  "cursor",
+  "copilot",
+  "windsurf",
+  "pi",
+  "hermes",
+  "kiro",
+  "amp",
+  "droid",
+  "omp",
+  "devin",
+  "kimi",
+  "qoder",
+  "kilo",
+  "mastracode",
+  "grok",
+  "antigravity",
+  "maki",
+  "herdr",
+] as const;
+
+export type AdapterId = (typeof ADAPTER_IDS)[number];

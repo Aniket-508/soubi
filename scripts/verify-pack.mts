@@ -13,6 +13,7 @@ interface CommandResult {
 const requiredArchiveFiles = [
   "package/package.json",
   "package/bin/soubi.mjs",
+  "package/LICENSE",
   "package/README.md",
   "package/dist/index.js",
   "package/dist/index.d.ts",

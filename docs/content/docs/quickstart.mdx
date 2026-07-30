@@ -1,0 +1,34 @@
+---
+title: Quickstart
+description: Create a portable plugin, learn its filesystem layout, and add the capabilities it needs.
+icon: Rocket
+---
+
+Soubi plugins are directories of Markdown, TypeScript, and supporting files. Soubi reads that source once and compiles the native artifact each selected harness expects.
+
+## Start in order
+
+1. [Install Soubi](./installation): create a plugin, check compatibility, and compile its first artifacts
+2. [Learn the project structure](./project-structure): see which files Soubi discovers and what each path becomes
+3. [Write instructions](./instructions): define the behavior every generated plugin carries
+4. [Add a skill](./skills): package a focused procedure with its references and scripts
+
+## What you need
+
+- Node.js 20 or newer
+- npm, pnpm, yarn, or Bun
+- A directory for the plugin source
+
+You do not need every target harness installed to build or inspect artifacts. A harness is only needed when you want that application to load the generated plugin.
+
+## Understand the core loop
+
+| Command | Result |
+| --- | --- |
+| `soubi init` | Create a plugin or add Soubi to an existing project |
+| `soubi check` | Resolve compatibility without writing output |
+| `soubi build` | Write `.soubi-out/<harness>/` |
+| `soubi install` | Merge generated artifacts into harness locations |
+| `soubi dev` | Rebuild, and optionally reinstall, when source files change |
+
+Start with [Installation](./installation) for a new plugin. Open [Project Structure](./project-structure) when you already have source files or want to add another capability.

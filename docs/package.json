@@ -10,11 +10,14 @@
     "postinstall": "fumadocs-mdx"
   },
   "dependencies": {
+    "@radix-ui/react-slot": "^1.3.3",
+    "class-variance-authority": "^0.7.1",
     "cnfast": "^0.0.8",
     "fumadocs-core": "16.10.7",
     "fumadocs-mdx": "15.0.13",
     "fumadocs-ui": "16.10.7",
     "lucide-react": "^1.21.0",
+    "motion": "12.42.0",
     "next": "16.2.9",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"

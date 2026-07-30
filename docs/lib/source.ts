@@ -2,34 +2,34 @@ import { docs } from "collections/server";
 import { loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 
-import { docsContentRoute, docsImageRoute, docsRoute } from "./shared";
+import { resolveAdapterIcon } from "@/components/icons";
+import { ROUTES } from "@/constants/routes";
 
-// See https://fumadocs.dev/docs/headless/source-api for more info
 export const source = loader({
-  baseUrl: docsRoute,
+  baseUrl: ROUTES.DOCS,
+  icon: resolveAdapterIcon,
   plugins: [lucideIconsPlugin()],
   source: docs.toFumadocsSource(),
 });
 
-export const getPageImage = (page: (typeof source)["$inferPage"]) => {
-  const segments = [...page.slugs, "image.png"];
+type Page = (typeof source)["$inferPage"];
+
+const getPageAsset = (page: Page, baseRoute: string, fileName: string) => {
+  const segments = [...page.slugs, fileName];
 
   return {
     segments,
-    url: `${docsImageRoute}/${segments.join("/")}`,
+    url: `${baseRoute}/${segments.join("/")}`,
   };
 };
 
-export const getPageMarkdownUrl = (page: (typeof source)["$inferPage"]) => {
-  const segments = [...page.slugs, "content.md"];
+export const getPageImage = (page: Page) =>
+  getPageAsset(page, ROUTES.DOCS_IMAGE, "image.png");
 
-  return {
-    segments,
-    url: `${docsContentRoute}/${segments.join("/")}`,
-  };
-};
+export const getPageMarkdownUrl = (page: Page) =>
+  getPageAsset(page, ROUTES.DOCS_CONTENT, "content.md");
 
-export const getLLMText = async (page: (typeof source)["$inferPage"]) => {
+export const getLLMText = async (page: Page) => {
   const processed = await page.data.getText("processed");
 
   return `# ${page.data.title} (${page.url})

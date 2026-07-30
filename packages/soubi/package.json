@@ -1,6 +1,6 @@
 {
   "name": "soubi",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "The file-based framework for portable agent plugins.",
   "keywords": [
     "agent",
@@ -32,6 +32,7 @@
   "bugs": {
     "url": "https://github.com/tarkaworks/soubi/issues"
   },
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tarkaworks/soubi.git",
@@ -43,6 +44,7 @@
   "files": [
     "bin",
     "dist",
+    "LICENSE",
     "README.md"
   ],
   "type": "module",
