@@ -7,11 +7,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --breakpoint-sm: 401px;
-  --breakpoint-md: 601px;
-  --breakpoint-lg: 961px;
-  --breakpoint-xl: 1200px;
-  --breakpoint-2xl: 1400px;
   --font-sans: var(--font-geist);
   --font-mono: var(--font-geist-mono);
   --radius-sm: 0.25rem;
@@ -316,18 +311,6 @@ html > body[data-scroll-locked] {
     transparent
   ) !important;
   backdrop-filter: blur(12px);
-}
-
-@media (max-width: 400px) {
-  .soubi-home-shell #nd-nav nav {
-    position: relative;
-  }
-
-  .soubi-home-shell #nd-nav a:has(.soubi-nav-brand) {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

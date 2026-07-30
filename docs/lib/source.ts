@@ -6,7 +6,6 @@ import { resolveAdapterIcon } from "@/components/adapter-icon";
 
 import { docsContentRoute, docsImageRoute, docsRoute } from "./shared";
 
-// See https://fumadocs.dev/docs/headless/source-api for more info
 export const source = loader({
   baseUrl: docsRoute,
   icon: resolveAdapterIcon,
@@ -14,25 +13,24 @@ export const source = loader({
   source: docs.toFumadocsSource(),
 });
 
-export const getPageImage = (page: (typeof source)["$inferPage"]) => {
-  const segments = [...page.slugs, "image.png"];
+type Page = (typeof source)["$inferPage"];
+
+const getPageAsset = (page: Page, baseRoute: string, fileName: string) => {
+  const segments = [...page.slugs, fileName];
 
   return {
     segments,
-    url: `${docsImageRoute}/${segments.join("/")}`,
+    url: `${baseRoute}/${segments.join("/")}`,
   };
 };
 
-export const getPageMarkdownUrl = (page: (typeof source)["$inferPage"]) => {
-  const segments = [...page.slugs, "content.md"];
+export const getPageImage = (page: Page) =>
+  getPageAsset(page, docsImageRoute, "image.png");
 
-  return {
-    segments,
-    url: `${docsContentRoute}/${segments.join("/")}`,
-  };
-};
+export const getPageMarkdownUrl = (page: Page) =>
+  getPageAsset(page, docsContentRoute, "content.md");
 
-export const getLLMText = async (page: (typeof source)["$inferPage"]) => {
+export const getLLMText = async (page: Page) => {
   const processed = await page.data.getText("processed");
 
   return `# ${page.data.title} (${page.url})

@@ -1,117 +1,34 @@
 ---
-title: Getting started
-description: Create a portable agent plugin with one command, then build it for all twenty-two harnesses.
+title: Getting Started
+description: Create a portable plugin, learn its filesystem layout, and add the capabilities it needs.
 icon: Rocket
 ---
 
-## Quick start
+Soubi plugins are directories of Markdown, TypeScript, and supporting files. Soubi reads that source once and compiles the native artifact each selected harness expects.
 
-Create a working plugin with the `soubi` package:
+## Start in order
 
-```bash
-npx soubi@latest init my-plugin
-cd my-plugin
-npm run check
-npm run build
-```
+1. [Install Soubi](./installation): create a plugin, check compatibility, and compile its first artifacts
+2. [Learn the project structure](./project-structure): see which files Soubi discovers and what each path becomes
+3. [Write instructions](./instructions): define the behavior every generated plugin carries
+4. [Add a skill](./skills): package a focused procedure with its references and scripts
 
-The initializer creates the directory, installs its dependencies, initializes Git when appropriate, and writes a minimal plugin:
+## What you need
 
-```text
-my-plugin/
-├── AGENTS.md
-├── plugin.config.ts
-├── skills/
-│   └── review/
-│       └── SKILL.md
-├── package.json
-└── tsconfig.json
-```
+- Node.js 20 or newer
+- npm, pnpm, yarn, or Bun
+- A directory for the plugin source
 
-`npm run build` writes one native artifact tree per target into `.soubi-out/<harness>/`.
+You do not need every target harness installed to build or inspect artifacts. A harness is only needed when you want that application to load the generated plugin.
 
-```text
-Soubi · my-plugin
+## Understand the core loop
 
-  Claude Code      …
-  Codex CLI        …
-  Gemini CLI       …
-  ...
-  Summary: 22 built
-```
+| Command | Result |
+| --- | --- |
+| `soubi init` | Create a plugin or add Soubi to an existing project |
+| `soubi check` | Resolve compatibility without writing output |
+| `soubi build` | Write `.soubi-out/<harness>/` |
+| `soubi install` | Merge generated artifacts into harness locations |
+| `soubi dev` | Rebuild, and optionally reinstall, when source files change |
 
-<Callout title="Adding Soubi to an existing project">
-  Run `npx soubi@latest init .` from the project root. Soubi merges the required
-  package scripts and dependencies, preserves existing files, and adds only the
-  missing plugin files. Existing `build` and `dev` scripts win; the Soubi
-  versions remain available as `soubi:build`, `soubi:check`, and `soubi:dev`.
-</Callout>
-
-Use `--no-install` or `--no-git` when another tool manages those steps, and choose a package manager explicitly with `--package-manager pnpm`.
-
-## The core loop
-
-<Cards>
-  <Card title="init">
-    Create a new plugin or add Soubi to an existing project.
-  </Card>
-  <Card title="build">
-    Compile and write `.soubi-out/<harness>/`.
-  </Card>
-  <Card title="check">
-    Validate and report every problem across every target at once — without
-    writing files.
-  </Card>
-  <Card title="install">
-    Drop artifacts into local (or `--global`) harness directories. Supports
-    `--dry-run`.
-  </Card>
-  <Card title="dev">
-    Watch the plugin folder and rebuild (optionally live-install) on save.
-  </Card>
-</Cards>
-
-```bash
-npm run check
-npx soubi install . --dry-run
-npm run dev
-```
-
-Run the dry-run before installation to inspect every destination without writing files. Soubi tracks the content it owns, detects conflicts with existing or user-modified files, and removes only unchanged plugin-origin content during uninstall.
-
-Restrict any command to specific harnesses with `--harness`:
-
-```bash
-npx soubi build . --harness claude,codex,opencode
-```
-
-See the [CLI reference](/docs/cli) for every flag.
-
-## The minimal plugin
-
-Any folder with a `plugin.config.ts` is a Soubi plugin:
-
-```ts title="my-plugin/plugin.config.ts"
-import { defineConfig } from "soubi";
-
-export default defineConfig({
-  id: "my-plugin",
-  description: "What this plugin does.",
-  version: "0.1.0",
-});
-```
-
-Then add an `AGENTS.md`, a `skills/` folder, and so on — every piece is optional. Head to [Folder conventions](/docs/folder-conventions) next.
-
-## Try the full example
-
-The repository includes `examples/diff-river`, a multi-subagent review plugin that deliberately exercises capability fallbacks:
-
-```bash
-git clone https://github.com/tarkaworks/soubi
-cd soubi
-pnpm install
-pnpm soubi check --cwd examples/diff-river
-```
-
-See [Fallback tiers](/docs/fallback-tiers) to understand its structured warnings.
+Start with [Installation](./installation) for a new plugin. Open [Project Structure](./project-structure) when you already have source files or want to add another capability.

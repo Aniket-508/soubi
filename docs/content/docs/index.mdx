@@ -13,15 +13,15 @@ Harnesses disagree on directories, frontmatter, hook events, MCP configuration, 
 The compiler preserves these guarantees:
 
 <Cards>
-  <Card title="File-based instructions" href="/docs/folder-conventions">
+  <Card title="File-based authoring" href="/docs/project-structure">
     Drop a `SKILL.md` on disk and it's registered — no manual wiring. Inline
     strings and `file()` references work too.
   </Card>
-  <Card title="Ship assets, not just text" href="/docs/authoring">
+  <Card title="Ship assets, not just text" href="/docs/assets">
     Reference docs, JSON configs, and scripts travel with your skills to every
     harness that supports skill-adjacent files.
   </Card>
-  <Card title="Open frontmatter" href="/docs/authoring">
+  <Card title="Open frontmatter" href="/docs/skills">
     Unknown frontmatter fields pass through, so harness-specific or newly-added
     fields aren't blocked by a lagging schema.
   </Card>
@@ -50,13 +50,13 @@ A plugin folder is scanned by convention into a single `PortablePlugin` object. 
 ## Next steps
 
 <Cards>
-  <Card title="Getting started" href="/docs/getting-started">
-    Install Soubi and build the example plugin end-to-end.
+  <Card title="Getting Started" href="/docs/getting-started">
+    Follow the shortest path from an empty directory to native artifacts.
   </Card>
-  <Card title="Folder conventions" href="/docs/folder-conventions">
-    Learn the file-system layout the router understands.
+  <Card title="Project Structure" href="/docs/project-structure">
+    Learn which files Soubi discovers and what each path becomes.
   </Card>
-  <Card title="Adapter index" href="/docs/adapters">
+  <Card title="Adapters" href="/docs/adapters">
     Open the emitted paths and translation details for one target.
   </Card>
 </Cards>

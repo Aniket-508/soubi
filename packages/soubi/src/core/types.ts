@@ -108,10 +108,10 @@ export type HookHandler =
   | { type: "agent"; agent: string }
   | { type: "function"; jsSource: string };
 
-export const resolveHookCommand = function resolveHookCommand(
+export const resolveHookCommand = (
   command: HookCommand,
   platform: "unix" | "powershell" = "unix"
-): string {
+): string => {
   if (typeof command === "string") {
     return command;
   }
@@ -175,11 +175,8 @@ export interface McpServerDefinition {
   generated?: boolean;
 }
 
-export const isHttpMcpServer = function isHttpMcpServer(
-  c: McpServerConfig
-): c is McpHttpServer {
-  return (c as McpHttpServer).transport === "http";
-};
+export const isHttpMcpServer = (c: McpServerConfig): c is McpHttpServer =>
+  (c as McpHttpServer).transport === "http";
 
 export interface InstructionsDoc {
   kind: "instructions";
@@ -397,10 +394,7 @@ export interface ToolSpec {
 
 export type AnySpec = CommandSpec | SkillSpec | AgentSpec | HookSpec | ToolSpec;
 
-export const isFileRef = function isFileRef(value: unknown): value is FileRef {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as FileRef).__soubiFileRef === true
-  );
-};
+export const isFileRef = (value: unknown): value is FileRef =>
+  typeof value === "object" &&
+  value !== null &&
+  (value as FileRef).__soubiFileRef === true;

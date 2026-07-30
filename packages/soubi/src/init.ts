@@ -25,7 +25,7 @@ export interface InitResult {
   targetDir: string;
 }
 
-const exists = async function exists(filePath: string): Promise<boolean> {
+const exists = async (filePath: string): Promise<boolean> => {
   try {
     await fs.access(filePath);
     return true;
@@ -34,7 +34,7 @@ const exists = async function exists(filePath: string): Promise<boolean> {
   }
 };
 
-const normalizeId = function normalizeId(targetDir: string): string {
+const normalizeId = (targetDir: string): string => {
   const normalized = path
     .basename(targetDir)
     .toLowerCase()
@@ -43,16 +43,15 @@ const normalizeId = function normalizeId(targetDir: string): string {
   return normalized || "my-plugin";
 };
 
-export const detectPackageManager =
-  function detectPackageManager(): PackageManager {
-    const userAgent = process.env.npm_config_user_agent ?? "";
-    const found = PACKAGE_MANAGERS.find((manager) =>
-      userAgent.startsWith(`${manager}/`)
-    );
-    return found ?? "npm";
-  };
+export const detectPackageManager = (): PackageManager => {
+  const userAgent = process.env.npm_config_user_agent ?? "";
+  const found = PACKAGE_MANAGERS.find((manager) =>
+    userAgent.startsWith(`${manager}/`)
+  );
+  return found ?? "npm";
+};
 
-const run = function run(command: string, args: string[], cwd: string): void {
+const run = (command: string, args: string[], cwd: string): void => {
   const result = spawnSync(command, args, {
     cwd,
     shell: process.platform === "win32",
@@ -68,9 +67,7 @@ const run = function run(command: string, args: string[], cwd: string): void {
   }
 };
 
-const hasGitBoundary = async function hasGitBoundary(
-  from: string
-): Promise<boolean> {
+const hasGitBoundary = async (from: string): Promise<boolean> => {
   if (await exists(path.join(from, ".git"))) {
     return true;
   }
@@ -78,16 +75,14 @@ const hasGitBoundary = async function hasGitBoundary(
   return parent === from ? false : hasGitBoundary(parent);
 };
 
-const ensureSafeTarget = function ensureSafeTarget(targetDir: string): void {
+const ensureSafeTarget = (targetDir: string): void => {
   const { root } = path.parse(targetDir);
   if (targetDir === root || targetDir === os.homedir()) {
     throw new Error(`refusing to initialize Soubi in "${targetDir}"`);
   }
 };
 
-const readJson = async function readJson(
-  filePath: string
-): Promise<Record<string, unknown>> {
+const readJson = async (filePath: string): Promise<Record<string, unknown>> => {
   try {
     return JSON.parse(await fs.readFile(filePath, "utf-8")) as Record<
       string,
@@ -104,120 +99,113 @@ const readJson = async function readJson(
   }
 };
 
-const asRecord = function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-};
 
-const packageJson = function packageJson(
+const packageJson = (
   id: string,
   existing: Record<string, unknown>
-): Record<string, unknown> {
-  return {
-    ...existing,
-    description:
-      existing.description ?? "A portable agent plugin built with Soubi.",
-    devDependencies: {
-      "@types/node": "^22.10.2",
-      soubi: "latest",
-      typescript: "^5.7.2",
-      ...asRecord(existing.devDependencies),
-    },
-    name: existing.name ?? id,
-    private: existing.private ?? true,
-    scripts: {
-      build: "soubi build .",
-      check: "soubi check .",
-      dev: "soubi dev .",
-      "soubi:build": "soubi build .",
-      "soubi:check": "soubi check .",
-      "soubi:dev": "soubi dev .",
-      ...asRecord(existing.scripts),
-    },
-    type: existing.type ?? "module",
-    version: existing.version ?? "0.1.0",
-  };
-};
+): Record<string, unknown> => ({
+  ...existing,
+  description:
+    existing.description ?? "A portable agent plugin built with Soubi.",
+  devDependencies: {
+    "@types/node": "^22.10.2",
+    soubi: "latest",
+    typescript: "^5.7.2",
+    ...asRecord(existing.devDependencies),
+  },
+  name: existing.name ?? id,
+  private: existing.private ?? true,
+  scripts: {
+    build: "soubi build .",
+    check: "soubi check .",
+    dev: "soubi dev .",
+    "soubi:build": "soubi build .",
+    "soubi:check": "soubi check .",
+    "soubi:dev": "soubi dev .",
+    ...asRecord(existing.scripts),
+  },
+  type: existing.type ?? "module",
+  version: existing.version ?? "0.1.0",
+});
 
-const templateFiles = function templateFiles(
-  id: string
-): Record<string, string> {
-  return {
-    ".gitignore": ["node_modules", ".soubi-out", ""].join("\n"),
-    "AGENTS.md": [
-      "# Plugin instructions",
-      "",
-      "You are a careful coding assistant. Make focused changes, preserve the",
-      "project's conventions, and verify your work before reporting completion.",
-      "",
-      "## Working agreement",
-      "",
-      "- Read the relevant files before editing.",
-      "- Prefer small, reversible changes.",
-      "- Report actionable findings with evidence.",
-      "",
-    ].join("\n"),
-    "README.md": [
-      `# ${id}`,
-      "",
-      "A portable agent plugin built with [Soubi](https://github.com/tarkaworks/soubi).",
-      "",
-      "```bash",
-      "npm run check",
-      "npm run build",
-      "npm run dev",
-      "```",
-      "",
-      "Compiled harness artifacts are written to `.soubi-out/`.",
-      "",
-    ].join("\n"),
-    "plugin.config.ts": [
-      'import { defineConfig } from "soubi";',
-      "",
-      "export default defineConfig({",
-      `  id: "${id}",`,
-      '  description: "A portable agent plugin.",',
-      '  version: "0.1.0",',
-      "});",
-      "",
-    ].join("\n"),
-    "skills/review/SKILL.md": [
-      "---",
-      "name: review",
-      "description: Review a change for correctness and maintainability",
-      "---",
-      "",
-      "Inspect the relevant changes and surrounding code.",
-      "",
-      "1. Identify concrete defects or regressions.",
-      "2. Run the smallest useful verification.",
-      "3. Report findings by severity with file references.",
-      "",
-    ].join("\n"),
-    "tsconfig.json": `${JSON.stringify(
-      {
-        compilerOptions: {
-          module: "NodeNext",
-          moduleResolution: "NodeNext",
-          noEmit: true,
-          strict: true,
-          target: "ES2022",
-        },
-        include: ["**/*.ts"],
+const templateFiles = (id: string): Record<string, string> => ({
+  ".gitignore": ["node_modules", ".soubi-out", ""].join("\n"),
+  "AGENTS.md": [
+    "# Plugin instructions",
+    "",
+    "You are a careful coding assistant. Make focused changes, preserve the",
+    "project's conventions, and verify your work before reporting completion.",
+    "",
+    "## Working agreement",
+    "",
+    "- Read the relevant files before editing.",
+    "- Prefer small, reversible changes.",
+    "- Report actionable findings with evidence.",
+    "",
+  ].join("\n"),
+  "README.md": [
+    `# ${id}`,
+    "",
+    "A portable agent plugin built with [Soubi](https://github.com/tarkaworks/soubi).",
+    "",
+    "```bash",
+    "npm run check",
+    "npm run build",
+    "npm run dev",
+    "```",
+    "",
+    "Compiled harness artifacts are written to `.soubi-out/`.",
+    "",
+  ].join("\n"),
+  "plugin.config.ts": [
+    'import { defineConfig } from "soubi";',
+    "",
+    "export default defineConfig({",
+    `  id: "${id}",`,
+    '  description: "A portable agent plugin.",',
+    '  version: "0.1.0",',
+    "});",
+    "",
+  ].join("\n"),
+  "skills/review/SKILL.md": [
+    "---",
+    "name: review",
+    "description: Review a change for correctness and maintainability",
+    "---",
+    "",
+    "Inspect the relevant changes and surrounding code.",
+    "",
+    "1. Identify concrete defects or regressions.",
+    "2. Run the smallest useful verification.",
+    "3. Report findings by severity with file references.",
+    "",
+  ].join("\n"),
+  "tsconfig.json": `${JSON.stringify(
+    {
+      compilerOptions: {
+        module: "NodeNext",
+        moduleResolution: "NodeNext",
+        noEmit: true,
+        strict: true,
+        target: "ES2022",
       },
-      null,
-      2
-    )}\n`,
-  };
-};
+      include: ["**/*.ts"],
+    },
+    null,
+    2
+  )}\n`,
+});
 
-const writeTemplate = async function writeTemplate(
+const writeTemplate = async (
   targetDir: string,
   relativePath: string,
   contents: string,
   force: boolean
-): Promise<"skipped" | "written"> {
+): Promise<"skipped" | "written"> => {
   const destination = path.join(targetDir, relativePath);
   if (!force && (await exists(destination))) {
     return "skipped";
@@ -227,16 +215,14 @@ const writeTemplate = async function writeTemplate(
   return "written";
 };
 
-const installDependencies = function installDependencies(
+const installDependencies = (
   packageManager: PackageManager,
   targetDir: string
-): void {
+): void => {
   run(packageManager, ["install"], targetDir);
 };
 
-export const initPlugin = async function initPlugin(
-  options: InitOptions
-): Promise<InitResult> {
+export const initPlugin = async (options: InitOptions): Promise<InitResult> => {
   const targetDir = path.resolve(options.targetDir);
   const packageManager = options.packageManager ?? detectPackageManager();
   const force = options.force ?? false;

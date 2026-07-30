@@ -1,10 +1,8 @@
 import { highlight } from "fumadocs-core/highlight";
 import { FolderOpen } from "lucide-react";
-import type { ComponentProps } from "react";
-
-import { cn } from "@/lib/cn";
 
 import { FileTreeView } from "./file-tree-view";
+import { createHighlightedPre } from "./highlighted-pre";
 
 const snippets = [
   {
@@ -106,24 +104,11 @@ export default defineTools([{
   },
 ] as const;
 
-const HighlightedPre = function HighlightedPre({
-  children,
-  ...props
-}: ComponentProps<"pre">) {
-  return (
-    <pre
-      {...props}
-      className={cn(
-        props.className,
-        "line-numbers overflow-x-hidden rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! text-sm [&_code]:grid [&_code]:w-full [&_code]:min-w-0 [&_.line]:whitespace-pre-wrap [&_.line]:[overflow-wrap:anywhere]"
-      )}
-    >
-      {children}
-    </pre>
-  );
-};
+const HighlightedPre = createHighlightedPre(
+  "line-numbers overflow-x-hidden rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! text-sm [&_code]:grid [&_code]:w-full [&_code]:min-w-0 [&_.line]:whitespace-pre-wrap [&_.line]:[overflow-wrap:anywhere]"
+);
 
-export const FileTree = async function FileTree() {
+export const FileTree = async () => {
   const rendered = await Promise.all(
     snippets.map((snippet) =>
       highlight(snippet.code, {

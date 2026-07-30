@@ -18,7 +18,9 @@ export const homeMetadata: Metadata = {
     images: ["/soubi-og.png"],
     title,
   },
-  title,
+  title: {
+    absolute: title,
+  },
   twitter: {
     card: "summary_large_image",
     description: tagline,

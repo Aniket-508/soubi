@@ -1,5 +1,5 @@
 ---
-title: Folder conventions
+title: Folder Conventions
 description: The files and directories Soubi recognizes when it scans a plugin.
 icon: FolderTree
 ---
@@ -39,7 +39,7 @@ my-plugin/
 | `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` | top-level instructions | First match wins; YAML frontmatter is parsed and passed through. |
 | `skills/<name>/SKILL.md` | a skill | Sibling files become assets automatically. |
 | `skills/<name>.ts` | a skill | Via `defineSkill()`. |
-| `commands/<name>.{ts,js,md}` | a command | TS modules default-export `defineCommand()`. |
+| `commands/<name>.{ts,tsx,mts,js,mjs}` | a command | Modules default-export `defineCommand()`. |
 | `agents/<name>.{ts,js,md}` | a subagent | Markdown agents use frontmatter (`name`, `model`, `file-patterns`, …). |
 | `hooks/<name>.{ts,js}` | a hook | Default-export `defineHook()`. |
 | `tools.ts` | tools | `defineTool()` specs with real `execute()`; compiled to a generated MCP server. |
