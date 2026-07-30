@@ -1,34 +1,122 @@
 ---
 title: Quickstart
-description: Create a portable plugin, learn its filesystem layout, and add the capabilities it needs.
+description: Create a portable plugin, check compatibility, and inspect its first native artifacts.
 icon: Rocket
 ---
 
-Soubi plugins are directories of Markdown, TypeScript, and supporting files. Soubi reads that source once and compiles the native artifact each selected harness expects.
+Soubi plugins are directories of Markdown, TypeScript, and supporting files. Start with one source tree, then compile the native artifact each selected harness expects.
 
-## Start in order
+<Callout type="info" title="No harness installation required">
+  You can run `check` and `build` without installing Claude Code, Codex,
+  OpenCode, or any other target. Install a harness only when you want it to load
+  the generated plugin.
+</Callout>
 
-1. [Install Soubi](./installation): create a plugin, check compatibility, and compile its first artifacts
-2. [Learn the project structure](./project-structure): see which files Soubi discovers and what each path becomes
-3. [Write instructions](./instructions): define the behavior every generated plugin carries
-4. [Add a skill](./skills): package a focused procedure with its references and scripts
+## Before you start
 
-## What you need
+<Cards>
+  <Card title="Node.js 20+">Soubi runs on Node.js 20 or newer.</Card>
+  <Card title="Your package manager">
+    The initializer supports npm, pnpm, yarn, and Bun.
+  </Card>
+  <Card title="An empty or existing directory">
+    Create a standalone plugin or add Soubi without replacing existing project
+    files.
+  </Card>
+</Cards>
 
-- Node.js 20 or newer
-- npm, pnpm, yarn, or Bun
-- A directory for the plugin source
+## From an empty directory to artifacts
 
-You do not need every target harness installed to build or inspect artifacts. A harness is only needed when you want that application to load the generated plugin.
+<Steps>
+<Step>
 
-## Understand the core loop
+### Create the plugin
 
-| Command | Result |
-| --- | --- |
-| `soubi init` | Create a plugin or add Soubi to an existing project |
-| `soubi check` | Resolve compatibility without writing output |
-| `soubi build` | Write `.soubi-out/<harness>/` |
-| `soubi install` | Merge generated artifacts into harness locations |
-| `soubi dev` | Rebuild, and optionally reinstall, when source files change |
+```bash
+npx soubi@latest init my-plugin
+cd my-plugin
+```
 
-Start with [Installation](./installation) for a new plugin. Open [Project Structure](./project-structure) when you already have source files or want to add another capability.
+The initializer writes a runnable source tree, adds package scripts, installs dependencies, and initializes Git when appropriate.
+
+</Step>
+<Step>
+
+### Inspect the portable source
+
+The initial plugin is deliberately small:
+
+```text
+my-plugin/
+├── AGENTS.md
+├── plugin.config.ts
+├── skills/
+│   └── review/
+│       └── SKILL.md
+├── package.json
+└── tsconfig.json
+```
+
+Edit `AGENTS.md` for always-on behavior. Add capabilities through recognized paths instead of registering them manually.
+
+</Step>
+<Step>
+
+### Check compatibility
+
+```bash
+npm run check -- --harness claude,codex,opencode
+```
+
+`check` scans the complete plugin and reports native support, translations, dropped features, and target failures without writing output.
+
+</Step>
+<Step>
+
+### Build native artifacts
+
+```bash
+npm run build -- --harness claude,codex,opencode
+```
+
+Successful targets are written independently:
+
+```text
+.soubi-out/
+├── claude/
+├── codex/
+└── opencode/
+```
+
+</Step>
+<Step>
+
+### Review before installing
+
+Open the generated files, then preview an ownership-aware installation:
+
+```bash
+npx soubi install . --dry-run --harness claude,codex,opencode
+```
+
+Remove `--dry-run` only after the destination paths and merge plan look correct.
+
+</Step>
+</Steps>
+
+## Continue from here
+
+<Cards>
+  <Card title="Project Structure" href="/docs/project-structure">
+    See every recognized source path and how filenames become portable names.
+  </Card>
+  <Card title="Instructions" href="/docs/instructions">
+    Define the behavior every generated plugin carries.
+  </Card>
+  <Card title="Skills" href="/docs/skills">
+    Package a focused procedure with references, scripts, and assets.
+  </Card>
+  <Card title="Harnesses" href="/docs/compatibility">
+    Compare native support and fallback behavior across all targets.
+  </Card>
+</Cards>
