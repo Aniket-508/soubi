@@ -43,7 +43,7 @@ const HighlightedPre = function HighlightedPre({
       {...props}
       className={cn(
         props.className,
-        "overflow-x-auto rounded-none border-0 bg-transparent px-4 py-4 text-[13px]"
+        "overflow-x-auto rounded-none border-0 bg-transparent! px-4 py-4 text-[13px] text-gray-1000!"
       )}
     >
       {children}
@@ -56,8 +56,12 @@ const renderCode = (file: (typeof files)[number]) =>
     components: {
       pre: HighlightedPre,
     },
+    defaultColor: false,
     lang: file.lang,
-    theme: "github-light",
+    themes: {
+      dark: "github-dark",
+      light: "github-light",
+    },
   });
 
 export const NativeArtifacts = async function NativeArtifacts() {
