@@ -1,9 +1,6 @@
----
-packages:
-  "soubi": patch
----
+## soubi@0.0.1
 
-## Initial release
+### Initial release
 
 Soubi 0.0.1 is the first public release of the filesystem-first framework for portable agent plugins.
 
