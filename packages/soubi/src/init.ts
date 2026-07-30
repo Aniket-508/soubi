@@ -150,7 +150,7 @@ const templateFiles = (id: string): Record<string, string> => ({
   "README.md": [
     `# ${id}`,
     "",
-    "A portable agent plugin built with [Soubi](https://github.com/tarkaworks/soubi).",
+    "A portable agent plugin built with [Soubi](https://soubi.vercel.app).",
     "",
     "```bash",
     "npm run check",

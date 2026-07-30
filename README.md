@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://github.com/tarkaworks/soubi">
+  <a href="https://soubi.vercel.app">
     <img alt="Soubi logo" src="./docs/app/icon.svg" height="128">
   </a>
   <h1>Soubi</h1>
@@ -18,7 +18,7 @@
 
 </div>
 
-[Soubi](https://github.com/tarkaworks/soubi) is a filesystem-first framework for portable coding-agent plugins. Author one inspectable directory of instructions, skills, commands, agents, hooks, tools, and companion files; Soubi compiles it into the native artifact each supported harness expects.
+[Soubi](https://soubi.vercel.app) is a filesystem-first framework for portable coding-agent plugins. Author one inspectable directory of instructions, skills, commands, agents, hooks, tools, and companion files; Soubi compiles it into the native artifact each supported harness expects.
 
 ## The filesystem is the authoring interface
 
@@ -42,7 +42,7 @@ my-plugin/
 └── scripts/                # Supporting programs
 ```
 
-Read the [documentation](./docs/content/docs/index.mdx) for the full project layout, harness matrix, and guides.
+Read the [documentation](https://soubi.vercel.app/docs) for the full project layout, harness matrix, and guides.
 
 ## Quick start
 
@@ -97,7 +97,7 @@ Build only the targets you are testing:
 npx soubi build . --harness claude,codex,opencode
 ```
 
-That is a portable plugin. Add commands, specialist agents, hooks, MCP servers, executable tools, and companion assets as needed. Follow the [quickstart](./docs/content/docs/quickstart.mdx) for a complete walkthrough.
+That is a portable plugin. Add commands, specialist agents, hooks, MCP servers, executable tools, and companion assets as needed. Follow the [quickstart](https://soubi.vercel.app/docs/quickstart) for a complete walkthrough.
 
 ## Supported harnesses
 
@@ -105,30 +105,30 @@ Soubi currently compiles native artifacts for twenty-two coding-agent harnesses:
 
 | Harness | Target | Native output |
 | --- | --- | --- |
-| [Claude Code](./docs/content/docs/adapters/claude.mdx) | `claude` | Plugin manifest, skills, agents, commands, hooks, and MCP |
-| [Codex CLI](./docs/content/docs/adapters/codex.mdx) | `codex` | Plugin metadata, Agent Skills, TOML agents, prompts, and hooks |
-| [Gemini CLI](./docs/content/docs/adapters/gemini.mdx) | `gemini` | Gemini extension with commands, agents, hooks, and MCP servers |
-| [OpenCode](./docs/content/docs/adapters/opencode.mdx) | `opencode` | Native Markdown surfaces and a generated TypeScript plugin |
-| [Cursor](./docs/content/docs/adapters/cursor.mdx) | `cursor` | Marketplace manifest, rules, skills, commands, subagents, hooks, and MCP |
-| [GitHub Copilot](./docs/content/docs/adapters/copilot.mdx) | `copilot` | Skills, prompts, custom agents, hooks, and VS Code MCP config |
-| [Windsurf](./docs/content/docs/adapters/windsurf.mdx) | `windsurf` | AGENTS.md, Agent Skills, workflows, and global MCP config |
-| [Pi](./docs/content/docs/adapters/pi.mdx) | `pi` | Pi package with prompt templates and a generated extension |
-| [Hermes Agent](./docs/content/docs/adapters/hermes.mdx) | `hermes` | Python plugin with bundled skills, commands, hooks, and tools |
-| [Kiro CLI](./docs/content/docs/adapters/kiro.mdx) | `kiro` | Steering, skills, prompts, agents, v1 hooks, and MCP settings |
-| [Amp](./docs/content/docs/adapters/amp.mdx) | `amp` | Agent Skills and a generated Amp TypeScript plugin |
-| [Factory Droid](./docs/content/docs/adapters/droid.mdx) | `droid` | Factory plugin bundle with skills, commands, droids, and hooks |
-| [OMP](./docs/content/docs/adapters/omp.mdx) | `omp` | OMP package with prompts, skills, tools, and lifecycle callbacks |
-| [Devin CLI](./docs/content/docs/adapters/devin.mdx) | `devin` | Devin plugin with agents, skills, hooks, and MCP |
-| [Kimi Code CLI](./docs/content/docs/adapters/kimi.mdx) | `kimi` | Plugin manifest containing commands, hooks, MCP, and skill instructions |
-| [Qoder CLI](./docs/content/docs/adapters/qoder.mdx) | `qoder` | Project instructions, skills, commands, agents, hooks, and MCP |
-| [Kilo Code CLI](./docs/content/docs/adapters/kilo.mdx) | `kilo` | Kilo-native paths backed by its OpenCode-compatible plugin contract |
-| [MastraCode](./docs/content/docs/adapters/mastracode.mdx) | `mastracode` | Project skills, commands, hooks, MCP, and specialist-agent fallbacks |
-| [Grok CLI](./docs/content/docs/adapters/grok.mdx) | `grok` | Grok plugin with skills, agents, hooks, and MCP |
-| [Antigravity CLI](./docs/content/docs/adapters/antigravity.mdx) | `antigravity` | Plugin rules, skills, hooks, MCP, and workspace agents |
-| [Maki](./docs/content/docs/adapters/maki.mdx) | `maki` | Generated Lua plugin and native Maki MCP configuration |
-| [Herdr](./docs/content/docs/adapters/herdr.mdx) | `herdr` | Multiplexer actions for readable plugin content with explicit runtime drops |
+| [Claude Code](https://soubi.vercel.app/docs/adapters/claude) | `claude` | Plugin manifest, skills, agents, commands, hooks, and MCP |
+| [Codex CLI](https://soubi.vercel.app/docs/adapters/codex) | `codex` | Plugin metadata, Agent Skills, TOML agents, prompts, and hooks |
+| [Gemini CLI](https://soubi.vercel.app/docs/adapters/gemini) | `gemini` | Gemini extension with commands, agents, hooks, and MCP servers |
+| [OpenCode](https://soubi.vercel.app/docs/adapters/opencode) | `opencode` | Native Markdown surfaces and a generated TypeScript plugin |
+| [Cursor](https://soubi.vercel.app/docs/adapters/cursor) | `cursor` | Marketplace manifest, rules, skills, commands, subagents, hooks, and MCP |
+| [GitHub Copilot](https://soubi.vercel.app/docs/adapters/copilot) | `copilot` | Skills, prompts, custom agents, hooks, and VS Code MCP config |
+| [Windsurf](https://soubi.vercel.app/docs/adapters/windsurf) | `windsurf` | AGENTS.md, Agent Skills, workflows, and global MCP config |
+| [Pi](https://soubi.vercel.app/docs/adapters/pi) | `pi` | Pi package with prompt templates and a generated extension |
+| [Hermes Agent](https://soubi.vercel.app/docs/adapters/hermes) | `hermes` | Python plugin with bundled skills, commands, hooks, and tools |
+| [Kiro CLI](https://soubi.vercel.app/docs/adapters/kiro) | `kiro` | Steering, skills, prompts, agents, v1 hooks, and MCP settings |
+| [Amp](https://soubi.vercel.app/docs/adapters/amp) | `amp` | Agent Skills and a generated Amp TypeScript plugin |
+| [Factory Droid](https://soubi.vercel.app/docs/adapters/droid) | `droid` | Factory plugin bundle with skills, commands, droids, and hooks |
+| [OMP](https://soubi.vercel.app/docs/adapters/omp) | `omp` | OMP package with prompts, skills, tools, and lifecycle callbacks |
+| [Devin CLI](https://soubi.vercel.app/docs/adapters/devin) | `devin` | Devin plugin with agents, skills, hooks, and MCP |
+| [Kimi Code CLI](https://soubi.vercel.app/docs/adapters/kimi) | `kimi` | Plugin manifest containing commands, hooks, MCP, and skill instructions |
+| [Qoder CLI](https://soubi.vercel.app/docs/adapters/qoder) | `qoder` | Project instructions, skills, commands, agents, hooks, and MCP |
+| [Kilo Code CLI](https://soubi.vercel.app/docs/adapters/kilo) | `kilo` | Kilo-native paths backed by its OpenCode-compatible plugin contract |
+| [MastraCode](https://soubi.vercel.app/docs/adapters/mastracode) | `mastracode` | Project skills, commands, hooks, MCP, and specialist-agent fallbacks |
+| [Grok CLI](https://soubi.vercel.app/docs/adapters/grok) | `grok` | Grok plugin with skills, agents, hooks, and MCP |
+| [Antigravity CLI](https://soubi.vercel.app/docs/adapters/antigravity) | `antigravity` | Plugin rules, skills, hooks, MCP, and workspace agents |
+| [Maki](https://soubi.vercel.app/docs/adapters/maki) | `maki` | Generated Lua plugin and native Maki MCP configuration |
+| [Herdr](https://soubi.vercel.app/docs/adapters/herdr) | `herdr` | Multiplexer actions for readable plugin content with explicit runtime drops |
 
-See [Harness support](./docs/content/docs/compatibility.mdx) for native paths and the feature-by-feature support matrix.
+See [Harness support](https://soubi.vercel.app/docs/compatibility) for native paths and the feature-by-feature support matrix.
 
 ## Community
 

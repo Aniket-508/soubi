@@ -85,7 +85,7 @@ Keep `pnpm verify:pack` alongside the complementary source-level checks above fo
 4. Exclude only the target that encounters an `unsupported-hard` failure.
 5. Keep internal boundaries inside `packages/soubi` and expose public APIs through `soubi` subpaths.
 
-See the [architecture documentation](./docs/content/docs/architecture.mdx) for the compiler pipeline and adapter contract.
+See the [architecture documentation](https://soubi.vercel.app/docs/architecture) for the compiler pipeline and adapter contract.
 
 ## Adding a harness
 
@@ -100,7 +100,7 @@ Then:
 3. Register the adapter and install directory in `packages/soubi/src/adapters.ts`.
 4. Add regression coverage for its native output and fallback behavior.
 
-The full walkthrough lives in [Extending Soubi](./docs/content/docs/extending.mdx).
+The full walkthrough lives in [Extending Soubi](https://soubi.vercel.app/docs/extending).
 
 ## Release entries
 

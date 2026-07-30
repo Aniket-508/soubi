@@ -23,7 +23,7 @@ Start with [DEVELOPMENT.md](./DEVELOPMENT.md) for local setup, repository struct
 
 The capability map in `packages/soubi/src/core/capabilities.ts` is the source of truth. Declare support there before implementing emission in an adapter, and cover both native output and fallback behavior with regression tests.
 
-See [Extending Soubi](./docs/content/docs/extending.mdx) for the complete adapter workflow.
+See [Extending Soubi](https://soubi.vercel.app/docs/extending) for the complete adapter workflow.
 
 ## Documentation
 

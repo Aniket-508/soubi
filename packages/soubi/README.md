@@ -41,4 +41,4 @@ soubi add-harness
 soubi dev
 ```
 
-See the [full documentation](https://github.com/tarkaworks/soubi/tree/main/docs) and [source](https://github.com/tarkaworks/soubi).
+See the [full documentation](https://soubi.vercel.app/docs) and [source](https://github.com/tarkaworks/soubi).

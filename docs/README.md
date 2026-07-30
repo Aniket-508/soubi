@@ -1,6 +1,6 @@
 # Soubi docs
 
-The documentation site for [Soubi](../README.md), built with [Fumadocs](https://fumadocs.dev) on Next.js.
+The documentation site for [Soubi](https://soubi.vercel.app), built with [Fumadocs](https://fumadocs.dev) on Next.js.
 
 ## Develop
 
