@@ -38,27 +38,26 @@ export interface ScanOptions {
   fresh?: boolean;
 }
 
-const importModule = async function importModule(
+const importModule = async (
   file: string,
   options: ScanOptions
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown>> => {
   const url =
     pathToFileURL(file).href + (options.fresh ? `?t=${Date.now()}` : "");
   return (await import(url)) as Record<string, unknown>;
 };
 
-const baseName = function baseName(fileName: string): string {
-  return fileName.replace(/\.[^.]+$/u, "");
-};
+const baseName = (fileName: string): string =>
+  fileName.replace(/\.[^.]+$/u, "");
 
-const isModuleFile = function isModuleFile(name: string): boolean {
+const isModuleFile = (name: string): boolean => {
   if (name.endsWith(".d.ts")) {
     return false;
   }
   return MODULE_EXTS.some((ext) => name.endsWith(ext));
 };
 
-const exists = async function exists(p: string): Promise<boolean> {
+const exists = async (p: string): Promise<boolean> => {
   try {
     await fs.access(p);
     return true;
@@ -67,17 +66,17 @@ const exists = async function exists(p: string): Promise<boolean> {
   }
 };
 
-const firstExisting = async function firstExisting(
+const firstExisting = async (
   dir: string,
   candidates: string[]
-): Promise<string | undefined> {
+): Promise<string | undefined> => {
   const fulls = candidates.map((c) => path.join(dir, c));
   const results = await Promise.all(fulls.map(exists));
   const idx = results.findIndex(Boolean);
   return idx === -1 ? undefined : fulls[idx];
 };
 
-const isExecutable = async function isExecutable(p: string): Promise<boolean> {
+const isExecutable = async (p: string): Promise<boolean> => {
   try {
     await fs.access(p, fs.constants.X_OK);
     return true;
@@ -86,9 +85,7 @@ const isExecutable = async function isExecutable(p: string): Promise<boolean> {
   }
 };
 
-const toStringArray = function toStringArray(
-  value: unknown
-): string[] | undefined {
+const toStringArray = (value: unknown): string[] | undefined => {
   if (Array.isArray(value)) {
     return value.map(String);
   }
@@ -108,9 +105,9 @@ interface KnownFrontmatter {
   rest: Record<string, unknown>;
 }
 
-const splitKnownFrontmatter = function splitKnownFrontmatter(
+const splitKnownFrontmatter = (
   fm: Record<string, unknown>
-): KnownFrontmatter {
+): KnownFrontmatter => {
   const {
     _name,
     description,
@@ -132,11 +129,11 @@ const splitKnownFrontmatter = function splitKnownFrontmatter(
   };
 };
 
-const collectAssets = async function collectAssets(
+const collectAssets = async (
   dir: string,
   exclude: string[],
   prefix = ""
-): Promise<AssetFile[]> {
+): Promise<AssetFile[]> => {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const results = await Promise.all(
     entries.map(async (entry) => {
@@ -168,10 +165,10 @@ const collectAssets = async function collectAssets(
   return results.flat();
 };
 
-const resolveAssetPaths = async function resolveAssetPaths(
+const resolveAssetPaths = async (
   paths: string[],
   baseDir: string
-): Promise<AssetFile[]> {
+): Promise<AssetFile[]> => {
   const results = await Promise.all(
     paths.map(async (rel) => {
       const full = path.resolve(baseDir, rel);
@@ -195,10 +192,10 @@ const resolveAssetPaths = async function resolveAssetPaths(
   return results.flat();
 };
 
-const resolveInstructions = async function resolveInstructions(
+const resolveInstructions = async (
   input: InstructionsInput,
   baseDir: string
-): Promise<string> {
+): Promise<string> => {
   if (isFileRef(input)) {
     const full = path.resolve(baseDir, (input as FileRef).path);
     const raw = await fs.readFile(full, "utf-8");
@@ -208,11 +205,11 @@ const resolveInstructions = async function resolveInstructions(
   return String(input);
 };
 
-const loadDefaultSpec = async function loadDefaultSpec<S>(
+const loadDefaultSpec = async <S>(
   full: string,
   options: ScanOptions,
   expectedKind: string
-): Promise<S | undefined> {
+): Promise<S | undefined> => {
   const mod = await importModule(full, options);
   const spec = (mod.default ?? mod.spec) as (S & { kind?: string }) | undefined;
   if (spec?.kind && spec.kind !== expectedKind) {
@@ -223,48 +220,44 @@ const loadDefaultSpec = async function loadDefaultSpec<S>(
   return spec;
 };
 
-const normalizeHook = function normalizeHook(
+const normalizeHook = (
   spec: HookSpec,
   fileName: string,
   full: string
-): HookDefinition {
-  return {
-    description: spec.description,
-    event: spec.event,
-    handler: spec.handler,
-    harness: spec.harness,
-    id: spec.id ?? baseName(fileName),
-    kind: "hook",
-    matcher: spec.matcher,
-    onUnsupported: spec.onUnsupported,
-    scopeAgent: spec.scopeAgent,
-    sourcePath: full,
-  };
-};
+): HookDefinition => ({
+  description: spec.description,
+  event: spec.event,
+  handler: spec.handler,
+  harness: spec.harness,
+  id: spec.id ?? baseName(fileName),
+  kind: "hook",
+  matcher: spec.matcher,
+  onUnsupported: spec.onUnsupported,
+  scopeAgent: spec.scopeAgent,
+  sourcePath: full,
+});
 
-const normalizeHookSpec = function normalizeHookSpec(
+const normalizeHookSpec = (
   spec: HookSpec,
   sourcePath: string
-): HookDefinition {
-  return {
-    description: spec.description,
-    event: spec.event,
-    handler: spec.handler,
-    harness: spec.harness,
-    id: spec.id ?? `${spec.event}`,
-    kind: "hook",
-    matcher: spec.matcher,
-    onUnsupported: spec.onUnsupported,
-    scopeAgent: spec.scopeAgent,
-    sourcePath,
-  };
-};
+): HookDefinition => ({
+  description: spec.description,
+  event: spec.event,
+  handler: spec.handler,
+  harness: spec.harness,
+  id: spec.id ?? `${spec.event}`,
+  kind: "hook",
+  matcher: spec.matcher,
+  onUnsupported: spec.onUnsupported,
+  scopeAgent: spec.scopeAgent,
+  sourcePath,
+});
 
-const normalizeCommand = async function normalizeCommand(
+const normalizeCommand = async (
   spec: CommandSpec,
   fileName: string,
   full: string
-): Promise<CommandDefinition> {
+): Promise<CommandDefinition> => {
   const dir = path.dirname(full);
   return {
     allowedTools: spec.allowedTools,
@@ -281,11 +274,11 @@ const normalizeCommand = async function normalizeCommand(
   };
 };
 
-const normalizeSkill = async function normalizeSkill(
+const normalizeSkill = async (
   spec: SkillSpec,
   name: string,
   sourcePath: string
-): Promise<SkillDefinition> {
+): Promise<SkillDefinition> => {
   const dir = path.dirname(sourcePath);
   return {
     allowedTools: spec.allowedTools,
@@ -300,11 +293,11 @@ const normalizeSkill = async function normalizeSkill(
   };
 };
 
-const normalizeAgent = async function normalizeAgent(
+const normalizeAgent = async (
   spec: AgentSpec,
   name: string,
   sourcePath: string
-): Promise<SubagentDefinition> {
+): Promise<SubagentDefinition> => {
   const dir = path.dirname(sourcePath);
   return {
     allowedTools: spec.allowedTools,
@@ -323,11 +316,11 @@ const normalizeAgent = async function normalizeAgent(
   };
 };
 
-const loadSkillFromMarkdown = async function loadSkillFromMarkdown(
+const loadSkillFromMarkdown = async (
   name: string,
   skillMd: string,
   skillDir: string
-): Promise<SkillDefinition> {
+): Promise<SkillDefinition> => {
   const raw = await fs.readFile(skillMd, "utf-8");
   const { frontmatter, body } = parseFrontmatter(raw);
   const assets = await collectAssets(skillDir, [path.basename(skillMd)]);
@@ -346,10 +339,10 @@ const loadSkillFromMarkdown = async function loadSkillFromMarkdown(
   };
 };
 
-const loadAgentFromMarkdown = async function loadAgentFromMarkdown(
+const loadAgentFromMarkdown = async (
   fileName: string,
   full: string
-): Promise<SubagentDefinition> {
+): Promise<SubagentDefinition> => {
   const raw = await fs.readFile(full, "utf-8");
   const { frontmatter, body } = parseFrontmatter(raw);
   const { description, allowedTools, onUnsupported, rest } =
@@ -376,10 +369,10 @@ const loadAgentFromMarkdown = async function loadAgentFromMarkdown(
   };
 };
 
-const loadConfig = async function loadConfig(
+const loadConfig = async (
   rootDir: string,
   options: ScanOptions
-): Promise<PluginConfig> {
+): Promise<PluginConfig> => {
   const file = await firstExisting(
     rootDir,
     MODULE_EXTS.map((ext) => `plugin.config${ext}`)
@@ -400,9 +393,9 @@ const loadConfig = async function loadConfig(
   return value;
 };
 
-const loadInstructions = async function loadInstructions(
+const loadInstructions = async (
   rootDir: string
-): Promise<InstructionsDoc | undefined> {
+): Promise<InstructionsDoc | undefined> => {
   const files = INSTRUCTION_FILE_CANDIDATES.map((candidate) => ({
     candidate,
     file: path.join(rootDir, candidate),
@@ -425,10 +418,10 @@ const loadInstructions = async function loadInstructions(
   return results.find(Boolean);
 };
 
-const loadSkills = async function loadSkills(
+const loadSkills = async (
   rootDir: string,
   options: ScanOptions
-): Promise<SkillDefinition[]> {
+): Promise<SkillDefinition[]> => {
   const dir = path.join(rootDir, "skills");
   if (!(await exists(dir))) {
     return [];
@@ -460,10 +453,10 @@ const loadSkills = async function loadSkills(
   return results.filter(Boolean) as SkillDefinition[];
 };
 
-const loadAgents = async function loadAgents(
+const loadAgents = async (
   rootDir: string,
   options: ScanOptions
-): Promise<SubagentDefinition[]> {
+): Promise<SubagentDefinition[]> => {
   const dir = path.join(rootDir, "agents");
   if (!(await exists(dir))) {
     return [];
@@ -489,12 +482,12 @@ const loadAgents = async function loadAgents(
   return results.filter(Boolean) as SubagentDefinition[];
 };
 
-const loadModuleDir = async function loadModuleDir<S, D>(
+const loadModuleDir = async <S, D>(
   rootDir: string,
   dirName: string,
   options: ScanOptions,
   normalize: (spec: S, fileName: string, full: string) => Promise<D> | D
-): Promise<D[]> {
+): Promise<D[]> => {
   const dir = path.join(rootDir, dirName);
   if (!(await exists(dir))) {
     return [];
@@ -520,10 +513,10 @@ interface ToolsResult {
   module?: ToolsModule;
 }
 
-const loadTools = async function loadTools(
+const loadTools = async (
   rootDir: string,
   options: ScanOptions
-): Promise<ToolsResult> {
+): Promise<ToolsResult> => {
   const file = await firstExisting(
     rootDir,
     MODULE_EXTS.map((ext) => `tools${ext}`)
@@ -553,11 +546,11 @@ const loadTools = async function loadTools(
   return { module: moduleObj, tools };
 };
 
-const loadMcpServers = async function loadMcpServers(
+const loadMcpServers = async (
   rootDir: string,
   config: PluginConfig,
   options: ScanOptions
-): Promise<McpServerDefinition[]> {
+): Promise<McpServerDefinition[]> => {
   const merged: Record<string, McpServerConfig> = {
     ...config.mcpServers,
   };
@@ -587,10 +580,10 @@ const loadMcpServers = async function loadMcpServers(
   }));
 };
 
-const loadPluginAssets = async function loadPluginAssets(
+const loadPluginAssets = async (
   rootDir: string,
   config: PluginConfig
-): Promise<AssetFile[]> {
+): Promise<AssetFile[]> => {
   const out: AssetFile[] = [];
   const assetDir = path.join(rootDir, "assets");
   if (await exists(assetDir)) {
@@ -630,10 +623,10 @@ const loadPluginAssets = async function loadPluginAssets(
   return out;
 };
 
-export const scanPlugin = async function scanPlugin(
+export const scanPlugin = async (
   rootDir: string,
   options: ScanOptions = {}
-): Promise<PortablePlugin> {
+): Promise<PortablePlugin> => {
   const abs = path.resolve(rootDir);
   const config = await loadConfig(abs, options);
 

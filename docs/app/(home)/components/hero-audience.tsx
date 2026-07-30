@@ -6,24 +6,19 @@ import { useState } from "react";
 import type { InstallAudience } from "./install-switcher";
 import { InstallSwitcher } from "./install-switcher";
 
-export const HeroAudience = function HeroAudience({
-  tagline,
-}: {
-  tagline: string;
-}) {
+export const HeroAudience = ({ tagline }: { tagline: string }) => {
   const [audience, setAudience] = useState<InstallAudience>("humans");
 
   return (
     <>
       <div className="relative z-10 max-w-5xl text-center font-normal! text-heading-40 md:text-heading-48 lg:text-heading-56">
-        <div className="pointer-events-none relative z-0 mb-8 aspect-square w-[min(78vw,360px)] md:absolute md:left-1/2 md:top-1/2 md:mb-0 md:h-[6.5em] md:w-auto md:max-w-none md:-translate-x-1/2 md:translate-y-[calc(-50%-0.42em)]">
+        <div className="pointer-events-none relative z-0 mb-8 aspect-square md:absolute md:left-1/2 md:top-1/2 md:mb-0 md:h-[6.5em] w-auto md:-translate-x-1/2 md:-translate-y-1/2">
           <Image
             alt=""
             aria-hidden="true"
             className="object-contain opacity-[0.09] dark:invert"
             fill
             priority
-            sizes="(min-width: 601px) 364px, 78vw"
             src="/soubi.svg"
           />
         </div>

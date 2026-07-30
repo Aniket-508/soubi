@@ -7,36 +7,32 @@ import { opencodeAdapter } from "../opencode/index.js";
 
 const HARNESS = "kilo" as const;
 
-const asOpenCodePlugin = function asOpenCodePlugin(
-  plugin: PortablePlugin
-): PortablePlugin {
-  return {
-    ...plugin,
-    agents: plugin.agents.map((agent) => ({
-      ...agent,
-      harness: {
-        ...agent.harness,
-        ...(agent.harness?.kilo ? { opencode: agent.harness.kilo } : {}),
-      },
-    })),
-    config: {
-      ...plugin.config,
-      harnessDefaults: {
-        ...plugin.config.harnessDefaults,
-        ...(plugin.config.harnessDefaults?.kilo
-          ? { opencode: plugin.config.harnessDefaults.kilo }
-          : {}),
-      },
+const asOpenCodePlugin = (plugin: PortablePlugin): PortablePlugin => ({
+  ...plugin,
+  agents: plugin.agents.map((agent) => ({
+    ...agent,
+    harness: {
+      ...agent.harness,
+      ...(agent.harness?.kilo ? { opencode: agent.harness.kilo } : {}),
     },
-    hooks: plugin.hooks.map((hook) => ({
-      ...hook,
-      harness: {
-        ...hook.harness,
-        ...(hook.harness?.kilo ? { opencode: hook.harness.kilo } : {}),
-      },
-    })),
-  };
-};
+  })),
+  config: {
+    ...plugin.config,
+    harnessDefaults: {
+      ...plugin.config.harnessDefaults,
+      ...(plugin.config.harnessDefaults?.kilo
+        ? { opencode: plugin.config.harnessDefaults.kilo }
+        : {}),
+    },
+  },
+  hooks: plugin.hooks.map((hook) => ({
+    ...hook,
+    harness: {
+      ...hook.harness,
+      ...(hook.harness?.kilo ? { opencode: hook.harness.kilo } : {}),
+    },
+  })),
+});
 
 const remapMessage = (message: string): string =>
   message.replaceAll(/\bOpenCode\b/gu, "Kilo Code");

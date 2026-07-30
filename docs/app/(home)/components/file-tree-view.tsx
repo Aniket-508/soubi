@@ -12,13 +12,13 @@ export interface FileTreeItem {
   name: string;
 }
 
-export const FileTreeView = function FileTreeView({
+export const FileTreeView = ({
   items,
   heading,
 }: {
   items: FileTreeItem[];
   heading?: ReactNode;
-}) {
+}) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const selected = items[selectedIndex];
 

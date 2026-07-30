@@ -20,23 +20,21 @@ export interface EmitContext {
   failures: BuildFailure[];
 }
 
-export const json = function json(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
-};
+export const json = (value: unknown): string =>
+  `${JSON.stringify(value, null, 2)}\n`;
 
-export const compact = function compact(
+export const compact = (
   value: Record<string, unknown>
-): Record<string, unknown> {
-  return Object.fromEntries(
+): Record<string, unknown> =>
+  Object.fromEntries(
     Object.entries(value).filter(([, entry]) => entry !== undefined)
   );
-};
 
-export const emitAssets = function emitAssets(
+export const emitAssets = (
   files: OutputFile[],
   assets: AssetFile[],
   prefix = ""
-): void {
+): void => {
   for (const asset of assets) {
     files.push({
       contents: asset.contents,
@@ -48,19 +46,19 @@ export const emitAssets = function emitAssets(
   }
 };
 
-export const emitPluginAssets = function emitPluginAssets(
+export const emitPluginAssets = (
   files: OutputFile[],
   plugin: PortablePlugin
-): void {
+): void => {
   emitAssets(files, plugin.assets);
 };
 
-export const effectiveTier = function effectiveTier(
+export const effectiveTier = (
   plugin: PortablePlugin,
   harness: HarnessId,
   feature: FeatureKind,
   override?: OnUnsupported
-): FallbackTier {
+): FallbackTier => {
   const fallback = plugin.config.harnessDefaults?.[harness]?.onUnsupported;
   return applyOverride(
     featureCapability(harness, feature).tier,
@@ -68,7 +66,7 @@ export const effectiveTier = function effectiveTier(
   );
 };
 
-export const recordUnsupported = function recordUnsupported(
+export const recordUnsupported = (
   ctx: EmitContext,
   plugin: PortablePlugin,
   harness: HarnessId,
@@ -76,7 +74,7 @@ export const recordUnsupported = function recordUnsupported(
   subject: string,
   message: string,
   override?: OnUnsupported
-): FallbackTier {
+): FallbackTier => {
   const tier = effectiveTier(plugin, harness, feature, override);
   if (tier === "unsupported-hard") {
     ctx.failures.push(failHard(harness, feature, subject, message));
@@ -88,20 +86,19 @@ export const recordUnsupported = function recordUnsupported(
   return tier;
 };
 
-const tomlBasic = function tomlBasic(value: string): string {
-  return value
+const tomlBasic = (value: string): string =>
+  value
     .replaceAll("\\", "\\\\")
     .replaceAll('"', '\\"')
     .replaceAll("\n", "\\n")
     .replaceAll("\t", "\\t");
-};
 
-export const codexAgentToml = function codexAgentToml(fields: {
+export const codexAgentToml = (fields: {
   name: string;
   description?: string;
   model?: string;
   developerInstructions: string;
-}): string {
+}): string => {
   const lines = [
     `name = "${tomlBasic(fields.name)}"`,
     `description = "${tomlBasic(fields.description ?? fields.name)}"`,
@@ -117,10 +114,10 @@ export const codexAgentToml = function codexAgentToml(fields: {
   return `${lines.join("\n")}\n`;
 };
 
-export const geminiCommandToml = function geminiCommandToml(fields: {
+export const geminiCommandToml = (fields: {
   description?: string;
   prompt: string;
-}): string {
+}): string => {
   const lines: string[] = [];
   if (fields.description) {
     lines.push(`description = "${tomlBasic(fields.description)}"`);
@@ -133,52 +130,41 @@ export const geminiCommandToml = function geminiCommandToml(fields: {
   return `${lines.join("\n")}\n`;
 };
 
-export const rewriteArgsToGemini = function rewriteArgsToGemini(
-  body: string
-): string {
-  return body.replaceAll(/(?<![\\\w$])\$ARGUMENTS\b/gu, "{{args}}");
-};
+export const rewriteArgsToGemini = (body: string): string =>
+  body.replaceAll(/(?<![\\\w$])\$ARGUMENTS\b/gu, "{{args}}");
 
-export const hasPositionalArgs = function hasPositionalArgs(
-  body: string
-): boolean {
-  return /(?<![\\\w$])\$[1-9]\d*\b/u.test(body);
-};
+export const hasPositionalArgs = (body: string): boolean =>
+  /(?<![\\\w$])\$[1-9]\d*\b/u.test(body);
 
-export const rewriteArgsToZeroBased = function rewriteArgsToZeroBased(
-  body: string
-): string {
-  return body.replaceAll(
+export const rewriteArgsToZeroBased = (body: string): string =>
+  body.replaceAll(
     /(?<![\\\w$])\$(?<position>[1-9]\d*)\b/gu,
     (_match, position: string) =>
       `$ARGUMENTS[${Math.trunc(Number(position)) - 1}]`
   );
-};
 
-export const managedInstructionMarkers = function managedInstructionMarkers(
+export const managedInstructionMarkers = (
   pluginId: string
 ): {
   start: string;
   end: string;
-} {
-  return {
-    end: `<!-- soubi:${pluginId} END -->`,
-    start: `<!-- soubi:${pluginId} START (managed — edit the plugin source, not this file) -->`,
-  };
-};
+} => ({
+  end: `<!-- soubi:${pluginId} END -->`,
+  start: `<!-- soubi:${pluginId} START (managed — edit the plugin source, not this file) -->`,
+});
 
-export const managedInstructions = function managedInstructions(
+export const managedInstructions = (
   pluginId: string,
   instructions: string
-): string {
+): string => {
   const markers = managedInstructionMarkers(pluginId);
   return [markers.start, instructions.trim(), markers.end, ""].join("\n");
 };
 
-export const applyHookOverride = function applyHookOverride(
+export const applyHookOverride = (
   hook: HookDefinition,
   harness: HarnessId
-): HookDefinition {
+): HookDefinition => {
   const override = hook.harness?.[harness];
   if (!override) {
     return hook;
@@ -193,9 +179,7 @@ export const applyHookOverride = function applyHookOverride(
   };
 };
 
-export const describeHookHandler = function describeHookHandler(
-  hook: HookDefinition
-): string {
+export const describeHookHandler = (hook: HookDefinition): string => {
   switch (hook.handler.type) {
     case "command": {
       return `run \`${resolveHookCommand(hook.handler.command, "unix")}\``;

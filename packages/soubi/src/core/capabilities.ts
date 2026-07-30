@@ -979,10 +979,10 @@ const DROP_HOOK: HookEventCapability = {
   tier: "drop",
 };
 
-export const applyOverride = function applyOverride(
+export const applyOverride = (
   base: FallbackTier,
   override?: OnUnsupported
-): FallbackTier {
+): FallbackTier => {
   if (!override || base === "support") {
     return base;
   }
@@ -1002,26 +1002,22 @@ export const applyOverride = function applyOverride(
   }
 };
 
-export const featureCapability = function featureCapability(
+export const featureCapability = (
   harness: HarnessId,
   feature: FeatureKind
-): FeatureCapability {
-  return CAPABILITIES[harness].features[feature];
-};
+): FeatureCapability => CAPABILITIES[harness].features[feature];
 
-export const hookCapability = function hookCapability(
+export const hookCapability = (
   harness: HarnessId,
   event: HookEvent
-): HookEventCapability {
-  return CAPABILITIES[harness].hooks[event] ?? DROP_HOOK;
-};
+): HookEventCapability => CAPABILITIES[harness].hooks[event] ?? DROP_HOOK;
 
-export const resolveHookTier = function resolveHookTier(
+export const resolveHookTier = (
   harness: HarnessId,
   event: HookEvent,
   handlerType: HookHandlerType,
   override?: OnUnsupported
-): { tier: FallbackTier; cap: HookEventCapability } {
+): { tier: FallbackTier; cap: HookEventCapability } => {
   const cap = hookCapability(harness, event);
   let { tier } = cap;
   if (
@@ -1041,7 +1037,7 @@ export interface CapabilityRow {
   note?: string;
 }
 
-export const capabilityMatrix = function capabilityMatrix(): CapabilityRow[] {
+export const capabilityMatrix = (): CapabilityRow[] => {
   const rows: CapabilityRow[] = [];
   for (const harness of Object.keys(CAPABILITIES) as HarnessId[]) {
     const caps = CAPABILITIES[harness];

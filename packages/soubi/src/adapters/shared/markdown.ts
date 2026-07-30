@@ -58,17 +58,14 @@ const canRunNativeHookHandler = (
   (handler.type === "command" || handler.type === "prompt") &&
   supported.includes(handler.type);
 
-export const createAdapterContext =
-  function createAdapterContext(): AdapterContext {
-    return {
-      failures: [],
-      files: [],
-      foldedGuidance: [],
-      warnings: [],
-    };
-  };
+export const createAdapterContext = (): AdapterContext => ({
+  failures: [],
+  files: [],
+  foldedGuidance: [],
+  warnings: [],
+});
 
-const canEmit = function canEmit(
+const canEmit = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: HarnessId,
@@ -76,7 +73,7 @@ const canEmit = function canEmit(
   subject: string,
   message: string,
   override?: "drop" | "degrade" | "fail"
-): boolean {
+): boolean => {
   const tier = recordUnsupported(
     ctx,
     plugin,
@@ -89,13 +86,13 @@ const canEmit = function canEmit(
   return tier === "support" || tier === "degrade";
 };
 
-export const emitInstructionFile = function emitInstructionFile(
+export const emitInstructionFile = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: HarnessId,
   path: string,
   fallbackMessage: string
-): void {
+): void => {
   if (
     !plugin.instructions ||
     !canEmit(
@@ -115,13 +112,13 @@ export const emitInstructionFile = function emitInstructionFile(
   });
 };
 
-export const emitSkillFiles = function emitSkillFiles(
+export const emitSkillFiles = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: HarnessId,
   root: string,
   fallbackMessage: string
-): void {
+): void => {
   for (const skill of plugin.skills) {
     if (
       !canEmit(
@@ -167,13 +164,13 @@ const commandFrontmatter = (
   ...command.frontmatter,
 });
 
-export const emitCommandFiles = function emitCommandFiles(
+export const emitCommandFiles = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: HarnessId,
   pathFor: (command: CommandDefinition) => string,
   fallbackMessage: string
-): void {
+): void => {
   for (const command of plugin.commands) {
     if (
       !canEmit(
@@ -224,13 +221,13 @@ const agentBody = (
   ].join("\n");
 };
 
-export const emitAgentFiles = function emitAgentFiles(
+export const emitAgentFiles = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: HarnessId,
   pathFor: (agent: SubagentDefinition) => string,
   fallbackMessage: string
-): void {
+): void => {
   for (const agent of plugin.agents) {
     if (
       !canEmit(
@@ -266,11 +263,11 @@ export const emitAgentFiles = function emitAgentFiles(
   }
 };
 
-export const collectNativeHooks = function collectNativeHooks(
+export const collectNativeHooks = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: HarnessId
-): NativeHook[] {
+): NativeHook[] => {
   const hooks: NativeHook[] = [];
   for (const raw of plugin.hooks) {
     const hook = applyHookOverride(raw, harness);
@@ -370,10 +367,10 @@ export const collectNativeHooks = function collectNativeHooks(
   return hooks;
 };
 
-export const groupedHookConfig = function groupedHookConfig(
+export const groupedHookConfig = (
   hooks: NativeHook[],
   options: { timeoutUnit?: "milliseconds" | "seconds"; wrapper?: boolean } = {}
-): Record<string, unknown> {
+): Record<string, unknown> => {
   const byEvent: Record<string, unknown[]> = {};
   for (const hook of hooks) {
     const groups = byEvent[hook.event] ?? [];
@@ -400,9 +397,9 @@ export const groupedHookConfig = function groupedHookConfig(
   return options.wrapper ? { hooks: byEvent } : byEvent;
 };
 
-export const flatHookConfig = function flatHookConfig(
+export const flatHookConfig = (
   hooks: NativeHook[]
-): Record<string, unknown> {
+): Record<string, unknown> => {
   const byEvent: Record<string, unknown[]> = {};
   for (const hook of hooks) {
     const entries = byEvent[hook.event] ?? [];
@@ -418,13 +415,13 @@ export const flatHookConfig = function flatHookConfig(
   return byEvent;
 };
 
-export const emitMcpJson = function emitMcpJson(
+export const emitMcpJson = (
   ctx: AdapterContext,
   plugin: PortablePlugin,
   harness: McpTarget,
   path: string,
   options: { rootVar?: string; wrapper?: string } = {}
-): void {
+): void => {
   const servers = buildMcpServerMap(
     plugin,
     harness,
@@ -441,10 +438,10 @@ export const emitMcpJson = function emitMcpJson(
   ctx.files.push(...toolGlueFiles(plugin));
 };
 
-export const appendFoldedGuidance = function appendFoldedGuidance(
+export const appendFoldedGuidance = (
   ctx: AdapterContext,
   existing: string
-): string {
+): string => {
   if (ctx.foldedGuidance.length === 0) {
     return existing;
   }
@@ -456,8 +453,5 @@ export const appendFoldedGuidance = function appendFoldedGuidance(
   ].join("\n\n");
 };
 
-export const hookHandlerText = function hookHandlerText(
-  hook: HookDefinition
-): string {
-  return describeHookHandler(hook);
-};
+export const hookHandlerText = (hook: HookDefinition): string =>
+  describeHookHandler(hook);

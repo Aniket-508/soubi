@@ -6,14 +6,12 @@ export type RegisteredHarnessAdapter = Omit<HarnessAdapter, "id"> & {
 
 const registry = new Map<string, RegisteredHarnessAdapter>();
 
-export const registerHarness = function registerHarness<
-  Adapter extends RegisteredHarnessAdapter,
->(adapter: Adapter): Adapter {
+export const registerHarness = <Adapter extends RegisteredHarnessAdapter>(
+  adapter: Adapter
+): Adapter => {
   registry.set(adapter.id, adapter);
   return adapter;
 };
 
-export const registeredHarnesses =
-  function registeredHarnesses(): HarnessAdapter[] {
-    return [...registry.values()] as HarnessAdapter[];
-  };
+export const registeredHarnesses = (): HarnessAdapter[] =>
+  [...registry.values()] as HarnessAdapter[];

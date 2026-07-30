@@ -1,9 +1,7 @@
 import { highlight } from "fumadocs-core/highlight";
-import type { ComponentProps } from "react";
-
-import { cn } from "@/lib/cn";
 
 import { GradientBorder } from "./gradient-border";
+import { createHighlightedPre } from "./highlighted-pre";
 
 const files = [
   {
@@ -33,22 +31,9 @@ droid/.factory-plugin/`,
   },
 ] as const;
 
-const HighlightedPre = function HighlightedPre({
-  children,
-  ...props
-}: ComponentProps<"pre">) {
-  return (
-    <pre
-      {...props}
-      className={cn(
-        props.className,
-        "overflow-x-auto rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! text-sm"
-      )}
-    >
-      {children}
-    </pre>
-  );
-};
+const HighlightedPre = createHighlightedPre(
+  "overflow-x-auto rounded-none border-0 bg-transparent! px-0 py-4 text-gray-1000! text-sm"
+);
 
 const renderCode = (file: (typeof files)[number]) =>
   highlight(file.code, {
@@ -63,7 +48,7 @@ const renderCode = (file: (typeof files)[number]) =>
     },
   });
 
-export const NativeArtifacts = async function NativeArtifacts() {
+export const NativeArtifacts = async () => {
   const rendered = await Promise.all(files.map(renderCode));
 
   return (
