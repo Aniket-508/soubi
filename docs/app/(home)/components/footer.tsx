@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 
 const footerLinkClassName =
   "text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+const footerLeftLinkClassName = `${footerLinkClassName} underline`;
 
 const XIcon = function XIcon() {
   return (
@@ -20,14 +21,14 @@ export const Footer = function Footer() {
         <p className="text-center sm:text-left">
           Built by{" "}
           <Link
-            className={footerLinkClassName}
+            className={footerLeftLinkClassName}
             href="https://www.aniketpawar.com/"
           >
             Aniket Pawar
           </Link>
           . The source code is available on{" "}
           <Link
-            className={footerLinkClassName}
+            className={footerLeftLinkClassName}
             href="https://github.com/tarkaworks/soubi"
           >
             GitHub
