@@ -84,7 +84,7 @@ export const generateMetadata = async (
   }
 
   return createPageMetadata({
-    description: page.data.description,
+    description: page.data.description ?? SITE.DESCRIPTION,
     image: getPageImage(page).url,
     path: page.url,
     title: page.data.title,
