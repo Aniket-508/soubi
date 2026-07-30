@@ -15,7 +15,7 @@ export const SITE = {
   ],
   LOCALE: "en_US",
   NAME: "Soubi",
-  ORGANIZATION: "Tarka Works",
+  ORGANIZATION: "Tarkaworks",
   TAGLINE:
     "Build one portable plugin with a folder. Ship it natively to every coding-agent harness.",
   TITLE: "Soubi — The framework for agent plugins",

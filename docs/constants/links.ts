@@ -10,6 +10,6 @@ export const LINKS = {
   GITHUB: `https://github.com/${GITHUB.OWNER}/${GITHUB.REPOSITORY}`,
   LICENSE: `https://github.com/${GITHUB.OWNER}/${GITHUB.REPOSITORY}/blob/${GITHUB.BRANCH}/LICENSE`,
   NPM: "https://www.npmjs.com/package/soubi",
-  TARKA_WORKS: "https://github.com/tarkaworks",
+  TARKAWORKS: "https://github.com/tarkaworks",
   X: "https://x.com/tarkaworks",
 } as const;
