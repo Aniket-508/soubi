@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import { Geist, Geist_Mono } from "next/font/google";
 
@@ -28,6 +29,7 @@ const Layout = ({ children }: LayoutProps<"/">) => (
     </head>
     <body className="flex min-h-screen flex-col">
       <RootProvider>{children}</RootProvider>
+      <Analytics />
     </body>
   </html>
 );
