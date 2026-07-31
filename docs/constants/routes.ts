@@ -5,6 +5,8 @@ export const ROUTES = {
   DOCS_CONTENT: "/llms.mdx/docs",
   DOCS_IMAGE: "/og/docs",
   HOME: "/",
+  MANIFEST: "/manifest.webmanifest",
   OG_IMAGE: "/og/home",
   QUICKSTART: "/docs/quickstart",
+  SITEMAP: "/sitemap.xml",
 } as const;

@@ -1,35 +1,30 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 
 import { LINKS } from "@/constants/links";
 import { ROUTES } from "@/constants/routes";
 import { SITE } from "@/constants/site";
 
-export const getSiteUrl = async () => {
-  const requestHeaders = await headers();
-  const forwardedHost = requestHeaders.get("x-forwarded-host");
-  const host = (forwardedHost ?? requestHeaders.get("host") ?? "localhost:3000")
-    .split(",")[0]
-    .trim();
-  const forwardedProtocol = requestHeaders.get("x-forwarded-proto");
-  const protocol =
-    forwardedProtocol?.split(",")[0].trim() ??
-    (host.startsWith("localhost") ? "http" : "https");
+export const getSiteUrl = () => new URL(SITE.URL);
 
-  return new URL(`${protocol}://${host}`);
-};
-
-export const getBaseMetadata = async (): Promise<Metadata> => {
-  const metadataBase = await getSiteUrl();
+export const getBaseMetadata = (): Metadata => {
+  const metadataBase = getSiteUrl();
 
   return {
     alternates: {
       canonical: ROUTES.HOME,
     },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: SITE.NAME,
+    },
+    applicationName: SITE.NAME,
     authors: [{ name: SITE.AUTHOR, url: LINKS.ANIKET }],
+    category: "developer tools",
     creator: SITE.AUTHOR,
     description: SITE.DESCRIPTION,
     keywords: [...SITE.KEYWORDS],
+    manifest: ROUTES.MANIFEST,
     metadataBase,
     openGraph: {
       description: SITE.DESCRIPTION,

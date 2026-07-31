@@ -18,8 +18,8 @@ const JsonLdScript = ({ data, id }: { data: JsonLd; id: string }) => (
   />
 );
 
-export const JsonLdScripts = async () => {
-  const siteUrl = await getSiteUrl();
+export const JsonLdScripts = () => {
+  const siteUrl = getSiteUrl();
   const homeUrl = new URL(ROUTES.HOME, siteUrl).toString();
   const repositoryUrl = LINKS.GITHUB;
 
@@ -68,12 +68,8 @@ export interface BreadcrumbItem {
   path: string;
 }
 
-export const BreadcrumbJsonLd = async ({
-  items,
-}: {
-  items: BreadcrumbItem[];
-}) => {
-  const siteUrl = await getSiteUrl();
+export const BreadcrumbJsonLd = ({ items }: { items: BreadcrumbItem[] }) => {
+  const siteUrl = getSiteUrl();
 
   return (
     <JsonLdScript

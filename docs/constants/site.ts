@@ -17,5 +17,6 @@ export const SITE = {
   NAME: "Soubi",
   ORGANIZATION: "Tarkaworks",
   TITLE: "Soubi — The framework for agent plugins",
+  URL: "https://soubi.vercel.app",
   X_HANDLE: "@tarkaworks",
 } as const;

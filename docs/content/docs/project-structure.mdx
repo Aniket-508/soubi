@@ -44,7 +44,7 @@ my-plugin/
 | Path | Purpose |
 | --- | --- |
 | [`plugin.config.ts`](./plugin-config) | Plugin identity, target defaults, MCP servers, and packaged files |
-| [`AGENTS.md`](./instructions) | Always-on plugin instructions |
+| [`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `instructions.md`](./instructions) | Always-on plugin instructions; use one canonical file |
 | [`skills/<name>/SKILL.md`](./skills) | Loadable procedure with adjacent supporting files |
 | [`commands/<name>.ts`](./commands) | User-invoked command or prompt |
 | [`agents/<name>.ts`](./agents) | Specialist agent definition |
@@ -69,5 +69,3 @@ Set an explicit `name` only when the portable name should differ from the path.
 ## TypeScript module rules
 
 `plugin.config.ts`, commands, agents, hooks, `tools.ts`, and `mcp.ts` are loaded as modules. Default-export the relevant `define*` result. Soubi also accepts `.tsx`, `.mts`, `.js`, and `.mjs`.
-
-For the complete scanner rules and instruction-file priority, see [Folder Conventions](./folder-conventions).

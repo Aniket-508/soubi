@@ -38,15 +38,6 @@ The compiler preserves these guarantees:
   </Card>
 </Cards>
 
-## How it fits together
-
-```text
-plugin folder ─► discovery manifest ─► PortablePlugin ─► compiler ─► harness descriptor ─► native artifacts
-  (on disk)       (diagnostics)          (one model)    (invariants)      (capabilities + emit)
-```
-
-A plugin folder is classified without importing authored modules. The loader then normalizes valid sources into one `PortablePlugin`; the compiler validates every requested harness output and collects warnings and exclusions.
-
 ## Next steps
 
 <Cards>
@@ -55,6 +46,9 @@ A plugin folder is classified without importing authored modules. The loader the
   </Card>
   <Card title="Project Structure" href="/docs/project-structure">
     Learn which files Soubi discovers and what each path becomes.
+  </Card>
+  <Card title="Architecture" href="/docs/architecture">
+    Follow the complete pipeline from source discovery to native artifacts.
   </Card>
   <Card title="Adapters" href="/docs/adapters">
     Open the emitted paths and translation details for one target.
