@@ -1,6 +1,6 @@
 ---
 packages:
-  "soubi": minor
+  "soubi": patch
 ---
 
 ## Reproduce target-native marketplace artifacts
