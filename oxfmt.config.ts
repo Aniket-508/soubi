@@ -10,6 +10,8 @@ export default defineConfig({
     ".tegami/**",
     ".claude/**",
     ".codex/**",
+    "examples/linear-marketplace/upstream/**",
+    "examples/mattpocock-skills/skills/**",
     "packages/soubi/CHANGELOG.md",
   ],
 });

@@ -137,12 +137,14 @@ export interface McpStdioServer {
   args?: string[];
   env?: Record<string, string>;
   cwd?: string;
+  harness?: Partial<Record<HarnessId, Record<string, unknown>>>;
 }
 
 export interface McpHttpServer {
   transport: "http";
   url: string;
   headers?: Record<string, string>;
+  harness?: Partial<Record<HarnessId, Record<string, unknown>>>;
 }
 
 export type McpServerConfig = McpStdioServer | McpHttpServer;
@@ -175,6 +177,7 @@ export interface SkillDefinition {
   frontmatter: Record<string, unknown>;
   assets: AssetFile[];
   onUnsupported?: OnUnsupported;
+  rawSource?: string;
   sourcePath?: string;
 }
 
@@ -262,6 +265,11 @@ export interface PluginFileInput {
 
 export interface HarnessDefaults {
   onUnsupported?: OnUnsupported;
+  files?: PluginFileInput[];
+  manifest?: Record<string, unknown>;
+  manifestContents?: string;
+  mcpPath?: string;
+  mcpWrapper?: string | false;
   [key: string]: unknown;
 }
 

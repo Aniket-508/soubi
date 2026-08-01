@@ -9,6 +9,7 @@ import {
   hookCapability,
   json,
   managedInstructions,
+  mcpServerDocument,
   resolveHookCommand,
   resolveHookTier,
   toolGlueFiles,
@@ -25,6 +26,7 @@ import type {
   OutputFile,
   PortablePlugin,
 } from "../../core/index.js";
+import { pluginManifest } from "../shared/manifest.js";
 
 const HARNESS = "codex" as const;
 
@@ -39,15 +41,18 @@ const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
   const hasMcp =
     plugin.mcpServers.length > 0 ||
     (plugin.tools.length > 0 && Boolean(plugin.toolBundle));
+  const configuredMcpPath = plugin.config.harnessDefaults?.codex?.mcpPath;
+  const mcpPath =
+    typeof configuredMcpPath === "string"
+      ? configuredMcpPath.replace(/^\.\//u, "")
+      : ".mcp.json";
+  const manifest = pluginManifest(plugin, HARNESS);
+  manifest.skills ??= "./skills/";
+  if (hasMcp) {
+    manifest.mcpServers ??= `./${mcpPath}`;
+  }
   ctx.files.push({
-    contents: json({
-      author: plugin.config.author,
-      description: plugin.config.description,
-      mcpServers: hasMcp ? "./.mcp.json" : undefined,
-      name: plugin.config.id,
-      skills: "./skills/",
-      version: plugin.config.version ?? "0.0.0",
-    }),
+    contents: json(manifest),
     path: ".codex-plugin/plugin.json",
   });
 };
@@ -248,7 +253,15 @@ const emitHooks = (ctx: Ctx, plugin: PortablePlugin): void => {
 const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
   const servers = buildMcpServerMap(plugin, HARNESS, { rootVar: "." });
   if (Object.keys(servers).length > 0) {
-    ctx.files.push({ contents: json(servers), path: ".mcp.json" });
+    const defaults = plugin.config.harnessDefaults?.codex;
+    const configuredPath = defaults?.mcpPath;
+    ctx.files.push({
+      contents: json(mcpServerDocument(servers, defaults?.mcpWrapper, false)),
+      path:
+        typeof configuredPath === "string"
+          ? configuredPath.replace(/^\.\//u, "")
+          : ".mcp.json",
+    });
   }
   ctx.files.push(...toolGlueFiles(plugin));
 };
