@@ -93,8 +93,11 @@ export const CLAUDE_COMPONENT_HOOK_EVENTS: readonly HookEvent[] = [
   "Stop",
 ];
 
-const codexHook = (nativeName: string): HookEventCapability => ({
-  flow: "blocking",
+const codexHook = (
+  nativeName: string,
+  flow: "blocking" | "observe-only" = "blocking"
+): HookEventCapability => ({
+  flow,
   handlerTypes: COMMAND_ONLY,
   nativeName,
   note: "Codex executes only command-type handlers; prompt/agent handlers are parsed then skipped.",
@@ -120,10 +123,16 @@ const CODEX: HarnessCapabilities = {
   },
   harness: "codex",
   hooks: {
+    PermissionRequest: codexHook("PermissionRequest"),
+    PostCompact: codexHook("PostCompact"),
     PostToolUse: codexHook("PostToolUse"),
+    PreCompact: codexHook("PreCompact"),
     PreToolUse: codexHook("PreToolUse"),
+    SessionEnd: codexHook("SessionEnd", "observe-only"),
     SessionStart: codexHook("SessionStart"),
     Stop: codexHook("Stop"),
+    SubagentStart: codexHook("SubagentStart", "observe-only"),
+    SubagentStop: codexHook("SubagentStop"),
     UserPromptSubmit: codexHook("UserPromptSubmit"),
   },
 };
