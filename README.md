@@ -5,9 +5,9 @@
   <h1>Soubi</h1>
 
 <p>
-  <a href="https://github.com/tarkaworks/soubi/actions/workflows/ci.yml"><img alt="CI status" src="https://shieldcn.dev/github/ci/tarkaworks/soubi.svg?workflow=ci.yml&amp;branch=main&amp;size=xs&amp;variant=outline&amp;mode=light"></a>
+  <a href="https://github.com/Aniket-508/soubi/actions/workflows/ci.yml"><img alt="CI status" src="https://shieldcn.dev/github/ci/Aniket-508/soubi.svg?workflow=ci.yml&amp;branch=main&amp;size=xs&amp;variant=outline&amp;mode=light"></a>
   <a href="https://www.npmjs.com/package/soubi"><img alt="npm version" src="https://shieldcn.dev/npm/soubi.svg?variant=outline&amp;size=xs&amp;mode=light"></a>
-  <a href="https://github.com/tarkaworks/soubi/stargazers"><img alt="GitHub stars" src="https://shieldcn.dev/github/stars/tarkaworks/soubi.svg?variant=outline&amp;size=xs&amp;mode=light"></a>
+  <a href="https://github.com/Aniket-508/soubi/stargazers"><img alt="GitHub stars" src="https://shieldcn.dev/github/stars/Aniket-508/soubi.svg?variant=outline&amp;size=xs&amp;mode=light"></a>
   <a href="https://x.com/intent/follow?screen_name=alaymanguy"><img src="https://www.shieldcn.dev/x/follow/alaymanguy.svg?variant=outline&amp;size=xs&amp;mode=light" alt="X Follow" /></a>
 </p>
 
