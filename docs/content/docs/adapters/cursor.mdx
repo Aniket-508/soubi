@@ -28,7 +28,7 @@ Portable tools are added through a generated MCP stdio server registered in `mcp
 - `${PLUGIN_ROOT}` in hook and MCP commands becomes `${CURSOR_PLUGIN_ROOT}`.
 - Plugin and component assets retain their repository-relative paths.
 
-Use `harnessDefaults.cursor.manifest` only for marketplace-specific metadata or non-default component paths. `harnessDefaults.cursor.mcpPath` can select an MCP filename used by an existing package.
+Use `harnessDefaults.cursor.manifest` only for marketplace-specific metadata or non-default component paths. `harnessDefaults.cursor.mcpPath` can select an MCP filename used by an existing package, while `mcpWrapper: false` emits the root server map used by some official plugins. Add Cursor-only repository artifacts through `harnessDefaults.cursor.files`.
 
 ## Build this target
 

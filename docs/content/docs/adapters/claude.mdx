@@ -27,6 +27,44 @@ Tools are wrapped in a generated MCP stdio server and registered in `.mcp.json`.
 - Skill assets stay beside their `SKILL.md`.
 - MCP definitions and generated tool servers share the plugin-root `.mcp.json`.
 
+## Match an existing marketplace layout
+
+When porting a published Claude plugin, preserve its marketplace manifest and any non-flat skill paths through Claude harness defaults:
+
+```ts title="plugin.config.ts"
+export default defineConfig({
+  // ...portable plugin metadata
+  harnessDefaults: {
+    claude: {
+      manifest: {
+        skills: ["./skills/engineering/tdd"],
+      },
+      manifestContents: upstreamPluginJsonText,
+      marketplace: {
+        name: "publisher-marketplace",
+        owner: { name: "Publisher" },
+        plugins: [
+          {
+            name: "engineering-skills",
+            source: ".",
+          },
+        ],
+      },
+      marketplaceContents: upstreamMarketplaceJsonText,
+      preserveSkillMarkdown: true,
+      skillPaths: {
+        tdd: "./skills/engineering/tdd",
+      },
+    },
+  },
+  id: "engineering-skills",
+});
+```
+
+`manifest` overrides fields in `.claude-plugin/plugin.json`, `marketplace` becomes `.claude-plugin/marketplace.json`, and each `skillPaths` entry maps a portable skill name to its exact Claude plugin directory. Output-path safety checks still apply.
+
+For a pinned publisher mirror, `manifestContents`, `marketplaceContents`, and `preserveSkillMarkdown` preserve the original bytes instead of normalizing JSON or Markdown formatting. Keep the parsed `manifest` and `marketplace` objects alongside the raw contents so Soubi can still reason about the artifact while compiling it.
+
 ## Build this target
 
 ```bash

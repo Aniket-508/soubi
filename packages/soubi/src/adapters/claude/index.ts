@@ -6,6 +6,7 @@ import {
   hookCapability,
   json,
   managedInstructions,
+  mcpServerDocument,
   replacePluginRoot,
   resolveHookCommand,
   resolveHookTier,
@@ -29,6 +30,9 @@ import { manifestOverrides, pluginManifest } from "../shared/manifest.js";
 
 const HARNESS = "claude" as const;
 const CLAUDE_PLUGIN_ROOT = `\${CLAUDE_PLUGIN_ROOT}`;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 interface Ctx {
   files: OutputFile[];
@@ -143,18 +147,25 @@ const emitPluginAssets = (ctx: Ctx, plugin: PortablePlugin): void => {
 };
 
 const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const defaults = plugin.config.harnessDefaults?.claude;
   const servers = buildMcpServers(plugin, {
-    includeStdioType:
-      plugin.config.harnessDefaults?.claude?.includeStdioType === true,
+    includeStdioType: defaults?.includeStdioType === true,
     rootVar: CLAUDE_PLUGIN_ROOT,
   });
-  if (
-    plugin.config.harnessDefaults?.claude?.mcp !== "manifest" &&
-    Object.keys(servers).length > 0
-  ) {
+  if (defaults?.mcp !== "manifest" && Object.keys(servers).length > 0) {
+    const configuredPath = defaults?.mcpPath;
     ctx.files.push({
-      contents: `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`,
-      path: ".mcp.json",
+      contents: json(
+        mcpServerDocument(
+          servers,
+          defaults?.mcpWrapper as string | false | undefined,
+          "mcpServers"
+        )
+      ),
+      path:
+        typeof configuredPath === "string"
+          ? configuredPath.replace(/^\.\//u, "")
+          : ".mcp.json",
     });
   }
   for (const file of toolGlueFiles(plugin)) {
@@ -300,6 +311,9 @@ const emitCommands = (ctx: Ctx, plugin: PortablePlugin): void => {
 };
 
 const emitSkills = (ctx: Ctx, plugin: PortablePlugin): void => {
+  const claudeDefaults = plugin.config.harnessDefaults?.claude;
+  const configuredPaths = claudeDefaults?.skillPaths;
+  const preserveSkillMarkdown = claudeDefaults?.preserveSkillMarkdown === true;
   for (const skill of plugin.skills) {
     const frontmatter: Record<string, unknown> = {
       name: skill.name,
@@ -309,9 +323,18 @@ const emitSkills = (ctx: Ctx, plugin: PortablePlugin): void => {
         : {}),
       ...skill.frontmatter,
     };
-    const dir = `skills/${skill.name}`;
+    const configuredPath = isRecord(configuredPaths)
+      ? configuredPaths[skill.name]
+      : undefined;
+    const dir =
+      typeof configuredPath === "string"
+        ? configuredPath.replace(/^\.\//u, "")
+        : `skills/${skill.name}`;
     ctx.files.push({
-      contents: withFrontmatter(frontmatter, skill.instructions),
+      contents:
+        preserveSkillMarkdown && skill.rawSource !== undefined
+          ? skill.rawSource
+          : withFrontmatter(frontmatter, skill.instructions),
       path: `${dir}/SKILL.md`,
     });
     for (const asset of skill.assets) {
@@ -351,6 +374,7 @@ const emitInstructions = (ctx: Ctx, plugin: PortablePlugin): void => {
 
 const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
   const { config } = plugin;
+  const manifestContents = config.harnessDefaults?.claude?.manifestContents;
   const manifest = pluginManifest(plugin, HARNESS);
   if (config.harnessDefaults?.claude?.mcp === "manifest") {
     manifest.mcpServers = buildMcpServers(plugin, {
@@ -360,12 +384,26 @@ const emitManifest = (ctx: Ctx, plugin: PortablePlugin): void => {
   }
   Object.assign(manifest, manifestOverrides(plugin, HARNESS));
   ctx.files.push({
-    contents: json(manifest),
+    contents:
+      typeof manifestContents === "string" ? manifestContents : json(manifest),
     path: ".claude-plugin/plugin.json",
   });
 
+  const marketplaceOverride = config.harnessDefaults?.claude?.marketplace;
+  const marketplaceContents =
+    config.harnessDefaults?.claude?.marketplaceContents;
   const owner = config.marketplace?.owner;
-  if (owner) {
+  if (typeof marketplaceContents === "string") {
+    ctx.files.push({
+      contents: marketplaceContents,
+      path: ".claude-plugin/marketplace.json",
+    });
+  } else if (isRecord(marketplaceOverride)) {
+    ctx.files.push({
+      contents: json(marketplaceOverride),
+      path: ".claude-plugin/marketplace.json",
+    });
+  } else if (owner) {
     ctx.files.push({
       contents: json({
         name: config.id,

@@ -75,9 +75,18 @@ export const compile = (
     let result: ReturnType<HarnessAdapter["emit"]>;
     try {
       result = adapter.emit(plugin);
+      const harnessFiles =
+        plugin.config.harnessDefaults?.[adapter.id]?.files ?? [];
       result = {
         ...result,
-        files: normalizeOutputFiles(result.files),
+        files: normalizeOutputFiles([
+          ...result.files,
+          ...harnessFiles.map((file) => ({
+            contents: file.contents,
+            path: file.path,
+            ...(file.executable ? { executable: true } : {}),
+          })),
+        ]),
       };
     } catch (error) {
       const failure: BuildFailure = {

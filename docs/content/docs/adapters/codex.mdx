@@ -25,6 +25,8 @@ hooks/hooks.json
 - Only command-type hook handlers execute; prompt and agent handlers are reported and skipped.
 - Portable tools run through a generated MCP stdio server.
 
+`harnessDefaults.codex.manifest` extends the generated plugin manifest with Codex-only catalog and interface metadata. `mcpWrapper`, `mcpPath`, and additive target `files` can reproduce an existing Codex marketplace bundle without leaking its app metadata, skills, or artwork into other harnesses. See the [Linear parity example](https://github.com/tarkaworks/soubi/tree/main/examples/linear-marketplace) for a pinned three-marketplace comparison.
+
 ## Build this target
 
 ```bash

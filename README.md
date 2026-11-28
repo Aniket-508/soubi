@@ -94,6 +94,15 @@ npx soubi build . --harness claude,codex,opencode
 
 That is a portable plugin. Add commands, specialist agents, hooks, MCP servers, executable tools, and companion assets as needed. Follow the [quickstart](https://soubi.vercel.app/docs/quickstart) for a complete walkthrough.
 
+## Real-world ports
+
+Soubi includes attributed ports of existing agent plugins so you can inspect one source package beside the native artifacts it produces:
+
+- [Matt Pocock's Skills for Real Engineers](./examples/mattpocock-skills) — exact Claude marketplace parity plus compilation coverage for 19 additional support-tier harnesses
+- [Linear](./examples/linear-marketplace) — one MCP source reproduced exactly across the official Claude Code, Codex, and Cursor plugins
+- [Ory Lumen](./examples/lumen-semantic-search) — a semantic-search plugin reproduced for Claude Code and Cursor
+- [Shopify Dev MCP](./examples/shopify-dev-mcp) — Shopify's MCP plugin reproduced for Claude Code and Cursor
+
 ## Supported harnesses
 
 Soubi currently compiles native artifacts for twenty-two coding-agent harnesses:

@@ -68,6 +68,24 @@ export default defineConfig({
 
 A feature-level `onUnsupported` value takes precedence. Read [Fallback Tiers](./fallback-tiers) before making an entire target strict.
 
+Target defaults can also carry additive files that exist only in one native marketplace package. Soubi appends them after the adapter emits its portable features, then applies the same path-safety and duplicate-path checks as every generated artifact:
+
+```ts title="plugin.config.ts"
+import path from "node:path";
+import { defineConfig, readDir } from "soubi";
+
+export default defineConfig({
+  id: "linear",
+  harnessDefaults: {
+    codex: {
+      files: readDir(path.join(import.meta.dirname, "codex-only")),
+    },
+  },
+});
+```
+
+Use target files for native-only metadata, artwork, or components that have no portable counterpart. They are additive: a target file that collides with an adapter-generated path excludes that target instead of silently replacing the generated artifact.
+
 ## Package additional files
 
 Use `assets` for existing paths and `files` for generated or in-memory content. [Assets](./assets) covers directory loading, executable files, and portable destination paths.
