@@ -55,6 +55,35 @@ These are emitted natively per target:
 | Maki           | `mcp.toml` (`[mcp.<name>]`)                         |
 | Herdr          | dropped with a warning — Herdr is not an MCP client |
 
+## Match an existing marketplace artifact
+
+Published plugins sometimes use different valid MCP document shapes even when they connect to the same server. Set `mcpWrapper` to `false` for a root server map or to a property name for a wrapped map. Put fields that belong only to one harness under the server's `harness` map:
+
+```ts title="plugin.config.ts"
+const url = "https://mcp.linear.app/mcp";
+
+export default defineConfig({
+  id: "linear",
+  harnessDefaults: {
+    claude: { mcpWrapper: false },
+    codex: { mcpWrapper: "mcpServers" },
+    cursor: { mcpWrapper: false },
+  },
+  mcpServers: {
+    linear: {
+      transport: "http",
+      url,
+      harness: {
+        codex: { type: "http", oauth_resource: url },
+        cursor: { transport: "http" },
+      },
+    },
+  },
+});
+```
+
+Soubi still performs its normal per-harness conversion first. Target fields are applied last, so they can add required native metadata or intentionally replace one converted field. `mcpPath` changes the emitted filename when a publisher uses a non-default location.
+
 ## Tools become a generated MCP server
 
 Custom tools (`tools.ts`) carry a real `execute` function. Because a live function can't be serialized into a config file, Soubi:

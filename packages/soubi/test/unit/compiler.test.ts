@@ -54,3 +54,42 @@ test("compiler rejects duplicate paths after portable normalization", () => {
     /duplicate artifact path "same\/file\.txt"/u
   );
 });
+
+test("compiler adds files only to their configured harness", () => {
+  const scopedPlugin: PortablePlugin = {
+    ...plugin,
+    config: {
+      harnessDefaults: {
+        codex: {
+          files: [
+            {
+              contents: Buffer.from("codex-only"),
+              executable: true,
+              path: "assets/codex-only.bin",
+            },
+          ],
+        },
+      },
+      id: "compiler-unit",
+    },
+  };
+  const result = compile(scopedPlugin, [
+    adapter("claude", [{ contents: "claude", path: "plugin.json" }]),
+    adapter("codex", [{ contents: "codex", path: "plugin.json" }]),
+  ]);
+
+  assert.deepEqual(
+    result.outputs[0]?.files.map(({ path }) => path),
+    ["plugin.json"]
+  );
+  assert.deepEqual(
+    result.outputs[1]?.files.map(({ executable, path }) => ({
+      executable,
+      path,
+    })),
+    [
+      { executable: undefined, path: "plugin.json" },
+      { executable: true, path: "assets/codex-only.bin" },
+    ]
+  );
+});

@@ -121,7 +121,19 @@ importers:
         specifier: workspace:*
         version: link:../../packages/soubi
 
+  examples/linear-marketplace:
+    devDependencies:
+      soubi:
+        specifier: workspace:*
+        version: link:../../packages/soubi
+
   examples/lumen-semantic-search:
+    devDependencies:
+      soubi:
+        specifier: workspace:*
+        version: link:../../packages/soubi
+
+  examples/mattpocock-skills:
     devDependencies:
       soubi:
         specifier: workspace:*

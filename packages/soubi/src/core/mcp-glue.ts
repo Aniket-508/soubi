@@ -11,6 +11,15 @@ export interface McpJsonOptions {
   rootVar?: string;
 }
 
+export const mcpServerDocument = (
+  servers: Record<string, unknown>,
+  wrapper: string | false | undefined,
+  defaultWrapper: string | false
+): Record<string, unknown> => {
+  const resolved = wrapper ?? defaultWrapper;
+  return resolved === false ? servers : { [resolved]: servers };
+};
+
 export type McpTarget = Exclude<HarnessId, "pi" | "omp" | "herdr" | "maki">;
 
 export const toolServerName = (plugin: PortablePlugin): string =>
@@ -264,10 +273,14 @@ export const buildMcpServerMap = (
       ? server.config
       : resolveStdioRoot(server.config, options.rootVar);
     const converted = convertMcpServer(config, target);
-    servers[server.name] =
+    const native =
       options.includeStdioType && !isHttpMcpServer(config)
         ? { type: "stdio", ...converted }
         : converted;
+    servers[server.name] = {
+      ...native,
+      ...server.config.harness?.[target],
+    };
   }
 
   if (plugin.tools.length > 0 && plugin.toolBundle) {

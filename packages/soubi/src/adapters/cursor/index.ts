@@ -3,6 +3,7 @@ import {
   emitAssets,
   emitPluginAssets,
   json,
+  mcpServerDocument,
   replacePluginRoot,
   toolGlueFiles,
   withFrontmatter,
@@ -117,8 +118,8 @@ const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
   });
   if (Object.keys(servers).length > 0) {
     const override = manifestOverrides(plugin, HARNESS);
-    const { mcpPath: configuredMcpPath } =
-      plugin.config.harnessDefaults?.cursor ?? {};
+    const defaults = plugin.config.harnessDefaults?.cursor;
+    const configuredMcpPath = defaults?.mcpPath;
     let mcpPath = "mcp.json";
     if (typeof override.mcpServers === "string") {
       mcpPath = override.mcpServers.replace(/^\.\//u, "");
@@ -126,7 +127,9 @@ const emitMcpAndTools = (ctx: Ctx, plugin: PortablePlugin): void => {
       mcpPath = configuredMcpPath;
     }
     ctx.files.push({
-      contents: json({ mcpServers: servers }),
+      contents: json(
+        mcpServerDocument(servers, defaults?.mcpWrapper, "mcpServers")
+      ),
       path: mcpPath,
     });
   }

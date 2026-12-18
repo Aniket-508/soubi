@@ -1,0 +1,9 @@
+{
+  "name": "linear-marketplace-parity-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "soubi": "workspace:*"
+  }
+}

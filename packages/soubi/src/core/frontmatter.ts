@@ -10,11 +10,15 @@ const parseScalar = (raw: string): unknown => {
   if (v === "") {
     return "";
   }
-  if (
-    (v.startsWith('"') && v.endsWith('"')) ||
-    (v.startsWith("'") && v.endsWith("'"))
-  ) {
-    return v.slice(1, -1);
+  if (v.startsWith('"') && v.endsWith('"')) {
+    try {
+      return JSON.parse(v) as unknown;
+    } catch {
+      return v.slice(1, -1);
+    }
+  }
+  if (v.startsWith("'") && v.endsWith("'")) {
+    return v.slice(1, -1).replaceAll("''", "'");
   }
   if (v === "true") {
     return true;
@@ -172,7 +176,7 @@ const serializeScalar = (value: unknown): string => {
     return String(value);
   }
   const s = String(value);
-  if (s === "" || /[:#[\]{}",&*!|>%@`]/u.test(s) || /^\s|\s$/u.test(s)) {
+  if (s === "" || /[\r\n:#[\]{}",&*!|>%@`]/u.test(s) || /^\s|\s$/u.test(s)) {
     return JSON.stringify(s);
   }
   return s;

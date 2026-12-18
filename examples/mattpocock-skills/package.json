@@ -1,0 +1,9 @@
+{
+  "name": "mattpocock-skills-example",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "soubi": "workspace:*"
+  }
+}

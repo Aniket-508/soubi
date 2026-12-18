@@ -270,6 +270,7 @@ const loadSkillFromMarkdown = async (
     kind: "skill",
     name: typeof frontmatter.name === "string" ? frontmatter.name : name,
     onUnsupported,
+    rawSource: raw,
     sourcePath: skillMd,
   };
 };
